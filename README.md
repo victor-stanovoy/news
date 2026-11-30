@@ -456,3 +456,5 @@ Settings > "Translate everything" has two buttons. **Translate all site text** t
 ## Automatic language for visitors
 
 When a visitor picks a language (top-right menu, or their browser language): an article that has a translation opens in that language by itself, article lists and cards show the translated headline and link to the translated article, and section names are translated (automatically at build time, cached in `data/translations.json`; you can override any of them with "Translate all site text" in Settings). Choosing English / "Original" goes back to the original article. Articles without a translation stay in their language with the rest of the page translated.
+
+Partner sites follow light and dark mode: the partner's accent is darkened for light pages and lightened for dark pages (so text stays readable), button text switches between white and black as needed, and the header/footer tint is derived per mode.

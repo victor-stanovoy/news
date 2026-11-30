@@ -1360,12 +1360,46 @@ class Site:
         return next((p for p in self.cfg.get("partners", []) if p["slug"] == slug), None)
 
     def accent_css(self):
+        """A partner's colour, adapted to every theme: darker for light pages, lighter for dark pages (so text stays readable), with matching button text colour."""
         p = self.partner(self.embed) if self.embed else None
         if not (p and re.match(r"^#[0-9a-fA-F]{6}$", p.get("accent") or "")):
             return ""
-        r, g, b = (int(p["accent"][i:i + 2], 16) for i in (1, 3, 5))
-        dark = "#%02x%02x%02x" % (int(r * .32), int(g * .32), int(b * .32))
-        return f'<style>:root{{--accent:{p["accent"]};--spark:{p["accent"]};--head:{dark}}}</style>'
+        rgb = [int(p["accent"][k:k + 2], 16) for k in (1, 3, 5)]
+
+        def lum(c):
+            f = [(x / 255) / 12.92 if x / 255 <= .03928 else (((x / 255) + .055) / 1.055) ** 2.4 for x in c]
+            return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]
+
+        def contrast(a, b):
+            la, lb = lum(a), lum(b)
+            return (max(la, lb) + .05) / (min(la, lb) + .05)
+
+        def mix(a, b, t):                      # t = share of b
+            return [round(a[n] * (1 - t) + b[n] * t) for n in range(3)]
+
+        def hx(c):
+            return "#%02x%02x%02x" % tuple(c)
+
+        def fit(c, bg, toward):                # move the colour toward black/white until it reads on bg
+            t = 0.0
+            while contrast(mix(c, toward, t), bg) < 4.5 and t < 1:
+                t += .04
+            return mix(c, toward, t)
+
+        light = fit(rgb, [255, 255, 255], [0, 0, 0])
+        dark = fit(rgb, [11, 8, 51], [255, 255, 255])
+        head_l = mix(rgb, [0, 0, 0], .68)
+        head_d = mix([11, 8, 51], rgb, .16)
+
+        def on(c):
+            return "#ffffff" if contrast(c, [255, 255, 255]) >= contrast(c, [17, 17, 17]) else "#111111"
+
+        L = f"--accent:{hx(light)};--spark:{hx(rgb)};--head:{hx(head_l)};--on-accent:{on(light)}"
+        D = f"--accent:{hx(dark)};--spark:{hx(dark)};--head:{hx(head_d)};--on-accent:{on(dark)}"
+        return ("<style>:root{" + L + "}"
+                ":root[data-theme=dark],:root[data-theme=midnight],:root[data-theme=forest]{" + D + "}"
+                "@media (prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=sepia]){" + D + "}}"
+                ":root[data-theme=sepia]{" + L + "}</style>")
 
     def seo_tags(self, ld=None):
         cfg = self.cfg; seo = cfg["seo"]; o = ""
@@ -1721,7 +1755,7 @@ class Site:
         qn_ = self.cfg.get("quick_name") or "Sparks"
         sparklink = (f'<a class="sparklink{" on" if active == "sparks" else ""}" href="{root}sparks/index.html">{esc(qn_)}</a>'
                      if any(a.quick and not a.is_embed for a in self.arts) else "")
-        return f'''<body{' class="embed"' if self.embed else ''}><a class="skip" href="#main">Skip to content</a>{netbar}
+        return f'''<body{' class="partner"' if self.embed else ''}><a class="skip" href="#main">Skip to content</a>{netbar}
 <header class="top"><div class="wrap bar">
 <span class="dateline">{self.now.strftime("%A, %B ") + str(self.now.day) + self.now.strftime(", %Y")}</span>
 {logo}
