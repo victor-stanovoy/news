@@ -110,7 +110,7 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 .assistant-tabs{display:flex;gap:6px;border-bottom:1px solid #d9deea;margin-bottom:18px}
 .assistant-tab{border:0;background:transparent;padding:10px 12px;color:#68758a;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
 .assistant-tab.active{color:#234da7;border-color:#315fc0}
-.assistant-pane{min-height:0}.assistant-intro{font-size:13px;line-height:1.55;color:#5d687b;margin:0 0 18px}
+.assistant-pane{min-height:0;min-width:0;width:100%;overflow:visible}.assistant-intro{font-size:13px;line-height:1.65;color:#5d687b;margin:0 0 18px;overflow-wrap:anywhere}.assistant-drawer>*{min-width:0;flex-shrink:0}.assistant-drawer{gap:0;overflow-x:hidden;overflow-y:auto}.assistant-head,.assistant-tabs{width:100%}.assistant-answer,.answer-result,.guide-detail,.guide-list,.info-item,.info-source{min-width:0;max-width:100%;overflow-wrap:anywhere}.answer-result p,.guide-detail p,.guide-detail li,.info-item p,.info-source p{line-height:1.65;overflow-wrap:anywhere}.guide-choice{min-width:0;line-height:1.45;overflow-wrap:anywhere;white-space:normal}.guide-choice strong,.guide-choice small{line-height:1.45;overflow-wrap:anywhere}.guide-detail h4,.guide-detail h5,.assistant-pane h3{line-height:1.35;overflow-wrap:anywhere}.assistant-foot{line-height:1.6;overflow-wrap:anywhere;margin-top:22px;flex-shrink:0}
 .assistant-label{display:block;font-size:12px;font-weight:700;color:#34425b;margin-bottom:7px}
 #askQuestion{width:100%;resize:vertical;border:1px solid #cfd7e6;border-radius:11px;padding:12px;background:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;line-height:1.5;color:#182744}
 .assistant-submit{width:100%;margin:9px 0 16px;border:0;border-radius:10px;padding:11px;background:#2457c5;color:#fff;font-weight:650;cursor:pointer}
@@ -522,9 +522,9 @@ body.assistant-open{overflow:hidden}
 <div class="assistant-head"><div><span class="assistant-kicker">SPARKNEWS™ WORKSPACE</span><h2>Research &amp; context</h2></div><button class="assistant-close" id="assistantClose" aria-label="Close panel">×</button></div>
 <div class="assistant-tabs" role="tablist"><button class="assistant-tab active" id="askTab" role="tab" aria-selected="true" aria-controls="askPane">Ask SparkNews</button><button class="assistant-tab" id="infoTab" role="tab" aria-selected="false" aria-controls="infoPane">Extra info</button></div>
 <div class="assistant-pane" id="askPane" role="tabpanel" aria-labelledby="askTab">
-<p class="assistant-intro">Ask a question about the policies and organisational rules contained in this Policy Book. Answers are generated from the text on this page and include source references.</p>
-<label class="assistant-label" for="askQuestion">Your question</label><textarea id="askQuestion" rows="3" placeholder="e.g. Which days can customer meetings be held?"></textarea>
-<button class="assistant-submit" id="askSubmit">Find evidence</button>
+<p class="assistant-intro">Search the Policy Book by keyword. Enter one or more terms and browse matching sections with direct links to the original wording.</p>
+<label class="assistant-label" for="askQuestion">Keywords</label><input id="askQuestion" class="guide-search" type="search" placeholder="e.g. deadlines, points, business days, copyright" autocomplete="off">
+<button class="assistant-submit" id="askSubmit">Search keywords</button>
 <div class="assistant-answer" id="askAnswer" aria-live="polite"><div class="answer-empty">Your answer and supporting policy references will appear here.</div></div>
 </div>
 <div class="assistant-pane" id="infoPane" role="tabpanel" aria-labelledby="infoTab" hidden>
@@ -573,34 +573,22 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAssistant()});
 const askTab=document.getElementById('askTab'),infoTab=document.getElementById('infoTab');
 function showAssistantTab(which){const ask=which==='ask';askTab.classList.toggle('active',ask);infoTab.classList.toggle('active',!ask);askTab.setAttribute('aria-selected',String(ask));infoTab.setAttribute('aria-selected',String(!ask));document.getElementById('askPane').hidden=!ask;document.getElementById('infoPane').hidden=ask}
 askTab.addEventListener('click',()=>showAssistantTab('ask'));infoTab.addEventListener('click',()=>showAssistantTab('info'));
-const stopWords=new Set('the and for that this with from what when where which does should can are you how about into have will your our their them then than not does'.split(' '));
-const synonymMap={
-meeting:['meetings','appointment','appointments','customer','customers','external','business week'],
-customer:['customers','client','clients','external meeting','business day'],
-deadline:['deadlines','due date','submission','working day','extension','assignment'],
-journalist:['journalists','contributor','contributors','staff','editorial work'],
-fire:['dismissal','termination','ending participation','removal','role'],
-fired:['dismissal','termination','ending participation','removal','role'],
-points:['rewards','recognition','redemption','contribution'],
-cookie:['reward','rewards','redemption','points'],
-copyright:['ownership','author','rights','licence','license','exploitation'],
-privacy:['personal data','consent','photograph','student','safeguarding'],
-complaint:['dispute','correction','right of reply','escalation'],
-vote:['voting','two-thirds','council','approval','veto'],
-ai:['artificial intelligence','originality','synthetic media','verification']
-};
+const stopWords=new Set('the and for that this with from what when where which does should can are you how about into have will your our their them then than not'.split(' '));
 function normalise(t){return (t||'').toLocaleLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9äöüß]+/gi,' ').trim()}
-function termsFor(q){const raw=normalise(q).split(/\s+/).filter(w=>w.length>2&&!stopWords.has(w));const expanded=[...raw];for(const w of raw){for(const x of (synonymMap[w]||[]))expanded.push(...normalise(x).split(' '))}return [...new Set(expanded)]}
+function termsFor(q){return [...new Set(normalise(q).split(/\\s+/).filter(w=>w.length>1&&!stopWords.has(w)))]}
+function keywordCount(text,term){const words=normalise(text).split(/\\s+/);return words.filter(w=>w===term).length}
 function textOf(el){return (el.innerText||el.textContent||'').replace(/\s+/g,' ').trim()}
 function sectionTitle(el){const section=el.closest('section.policy-group');return section?.querySelector(':scope > .sectionhead h2')?.textContent||el.closest('section[id]')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'}
 function scoreNode(el,terms,q){
  const title=el.matches('details')?(el.querySelector('summary')?.textContent||''): (el.querySelector(':scope > .sectionhead h2')?.textContent||'');
- const body=textOf(el),hay=normalise(title+' '+(el.dataset.search||'')+' '+body);
- let score=0;
- for(const t of terms){const n=hay.split(t).length-1;if(n)score+=Math.min(n,5)*(normalise(title).includes(t)?7:1)}
- if(normalise(title).includes(normalise(q)))score+=14;
- if(el.matches('details'))score+=3;
- return {el,title,body,score,section:sectionTitle(el)};
+ const body=textOf(el),searchText=(el.dataset.search||'')+' '+body;
+ const titleHits=terms.reduce((n,t)=>n+(keywordCount(title,t)>0?1:0),0);
+ const bodyHits=terms.reduce((n,t)=>n+(keywordCount(searchText,t)>0?1:0),0);
+ const matched=titleHits+bodyHits;
+ let score=titleHits*10+bodyHits*2;
+ if(normalise(title).includes(normalise(q)))score+=12;
+ if(el.matches('details'))score+=1;
+ return {el,title,body,score,matched,section:sectionTitle(el)};
 }
 function relevantExcerpt(body,terms){
  const sentences=body.split(/(?<=[.!?])\s+/).filter(Boolean);
@@ -612,18 +600,18 @@ function askSparkNews(){
  if(!q){out.innerHTML='<div class="answer-empty">Enter a question first.</div>';return}
  const terms=termsFor(q);
  const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.closest('.policy-group')?.matches(':scope > .sectionhead'));
- const scored=candidates.map(el=>scoreNode(el,terms,q)).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,5);
+ const scored=candidates.map(el=>scoreNode(el,terms,q)).filter(x=>x.matched>0).sort((a,b)=>b.score-a.score).slice(0,5);
  if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not find a sufficiently relevant provision.</strong><br>Try a different phrase, or browse Extra Info by policy topic. The published Policy Book does not provide evidence for every internal decision.</div>';return}
  const best=scored[0],primary=scored.slice(0,3);
- out.innerHTML='<div class="answer-result"><div class="answer-meta">Most relevant provision · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.closest('section[id]')?.id+'">Open policy section ↗</a></div>'+
+ out.innerHTML='<div class="answer-result"><div class="answer-meta">Best keyword match · '+best.matched+' matching term(s) · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.closest('section[id]')?.id+'">Open policy section ↗</a></div>'+
  primary.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related provision · '+escapeAssistant(x.section)+'</div><h4>'+escapeAssistant(x.title||x.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(x.body,terms))+'</p><a class="evidence-link" href="#'+x.el.closest('section[id]')?.id+'">Open related section ↗</a></div>').join('')+
- '<p class="answer-caveat">This is a searchable evidence assistant, not a live AI or legal opinion. It ranks the wording on this page and shows the matching provisions; it cannot confirm unpublished decisions or records that are not included here.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
+ '<p class="answer-caveat">Keyword search only: results are ranked by how many of your words appear in each provision, with extra weight for matches in headings. It searches this published Policy Book, not unpublished decisions or other records.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
  out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',closeAssistant));
  document.getElementById('copyEvidence').addEventListener('click',()=>{const summary='Question: '+q+'\n\n'+primary.map(x=>x.title+'\n'+relevantExcerpt(x.body,terms)+'\nSource: '+location.href.split('#')[0]+'#'+(x.el.closest('section[id]')?.id||'')).join('\n\n');navigator.clipboard?.writeText(summary).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{document.getElementById('copyEvidence').textContent='Copy unavailable'})});
 }
 function escapeAssistant(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.getElementById('askSubmit').addEventListener('click',askSparkNews);
-document.getElementById('askQuestion').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')askSparkNews()});
+document.getElementById('askQuestion').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askSparkNews()}});
 
 /* Extra Info: eight in-depth explainers tied to the actual Policy Book sections. */
 const guides=[
