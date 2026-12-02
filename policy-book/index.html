@@ -73,6 +73,48 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
  .resultcount{flex:1 0 100%;margin:2px 0 0}
 }
 @media(max-width:380px){.toplinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.toplinks>*{width:100%}}
+
+/* Weekly schedule and evidence assistant */
+.week-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+.week-card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 4px 16px #162b4d08}
+.week-card.internal{border-top:4px solid #315fc0}.week-card.external{border-top:4px solid #b27b27}
+.week-label{display:block;font-size:10px;font-weight:750;letter-spacing:.09em;color:var(--muted);margin-bottom:8px}
+.week-card strong{font-size:21px;letter-spacing:-.03em;color:#182744}
+.week-card p{font-size:13px;color:#58657a;min-height:42px;margin:7px 0 13px}
+.week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week-days span{font-size:9px;text-align:center;padding:7px 0;border-radius:6px;background:#f0f2f6;color:#9299a7;font-weight:700}
+.week-days span.on{background:#e8efff;color:#234da7}.external .week-days span.on{background:#fff1d9;color:#87550d}
+.assistant-launch{position:fixed;right:22px;bottom:22px;z-index:60;border:0;border-radius:999px;background:#1d3768;color:white;padding:13px 18px;font:650 13px -apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 9px 28px #14264a38;cursor:pointer}
+.assistant-launch span{margin-right:7px;color:#d9e5ff}
+.assistant-drawer{position:fixed;z-index:70;right:0;top:0;bottom:0;width:min(430px,100vw);background:#f8f9fc;border-left:1px solid #d9deea;box-shadow:-18px 0 50px #10234424;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;padding:22px;overflow:auto}
+.assistant-drawer.open{transform:translateX(0)}
+.assistant-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:18px}
+.assistant-kicker{font-size:10px;letter-spacing:.1em;color:#667085;font-weight:750}
+.assistant-head h2{margin:4px 0 0;font-size:23px;letter-spacing:-.04em;color:#182744}
+.assistant-close{border:1px solid #d9deea;background:#fff;border-radius:9px;width:36px;height:36px;font-size:23px;cursor:pointer;color:#34425b}
+.assistant-tabs{display:flex;gap:6px;border-bottom:1px solid #d9deea;margin-bottom:18px}
+.assistant-tab{border:0;background:transparent;padding:10px 12px;color:#68758a;font:600 13px inherit;cursor:pointer;border-bottom:2px solid transparent}
+.assistant-tab.active{color:#234da7;border-color:#315fc0}
+.assistant-pane{min-height:0}.assistant-intro{font-size:13px;line-height:1.55;color:#5d687b;margin:0 0 18px}
+.assistant-label{display:block;font-size:12px;font-weight:700;color:#34425b;margin-bottom:7px}
+#askQuestion{width:100%;resize:vertical;border:1px solid #cfd7e6;border-radius:11px;padding:12px;background:#fff;font:13px/1.5 inherit;color:#182744}
+.assistant-submit{width:100%;margin:9px 0 16px;border:0;border-radius:10px;padding:11px;background:#2457c5;color:#fff;font-weight:650;cursor:pointer}
+.assistant-answer{font-size:13px;color:#34425b;line-height:1.55}
+.answer-empty{border:1px dashed #cbd4e4;border-radius:11px;padding:15px;color:#788398;background:#fff}
+.answer-result{background:#fff;border:1px solid #d9deea;border-radius:12px;padding:14px;margin:10px 0}
+.answer-result p{margin:0 0 10px}.answer-result a{font-weight:650}.answer-meta{font-size:10px;color:#748097;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+.answer-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.answer-actions button{border:1px solid #d9deea;background:#fff;border-radius:8px;padding:7px 10px;font-size:11px;cursor:pointer}
+.assistant-pane h3{font-size:16px;color:#182744;margin:0 0 15px}
+.info-item{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid #e1e5ed}
+.info-item p,.info-source p{font-size:12px;line-height:1.5;color:#667085;margin:4px 0 0}
+.info-item strong,.info-source strong{font-size:13px;color:#34425b}
+.info-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;margin-top:5px}.info-dot.adopted{background:#3a8b68}.info-dot.added{background:#c28a31}.info-dot.unknown{background:#8b95a8}
+.info-source{margin-top:20px;padding:14px;background:#fff;border:1px solid #d9deea;border-radius:11px}
+.assistant-foot{font-size:10px;line-height:1.5;color:#8791a3;border-top:1px solid #e0e5ed;padding-top:13px;margin-top:auto}
+body.assistant-open{overflow:hidden}
+@media(max-width:700px){.week-grid{grid-template-columns:1fr}.assistant-launch{right:14px;bottom:14px}.assistant-drawer{padding:18px}}
+@media print{.assistant-launch,.assistant-drawer{display:none!important}}
+
 @media print{.top,.side,.toolbar,.readbar,.backtop{display:none!important}.layout{padding:0}}
 </style>
 </head>
@@ -317,8 +359,12 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 <div class="sectionhead grouphead"><div class="kicker">SECTION 05</div><h2>Editorial Operations</h2><p>Planning and delivery expectations for editorial assignments.</p></div>
 <section id="editorial-operations" data-search="editorial operations journalist deadlines planning assignments submission schedule extensions reliability school workload">
 <div class="sectionhead"><div class="kicker">EDITORIAL OPERATIONS</div><h2>Journalist deadlines &amp; assignment planning</h2><p>Planning targets help editors coordinate publication while recognising that contributors are students with other responsibilities.</p></div>
+<div class="week-grid" aria-label="SparkNews weekly schedule">
+<div class="week-card internal"><span class="week-label">INTERNAL · WORKING WEEK</span><strong>Monday – Friday</strong><p>Journalists and staff carry out internal work, editorial assignments, planning, research, editing and administration.</p><div class="week-days"><span class="on">MON</span><span class="on">TUE</span><span class="on">WED</span><span class="on">THU</span><span class="on">FRI</span><span>SAT</span><span>SUN</span></div></div>
+<div class="week-card external"><span class="week-label">EXTERNAL · BUSINESS WEEK</span><strong>Tuesday – Thursday</strong><p>Customer meetings, external appointments and other business-facing meetings are normally arranged on these days.</p><div class="week-days"><span>MON</span><span class="on">TUE</span><span class="on">WED</span><span class="on">THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div></div>
+</div>
 <details class="panel" open><summary>Business days and working days</summary><div class="inside">
-<p>For the purposes of SparkNews scheduling, the terms <strong>business days</strong> and <strong>working days</strong> have different meanings:</p>
+<p>For the purposes of SparkNews scheduling, the terms <strong>business days</strong> and <strong>working days</strong> have different meanings. The working week is for internal operations; the business week is for external business.</p>
 <ul>
 <li><strong>Business days:</strong> Tuesday, Wednesday and Thursday. These are the standard days for customer meetings and external business appointments.</li>
 <li><strong>Working days:</strong> Monday through Friday. These count for internal operations, editorial work, assignment deadlines and administrative timelines.</li>
@@ -456,6 +502,25 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 </div></details>
 </section>
 </section>
+<button class="assistant-launch" id="assistantLaunch" type="button" aria-controls="sparkAssistant" aria-expanded="false"><span>✦</span> Ask SparkNews</button>
+<aside class="assistant-drawer" id="sparkAssistant" aria-label="Ask SparkNews and extra information" aria-hidden="true">
+<div class="assistant-head"><div><span class="assistant-kicker">SPARKNEWS™ WORKSPACE</span><h2>Research &amp; context</h2></div><button class="assistant-close" id="assistantClose" aria-label="Close panel">×</button></div>
+<div class="assistant-tabs" role="tablist"><button class="assistant-tab active" id="askTab" role="tab" aria-selected="true" aria-controls="askPane">Ask SparkNews</button><button class="assistant-tab" id="infoTab" role="tab" aria-selected="false" aria-controls="infoPane">Extra info</button></div>
+<div class="assistant-pane" id="askPane" role="tabpanel" aria-labelledby="askTab">
+<p class="assistant-intro">Ask a question about the policies and organisational rules contained in this Policy Book. Answers are generated from the text on this page and include source references.</p>
+<label class="assistant-label" for="askQuestion">Your question</label><textarea id="askQuestion" rows="3" placeholder="e.g. Which days can customer meetings be held?"></textarea>
+<button class="assistant-submit" id="askSubmit">Find evidence</button>
+<div class="assistant-answer" id="askAnswer" aria-live="polite"><div class="answer-empty">Your answer and supporting policy references will appear here.</div></div>
+</div>
+<div class="assistant-pane" id="infoPane" role="tabpanel" aria-labelledby="infoTab" hidden>
+<h3>How to read the evidence</h3>
+<div class="info-item"><span class="info-dot adopted"></span><div><strong>Policy text on this page</strong><p>Text presented as an existing policy or approved internal rule. Check its wording and source notes before relying on it formally.</p></div></div>
+<div class="info-item"><span class="info-dot added"></span><div><strong>Supplementary guidance</strong><p>Planning guidance and recommended additions may be useful, but are not automatically proof that a proposal was formally adopted.</p></div></div>
+<div class="info-item"><span class="info-dot unknown"></span><div><strong>Not established here</strong><p>If this page does not contain enough evidence, the assistant should say so rather than inventing a decision or rule.</p></div></div>
+<div class="info-source"><strong>Current source</strong><p>SparkNews™ Policy Book · SN-PB-001 · Online edition</p><p>For a formal decision, use the original record, dated approval or relevant signed document.</p></div>
+</div>
+<div class="assistant-foot">Evidence helper · This version searches the published Policy Book only. It does not yet access private meeting minutes, email, article archives or live AI services.</div>
+</aside>
 <div class="footer">SparkNews™ · Office of the Chief Executive Officer<br>Policy Book reference SN-PB-001 · Online edition<br><a href="../">Return to SparkNews™</a></div>
 </main>
 </div>
@@ -482,5 +547,33 @@ const bar=document.getElementById('readbar'),topButton=document.getElementById('
 function updateReading(){const max=document.documentElement.scrollHeight-innerHeight;bar.style.width=(max>0?scrollY/max*100:0)+'%';topButton.classList.toggle('visible',scrollY>500)}
 addEventListener('scroll',updateReading,{passive:true});addEventListener('resize',updateReading);updateReading();
 topButton.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
+
+/* Ask SparkNews: local, source-linked Policy Book evidence search */
+const assistant=document.getElementById('sparkAssistant'),launch=document.getElementById('assistantLaunch');
+const closeAssistant=()=>{assistant.classList.remove('open');assistant.setAttribute('aria-hidden','true');launch.setAttribute('aria-expanded','false');document.body.classList.remove('assistant-open')};
+launch.addEventListener('click',()=>{assistant.classList.add('open');assistant.setAttribute('aria-hidden','false');launch.setAttribute('aria-expanded','true');document.body.classList.add('assistant-open');document.getElementById('askQuestion').focus()});
+document.getElementById('assistantClose').addEventListener('click',closeAssistant);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAssistant()});
+const askTab=document.getElementById('askTab'),infoTab=document.getElementById('infoTab');
+function showAssistantTab(which){const ask=which==='ask';askTab.classList.toggle('active',ask);infoTab.classList.toggle('active',!ask);askTab.setAttribute('aria-selected',String(ask));infoTab.setAttribute('aria-selected',String(!ask));document.getElementById('askPane').hidden=!ask;document.getElementById('infoPane').hidden=ask}
+askTab.addEventListener('click',()=>showAssistantTab('ask'));infoTab.addEventListener('click',()=>showAssistantTab('info'));
+function cleanText(el){return (el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim()}
+function askSparkNews(){
+ const q=document.getElementById('askQuestion').value.trim(),out=document.getElementById('askAnswer');
+ if(!q){out.innerHTML='<div class="answer-empty">Enter a question first.</div>';return}
+ const terms=q.toLowerCase().replace(/[^a-z0-9äöüß ]/gi,' ').split(/\\s+/).filter(w=>w.length>2);
+ const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer'));
+ const scored=candidates.map(el=>{const txt=cleanText(el),hay=(txt+' '+(el.dataset.search||'')).toLowerCase();let score=0;for(const t of terms){if(hay.includes(t))score+=hay.split(t).length-1}return {el,txt,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
+ if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not establish that from this Policy Book.</strong><br>Try different wording or check the original records. I will not invent a policy or decision.</div>';return}
+ const best=scored[0],sourceLabel=best.el.closest('#new-policies')?'Supplementary organisational guidance':'Policy Book text';
+ const excerpt=best.txt.length>620?best.txt.slice(0,617)+'…':best.txt;
+ out.innerHTML='<div class="answer-result"><div class="answer-meta">Best evidence · '+sourceLabel+'</div><p>'+escapeAssistant(excerpt)+'</p><a href="#'+best.el.id+'" class="evidence-link">Open source section ↗</a></div>'+scored.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related reference</div><p>'+escapeAssistant(x.txt.slice(0,260))+(x.txt.length>260?'…':'')+'</p><a href="#'+x.el.id+'" class="evidence-link">Open reference ↗</a></div>').join('')+'<div class="answer-actions"><button id="copyEvidence">Copy evidence summary</button></div>';
+ out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',()=>{closeAssistant()}));
+ document.getElementById('copyEvidence').addEventListener('click',()=>{const text='Question: '+q+'\\n\\n'+scored.map(x=>cleanText(x.el)+'\\nSource: '+location.href.split('#')[0]+'#'+x.el.id).join('\\n\\n');navigator.clipboard?.writeText(text).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{})});
+}
+function escapeAssistant(t){return t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('askSubmit').addEventListener('click',askSparkNews);
+document.getElementById('askQuestion').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')askSparkNews()});
+
 </script>
 </body></html>
