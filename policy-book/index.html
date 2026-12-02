@@ -39,10 +39,45 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 @media(max-width:800px){.policy-index{grid-template-columns:repeat(2,minmax(0,1fr))}.resultcount{width:100%;margin-left:0}}
 @media(max-width:480px){.policy-index{grid-template-columns:1fr 1fr}.toolbar .toolbtn{flex:1}}
 @media print{.readbar,.toolbar,.policy-index,.backtop{display:none!important}.hero:after{display:none}}
+
+/* Refined top navigation, responsive controls and subtle motion */
+:root{scroll-behavior:smooth}
+.top{height:auto;min-height:60px;z-index:50}
+.topin{min-height:60px;height:auto;gap:18px;padding:8px 24px}
+.toplinks{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.toplinks a,.toplinks .top-action{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 12px;border-radius:9px;white-space:nowrap;font-size:12px}
+.toplinks a:hover{background:#eef2f8;text-decoration:none}
+.toplinks .top-action{border:1px solid #d5dbea;background:#fff;color:#1d3768;font:inherit;font-size:12px;cursor:pointer}
+.toplinks .top-action.primary{background:#2457c5;border-color:#2457c5;color:#fff}
+.toplinks .top-action:hover{filter:brightness(.97);text-decoration:none}
+.brand{white-space:nowrap}
+.toolbar{position:relative;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 16px #162b4d08}
+.toolbar .toolbtn{min-height:36px}
+.resultcount{margin-left:auto}
+.panel{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.panel[open] .inside{animation:panelIn .22s ease both}
+.index-card{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.index-card:hover{box-shadow:0 8px 24px #172b4d12}
+.toolbtn,.top-action,.print,.backtop{transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,opacity .18s ease}
+.toolbtn:active,.top-action:active,.print:active{transform:scale(.98)}
+@keyframes panelIn{from{opacity:.35;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){.hero h1,.hero p{animation:fadeUp .55s ease both}.hero p{animation-delay:.08s}.sectionhead{animation:fadeUp .35s ease both}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:700px){
+ .topin{align-items:flex-start;flex-direction:column;gap:6px;padding:10px 16px}
+ .toplinks{width:100%;justify-content:flex-start;gap:5px}
+ .toplinks a,.toplinks .top-action{min-height:34px;padding:6px 9px;font-size:11px}
+ .layout{padding-top:22px}
+ .toolbar{gap:7px}.toolbar .toolbtn{flex:1 1 calc(50% - 7px)}
+ .resultcount{flex:1 0 100%;margin:2px 0 0}
+}
+@media(max-width:380px){.toplinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.toplinks>*{width:100%}}
+@media print{.top,.side,.toolbar,.readbar,.backtop{display:none!important}.layout{padding:0}}
 </style>
 </head>
 <body><div class="readbar" id="readbar"></div><button class="backtop" id="backtop" aria-label="Back to top" title="Back to top">↑</button>
-<header class="top"><div class="topin"><a class="brand" href="../">SparkNews<span>™ · Policy Book</span></a><div class="toplinks"><a href="../">Newsroom</a><a href="../about/">About</a><button class="print" onclick="window.print()">Print policy book</button></div></div></header>
+<header class="top"><div class="topin"><a class="brand" href="../">SparkNews<span>™ · Policy Book</span></a><div class="toplinks"><a href="../">Newsroom</a><a href="../about/">About</a><a class="top-action primary" href="policy-book.pdf" download>Download PDF ↓</a><button class="top-action" onclick="window.print()">Print</button></div></div></header>
 <div class="layout">
 <aside class="side">
 <input id="policySearch" class="search" type="search" placeholder="Search policies…" aria-label="Search policies">
@@ -50,7 +85,7 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 <div class="group"><h3>Editorial</h3><a href="#article-standards">Article standards</a><a href="#formatting">Formatting</a><a href="#citations">Citations</a><a href="#verification">Article verification</a><a href="#editorial-flow">Review flowchart</a><a href="#editorial-standards">Editorial standards</a></div>
 <div class="group"><h3>Management</h3><a href="#hiring">Hiring policy</a><a href="#selection">Selection process</a><a href="#hiring-flow">Hiring flowchart</a></div>
 <div class="group"><h3>Recognition</h3><a href="#points">Points programme</a><a href="#earning">Earning points</a><a href="#rewards">Rewards</a><a href="#discipline">Point adjustments</a><a href="#administration">Administration</a><a href="#termination">Suspension & termination</a></div>
-<div class="group"><h3>Reference</h3><a href="#responsibilities">Participant responsibilities</a><a href="#amendments">Amendments</a><a href="#citation-tools">Citation tools</a><a href="#article-rights">Article ownership & rights</a><a href="#new-policies">Additional policies</a><a href="#source-notes">Source notes</a><a href="#legal-references">Legal references</a><a href="#article-rights">Article rights</a><a href="#new-policies">Governance policies</a><a href="#additional-policies">Editorial policies</a><a href="#new-policies">Organisation policies</a></div>
+<div class="group"><h3>Reference</h3><a href="#responsibilities">Participant responsibilities</a><a href="#amendments">Amendments</a><a href="#citation-tools">Citation tools</a><a href="#article-rights">Article ownership & rights</a><a href="#new-policies">Governance policies</a><a href="#new-policies">Corrections &amp; replies</a><a href="#new-policies">AI &amp; synthetic media</a><a href="#new-policies">Sources &amp; embargoes</a><a href="#source-notes">Source notes</a><a href="#legal-references">Legal references</a><a href="#article-rights">Article rights</a><a href="#new-policies">Governance policies</a><a href="#additional-policies">Editorial policies</a><a href="#new-policies">Organisation policies</a></div>
 </nav>
 </aside>
 <main class="content" id="policyContent">
@@ -289,6 +324,37 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 </div></details>
 <details class="panel"><summary>Accessibility and inclusive language</summary><div class="inside">
 <ul><li>Use descriptive headlines, meaningful link text, readable contrast and alternative text for informative images.</li><li>Explain specialist terms and abbreviations on first use.</li><li>Avoid stereotypes and demeaning language. Include relevant perspectives without treating a person's identity as a story angle by itself.</li><li>Use neutral, precise language and explain the basis for contested descriptions.</li></ul>
+</div></details>
+
+<details class="panel"><summary>Corrections, clarifications and updates</summary><div class="inside">
+<ul><li>Correct factual errors promptly and transparently, proportionate to their seriousness.</li><li>For material changes, add a correction or update note explaining what changed and when.</li><li>Do not silently rewrite a materially inaccurate published story in a way that hides the original error.</li><li>Distinguish a correction of fact from a change of opinion, a clarification or a routine typo fix.</li><li>Keep an internal record of significant corrections and the person who approved them.</li></ul>
+</div></details>
+<details class="panel"><summary>Right of reply and allegations</summary><div class="inside">
+<ul><li>Before publishing serious criticism or allegations about an identifiable person or organisation, seek a fair response where practicable.</li><li>Provide a reasonable deadline and explain the substance of the allegation clearly enough to permit a meaningful response.</li><li>Record attempts to obtain a response. Do not imply that silence proves an allegation.</li><li>Include a relevant response fairly and avoid editing it in a misleading way.</li><li>Refer legal threats, allegations involving minors and high-risk stories to the responsible adult publisher before publication.</li></ul>
+</div></details>
+<details class="panel"><summary>Anonymous sources and source protection</summary><div class="inside">
+<ul><li>Use anonymity only where the information is important, the source has a credible reason to fear identification and the information cannot reasonably be obtained another way.</li><li>Verify anonymous claims independently wherever possible.</li><li>Explain to the source the limits of confidentiality and never promise absolute secrecy that cannot be guaranteed.</li><li>Keep identifying details restricted to the smallest necessary editorial group.</li><li>Do not publish clues that could indirectly identify a protected source.</li></ul>
+</div></details>
+<details class="panel"><summary>Embargoes, leaks and unpublished material</summary><div class="inside">
+<ul><li>Respect a clearly agreed embargo unless a senior editor and responsible publisher approve publication for a documented public-interest reason.</li><li>Check authenticity, context and lawful access before using leaked or confidential documents.</li><li>Remove unnecessary personal data from documents and screenshots before publication.</li><li>Do not access accounts, devices or restricted systems without permission.</li><li>Store unpublished material securely and limit access to people who need it for editorial work.</li></ul>
+</div></details>
+<details class="panel"><summary>Sponsored content, gifts and commercial influence</summary><div class="inside">
+<ul><li>Clearly label advertising, sponsorship, paid partnerships and other commercial content.</li><li>Advertisers and sponsors must not secretly control headlines, conclusions, source selection or editorial approval.</li><li>Disclose gifts, discounts, travel, free products or other benefits that could reasonably influence coverage.</li><li>Decline benefits that create an actual or apparent conflict of interest.</li><li>Keep editorial and commercial decision-making separate and retain a record of sponsorship arrangements.</li></ul>
+</div></details>
+<details class="panel"><summary>AI-assisted work and synthetic media</summary><div class="inside">
+<ul><li>AI tools may support brainstorming, transcription, translation or editing, but a named editor remains responsible for the published result.</li><li>Verify factual claims, quotations, citations, statistics and translations against reliable original sources.</li><li>Never invent a source, quotation, interview, photograph or eyewitness account.</li><li>Do not upload confidential source information or personal data to an AI service unless the responsible publisher has approved the tool and lawful handling.</li><li>Label materially AI-generated images, audio or video where readers could otherwise mistake them for authentic documentary material.</li></ul>
+</div></details>
+<details class="panel"><summary>Photography, video and recordings</summary><div class="inside">
+<ul><li>Obtain permission or confirm another lawful basis before using photographs, recordings or footage.</li><li>Explain the purpose of an interview or recording and whether it may be published online.</li><li>Do not stage or materially alter documentary images in a way that misleads readers.</li><li>Label illustrative, archival, edited or AI-generated visuals when context requires it.</li><li>Take particular care with images of minors, private settings, distressing events and people who may be vulnerable.</li></ul>
+</div></details>
+<details class="panel"><summary>Election and public-affairs coverage</summary><div class="inside">
+<ul><li>Apply the same verification and right-of-reply standards to all political parties, candidates and public bodies.</li><li>Clearly distinguish news reporting from opinion, endorsements, satire and campaign material.</li><li>Disclose relevant affiliations or personal involvement of contributors.</li><li>Do not accept undisclosed payment or benefits for favourable coverage.</li><li>Correct materially misleading election information promptly and preserve the correction record.</li></ul>
+</div></details>
+<details class="panel"><summary>Breaking news and high-risk publication</summary><div class="inside">
+<ul><li>Speed does not remove the requirement to verify important claims.</li><li>For emergencies, threats, allegations, criminal matters or reports involving children, obtain senior editorial and adult-publisher review before publication where practicable.</li><li>Do not publish unverified casualty figures, identifying details of vulnerable people or operational details that could create a safety risk.</li><li>If a detail cannot be confirmed, say so or omit it.</li><li>Update developing stories with a visible timestamp and explain material changes.</li></ul>
+</div></details>
+<details class="panel"><summary>Whistleblowing and good-faith reporting concerns</summary><div class="inside">
+<ul><li>Contributors may raise concerns about pressure, misconduct, unsafe practices, conflicts or factual manipulation without retaliation for a good-faith report.</li><li>Offer a route to an adult or reviewer who is not directly involved in the concern.</li><li>Keep reports confidential as far as practicable and lawful.</li><li>Do not promise a particular outcome before reviewing the evidence.</li><li>Record the concern, steps taken and reasoned outcome, restricting access to those who need to know.</li></ul>
 </div></details>
 </section>
 <section id="legal-references" data-search="Austrian law KJBG Mediengesetz Urheberrechtsgesetz DSGVO Datenschutzgesetz E Commerce Gesetz press council laws legal sources">
