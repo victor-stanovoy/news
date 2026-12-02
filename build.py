@@ -2423,6 +2423,11 @@ def view_for(arts, partners, viewer, base=""):
 def write_site(site, arts, redirects, out, with_editor, cfg):
     (out / "a").mkdir(parents=True)
     (out / "c").mkdir()
+    # Publish the standalone internal policy book on the main SparkNews site.
+    policy_book = ROOT / "policy-book" / "index.html"
+    if not site.embed and policy_book.is_file():
+        (out / "policy-book").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(policy_book, out / "policy-book" / "index.html")
     shutil.copytree(ASSETS_DIR, out / "assets")
     for f in ROOT.glob("google*.html"):      # Google Search Console "HTML file" ownership proof: must sit at the top of the site
         if re.fullmatch(r"google[0-9a-f]{10,32}\.html", f.name):
