@@ -93,11 +93,11 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 .assistant-head h2{margin:4px 0 0;font-size:23px;letter-spacing:-.04em;color:#182744}
 .assistant-close{border:1px solid #d9deea;background:#fff;border-radius:9px;width:36px;height:36px;font-size:23px;cursor:pointer;color:#34425b}
 .assistant-tabs{display:flex;gap:6px;border-bottom:1px solid #d9deea;margin-bottom:18px}
-.assistant-tab{border:0;background:transparent;padding:10px 12px;color:#68758a;font:600 13px inherit;cursor:pointer;border-bottom:2px solid transparent}
+.assistant-tab{border:0;background:transparent;padding:10px 12px;color:#68758a;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
 .assistant-tab.active{color:#234da7;border-color:#315fc0}
 .assistant-pane{min-height:0}.assistant-intro{font-size:13px;line-height:1.55;color:#5d687b;margin:0 0 18px}
 .assistant-label{display:block;font-size:12px;font-weight:700;color:#34425b;margin-bottom:7px}
-#askQuestion{width:100%;resize:vertical;border:1px solid #cfd7e6;border-radius:11px;padding:12px;background:#fff;font:13px/1.5 inherit;color:#182744}
+#askQuestion{width:100%;resize:vertical;border:1px solid #cfd7e6;border-radius:11px;padding:12px;background:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:13px;line-height:1.5;color:#182744}
 .assistant-submit{width:100%;margin:9px 0 16px;border:0;border-radius:10px;padding:11px;background:#2457c5;color:#fff;font-weight:650;cursor:pointer}
 .assistant-answer{font-size:13px;color:#34425b;line-height:1.55}
 .answer-empty{border:1px dashed #cbd4e4;border-radius:11px;padding:15px;color:#788398;background:#fff}
@@ -562,7 +562,7 @@ function askSparkNews(){
  const q=document.getElementById('askQuestion').value.trim(),out=document.getElementById('askAnswer');
  if(!q){out.innerHTML='<div class="answer-empty">Enter a question first.</div>';return}
  const terms=q.toLowerCase().replace(/[^a-z0-9äöüß ]/gi,' ').split(/\\s+/).filter(w=>w.length>2);
- const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer'));
+ const candidates=[...document.querySelectorAll('main section[id], main details.panel[id]')].filter(el=>!el.closest('.assistant-drawer'));
  const scored=candidates.map(el=>{const txt=cleanText(el),hay=(txt+' '+(el.dataset.search||'')).toLowerCase();let score=0;for(const t of terms){if(hay.includes(t))score+=hay.split(t).length-1}return {el,txt,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
  if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not establish that from this Policy Book.</strong><br>Try different wording or check the original records. I will not invent a policy or decision.</div>';return}
  const best=scored[0],sourceLabel=best.el.closest('#new-policies')?'Supplementary organisational guidance':'Policy Book text';
