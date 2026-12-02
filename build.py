@@ -61,6 +61,7 @@ DEFAULT_CONFIG = {
     # editable pages (Settings in the editor)
     "about_page": {"lead": "", "body": "", "image": ""},
     "official_languages": [],          # [{"name": "English", "native": "English"}]: the languages the organisation officially works in
+    "school_access": {"enabled": False, "domains": [], "prefixes": []},   # who may open "School only" articles and the school archive (a code is emailed to the address)
     "site_i18n": {},                   # {"English text": [ar, zh, fr, ru, es, de]}: texts translated from Settings > Translate everything
     "portfolio": {"enabled": False, "title": "", "tagline": "", "intro": "", "stats": [], "highlights": [], "milestones": [], "cta_text": "", "cta_link": ""},
     # Impressum (legal notice, required for Austrian/German websites). Fill in site.json; empty lines are left out.
@@ -452,6 +453,14 @@ def fetch_db(cfg):
         if not chunk or len(chunk) < page:
             break
         start += page
+    # "School only" articles are hidden from the public key; their headlines come through school_teasers() (no text), see supabase/school.sql
+    tz = db_get(url, key, "/rest/v1/rpc/school_teasers", method="POST", body={}, optional=True) or []
+    have = {str(r.get("id")) for r in rows}
+    for t in tz:
+        if isinstance(t, dict) and t.get("title") and str(t.get("id")) not in have:
+            t["school_only"] = True
+            t["content"] = ""
+            rows.append(t)
     ids = db_get(url, key, "/rest/v1/rpc/known_article_ids", method="POST", body={}) or []
     # author names come through article_authors(), which is empty when authors are hidden (supabase/privacy.sql);
     # without privacy.sql installed, fall back to the old open columns
@@ -618,6 +627,13 @@ def clean_settings(d):
     if isinstance(d.get("official_languages"), list):
         out["official_languages"] = [{"name": _str(x.get("name"), 40), "native": _str(x.get("native"), 40)}
                                      for x in d["official_languages"][:40] if isinstance(x, dict) and _str(x.get("name"), 40)]
+    if isinstance(d.get("school_access"), dict):
+        sa = d["school_access"]
+        doms = [x.strip().lower().lstrip("@") for x in (sa.get("domains") or []) if isinstance(x, str)]
+        pres = [x.strip().lower() for x in (sa.get("prefixes") or []) if isinstance(x, str)]
+        out["school_access"] = {"enabled": bool(sa.get("enabled")),
+                                "domains": [x for x in doms if re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}", x)][:20],
+                                "prefixes": [x for x in pres if re.fullmatch(r"[a-z0-9._-]{1,30}", x)][:20]}
     if isinstance(d.get("site_i18n"), dict):
         t = {}
         for k, v in list(d["site_i18n"].items())[:600]:
@@ -866,6 +882,7 @@ def load_articles(cfg, now):
         a.seo_keywords = clean_keywords(g("seo_keywords"), 60)
         a.label = g("partner_label").lower()
         a.pmode = g("partner_mode").lower()       # redirect | hide | show (empty = the partner's default)
+        a.school = truthy(g("school_only"))
         a.series_id = g("series_id")
         a.series_order = to_int(g("series_order"))
         a.verified = truthy(g("author_verified"))
@@ -1293,6 +1310,10 @@ class Site:
                 'document.head.appendChild(s);var b=document.createElement("div");b.className="geo";var h=document.createElement("h1");h.textContent=C.n;var p=document.createElement("p");p.textContent="Sorry, this website is not available in your country ("+cc+").";b.appendChild(h);b.appendChild(p);document.body.appendChild(b)}'
                 'var t=setTimeout(ok,4000);fetch("https://api.country.is/",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);var cc=String(j&&j.country||"").toUpperCase();if(!cc)return ok();var inl=C.c.indexOf(cc)>=0;(C.m==="only"?inl:!inl)?ok():no(cc)}).catch(function(){clearTimeout(t);ok()});})();</script>')
 
+    def school_on(self):
+        sa = self.cfg.get("school_access") or {}
+        return not self.locked() and bool(sa.get("enabled")) and bool(sa.get("domains")) and bool(db_settings(self.cfg)[0])
+
     def nl_on(self):
         return not self.locked() and bool(self.cfg["newsletter"].get("enabled")) and bool(db_settings(self.cfg)[0])
 
@@ -1520,7 +1541,9 @@ class Site:
             out += f'<h2>{y or "Undated"}</h2><ul class="liblist">{lis}</ul>'
         body = (f'<div class="wrap narrow archive"><h1>Public archive</h1><p class="lead">Documents, issues, photos and recordings from {esc(cfg["site_name"])}, open to everyone.</p>'
                 f'<p><a href="../archive/index.html">Looking for an article? See all articles &rsaquo;</a></p>{chips}'
-                f'<div id="lib">{out or "<p class=count>Nothing here yet.</p>"}</div></div>'
+                f'<div id="lib">{out or "<p class=count>Nothing here yet.</p>"}</div>'
+                + ('<section class="schoolarch" id="schoolarch"><h2>School archive</h2><p>Documents for members of our school. Sign in with your school email address.</p></section>' if self.school_on() else "")
+                + '</div>'
                 '<script>document.querySelectorAll(".afilter button").forEach(function(b){b.onclick=function(){var f=b.dataset.f;'
                 'document.querySelectorAll(".afilter button").forEach(function(x){x.classList.toggle("on",x===b)});'
                 'document.querySelectorAll("#lib li").forEach(function(li){li.hidden=f&&li.dataset.k!==f});'
@@ -1822,6 +1845,11 @@ class Site:
             u, k = db_settings(self.cfg)
             data["nl"] = {"url": u, "key": k}
             nl_tag = f'<script src="{root}assets/newsletter.js?v={asset_ver("newsletter.js")}" defer></script>'
+        school_tag = ""
+        if self.school_on():
+            u, k = db_settings(self.cfg)
+            data["school"] = {"url": u, "key": k}
+            school_tag = f'<script src="{root}assets/school.js?v={asset_ver("school.js")}" defer></script>'
         polls_tag = ""
         if self.polls_on():
             u, k = db_settings(self.cfg)
@@ -1839,7 +1867,7 @@ class Site:
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
         return (f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
-                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + cons
+                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
 
@@ -2114,6 +2142,10 @@ class Site:
             parts.append(f'<iframe class="embed" src="{a.slug}-embed.html" title="{esc(a.title)}" '
                          f'></iframe>'
                          f'<p class="count"><a href="{a.slug}-embed.html" target="_blank">Open full screen &rsaquo;</a></p>')
+        elif a.school:
+            parts.append('<div class="schoolgate" id="schoolgate" data-slug="' + esc(a.slug) + '"><h2>For our school community</h2>'
+                         '<p>This story is only for members of our school. Enter your school email address: we send you a 6-digit code, and the story opens.</p>'
+                         '<noscript><p>Please turn on JavaScript to sign in.</p></noscript></div>')
         else:
             parts.append(f'<div class="body">{body_html}</div>')
 
@@ -2207,6 +2239,9 @@ class Site:
                 f'<meta property="article:modified_time" content="{(a.updated if a.updated and a.updated >= a.date else a.date).isoformat()}">'
                 f'<meta property="article:section" content="{esc(a.category)}">'
                 + (f'<link rel="alternate" type="text/markdown" href="{a.slug}.md">' if not lang and self.ai_files_on() and not a.is_embed else ""))
+        if a.school:
+            meta += '<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">'
+            ld = None
         return self.page(title, art, root, active=a.cat_slug, desc=desc, image=src, kind="article",
                          path=f"a/{fname}.html", alts=alts, ld=ld, keywords=kws, seo_title="" if tr else a.seo_title, meta=meta)
 
@@ -2451,7 +2486,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "editor").mkdir()
         url, key = db_settings(cfg)
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
-                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
+                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
                            "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)

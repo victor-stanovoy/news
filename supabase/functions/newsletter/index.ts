@@ -67,7 +67,7 @@ function simpleMail(site: string, d: Record<string, string>, title: string, body
 // ---------------------------------------------------------------- email services (chosen in Settings)
 export type Msg = { to: string; name?: string; html: string; text: string };
 export type Opts = { subject: string; from: { name: string; email: string }; replyTo?: string };
-export type Result = { ok: boolean; error?: string };
+export type Result = { ok: boolean; error?: string; status?: number };
 export const PROVIDERS: Record<string, string> = { resend: "Resend", mailjet: "Mailjet", smtp: "your mail server (SMTP)" };
 const SECRET_KEYS = ["resend_api_key", "mailjet_api_key", "mailjet_secret_key", "smtp_host", "smtp_port", "smtp_user", "smtp_pass"];
 
@@ -102,7 +102,18 @@ export function makeMailer(provider: string, sec: Record<string, string>) {
         const mk = (m: Msg) => ({ from: `${o.from.name.replace(/["<>\r\n]/g, "")} <${o.from.email}>`, to: [m.to], subject: o.subject, html: m.html, text: m.text, ...(o.replyTo ? { reply_to: o.replyTo } : {}) });
         const r = msgs.length === 1 ? await call("https://api.resend.com/emails", { method: "POST", headers: h, body: JSON.stringify(mk(msgs[0])) })
           : await call("https://api.resend.com/emails/batch", { method: "POST", headers: h, body: JSON.stringify(msgs.map(mk)) });
-        return r.ok ? { ok: true } : { ok: false, error: err(r) };
+        return r.ok ? { ok: true } : { ok: false, error: err(r), status: r.status };
+      },
+      /** Resend only sends from a verified domain: say so clearly instead of a vague failure later. */
+      async domainCheck(email: string): Promise<string | null> {
+        const dom = String(email.split("@")[1] || "").toLowerCase();
+        const r = await call("https://api.resend.com/domains", { headers: h });
+        if (!r.ok || !r.data || !Array.isArray(r.data.data)) return null;          // a sending-only key cannot list domains: nothing to check
+        const list = r.data.data as { name: string; status: string }[];
+        const d = list.find((x) => String(x.name).toLowerCase() === dom) || list.find((x) => dom.endsWith("." + String(x.name).toLowerCase()));
+        if (!d) return `The sender address ${email} uses the domain ${dom}, which is not added in your Resend account (Resend > Domains). Add and verify it there, or change the sender address in Newsletter > Design.`;
+        if (d.status !== "verified") return `Resend has not verified ${d.name} yet (status: ${d.status}). Open Resend > Domains and add the DNS records it shows at your domain provider, then press "Verify". Until then Resend only delivers to your own address.`;
+        return null;
       },
     };
   }
@@ -122,7 +133,7 @@ export function makeMailer(provider: string, sec: Record<string, string>) {
         const Messages = msgs.map((m) => ({ From: { Email: o.from.email, Name: o.from.name }, To: [{ Email: m.to, ...(m.name ? { Name: m.name } : {}) }], Subject: o.subject, HTMLPart: m.html, TextPart: m.text, ...(o.replyTo ? { ReplyTo: { Email: o.replyTo } } : {}) }));
         const r = await call("https://api.mailjet.com/v3.1/send", { method: "POST", headers: h, body: JSON.stringify({ Messages }) });
         const bad = r.data && Array.isArray(r.data.Messages) && r.data.Messages.find((x: any) => x.Status === "error");
-        return r.ok && !bad ? { ok: true } : { ok: false, error: bad ? `Mailjet error: ${detail({ Messages: [bad] }) || "a message was refused"}` : err(r) };
+        return r.ok && !bad ? { ok: true } : { ok: false, status: bad ? 422 : r.status, error: bad ? `Mailjet error: ${detail({ Messages: [bad] }) || "a message was refused"}` : err(r) };
       },
     };
   }
@@ -236,6 +247,63 @@ export async function handle(req: Request): Promise<Response> {
     return reply({ ok: true, site: siteName });
   }
 
+  // ======================= school access: a one-time code by email proves the reader owns an allowed school address
+  if (mode === "school_request" || mode === "school_verify") {
+    const sa = settings.school_access || {};
+    const lowerList = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+    const domains = lowerList(sa.domains).map((d) => d.replace(/^@/, "")), prefixes = lowerList(sa.prefixes), extra = lowerList(sa.emails);
+    if (!sa.enabled || (!domains.length && !extra.length)) return reply({ error: "School access is not switched on." }, 404);
+    const email = String(input.email || "").trim().toLowerCase();
+    if (!EMAIL.test(email) || email.length > 254) return reply({ error: "Please enter a valid email address." }, 400);
+    const [local, dom] = [email.split("@")[0], email.split("@")[1]];
+    const allowed = extra.includes(email) || (domains.some((d) => dom === d || dom.endsWith("." + d)) && (!prefixes.length || prefixes.some((p) => local.startsWith(p))));
+    const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const nowIso = () => new Date().toISOString();
+
+    if (mode === "school_request") {
+      if (!allowed) {
+        const hint = domains.length ? ` Use your school email address (${domains.map((d) => "…@" + d).join(" or ")}${prefixes.length ? ", starting with " + prefixes.join(" or ") : ""}).` : "";
+        return reply({ error: "This email address is not allowed to open the school area." + hint }, 403);
+      }
+      if (!mailer || !sender()) return reply({ error: "The email service is not set up yet, so no code can be sent." }, 503);
+      const ex = await db(`school_codes?select=*&email=eq.${encodeURIComponent(email)}`);
+      const prev = Array.isArray(ex.data) ? ex.data[0] : null;
+      const fresh = prev && Date.now() - Date.parse(prev.window_start) < 10 * 60 * 1000;
+      if (fresh && prev.sent_count >= 3) return reply({ error: "Too many codes were requested. Please wait about 10 minutes and try again." }, 429);
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+      const row = { email, code_hash: await sha(code + ":" + email), expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), attempts: 0,
+        window_start: fresh ? prev.window_start : nowIso(), sent_count: fresh ? prev.sent_count + 1 : 1 };
+      const sv = await db("school_codes", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: row });
+      if (!sv.ok) return reply({ error: "Could not create a code. Please try again." }, 500);
+      const m = await mailer.send([{ to: email, html: simpleMail(siteName, { brand: nl.brand, header_bg: nl.header_bg }, "Your school access code",
+          `<p style="margin:0 0 14px">Enter this code on the ${esc(siteName)} website to open the school area. It works for 10 minutes.</p><p style="margin:0;font-size:34px;font-weight:bold;letter-spacing:8px">${code}</p><p style="margin:18px 0 0;color:#6b7280;font-size:13px">If you did not ask for this, ignore this email: nobody can get in without the code.</p>`),
+        text: `Your ${siteName} school access code: ${code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email.` }],
+        { subject: `${code} is your ${siteName} school access code`, from: sender()! });
+      if (!m.ok) return reply({ error: "We could not send the email. Please try again later." }, 502);
+      return reply({ ok: true });
+    }
+
+    // school_verify
+    const code = String(input.code || "").replace(/\D/g, "");
+    if (code.length !== 6) return reply({ error: "Enter the 6-digit code from the email." }, 400);
+    const ex = await db(`school_codes?select=*&email=eq.${encodeURIComponent(email)}`);
+    const rowc = Array.isArray(ex.data) ? ex.data[0] : null;
+    if (!rowc || Date.parse(rowc.expires_at) < Date.now()) return reply({ error: "This code has expired. Ask for a new one." }, 400);
+    if (rowc.attempts >= 5) return reply({ error: "Too many wrong tries. Ask for a new code." }, 429);
+    if ((await sha(code + ":" + email)) !== rowc.code_hash) {
+      await db(`school_codes?email=eq.${encodeURIComponent(email)}`, { method: "PATCH", body: { attempts: rowc.attempts + 1 } });
+      return reply({ error: "That code is not right. Check the email and try again." }, 400);
+    }
+    if (!allowed) return reply({ error: "This email address is not allowed." }, 403);
+    await db(`school_codes?email=eq.${encodeURIComponent(email)}`, { method: "DELETE" });
+    await db(`school_sessions?expires_at=lt.${encodeURIComponent(nowIso())}`, { method: "DELETE" });     // tidy up old sessions
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const days = 30, exp = new Date(Date.now() + days * 86400000).toISOString();
+    const ins = await db("school_sessions", { method: "POST", prefer: "return=minimal", body: { token_hash: await sha(token), email, expires_at: exp } });
+    if (!ins.ok) return reply({ error: "Could not sign you in. Please try again." }, 500);
+    return reply({ ok: true, token, email, expires: exp });
+  }
+
   // ======================= staff modes
   if (mode !== "test" && mode !== "send" && mode !== "check") return reply({ error: "Unknown mode" }, 400);
   const auth = req.headers.get("authorization") ?? "";
@@ -249,7 +317,10 @@ export async function handle(req: Request): Promise<Response> {
     if (role !== "admin") return reply({ error: "Only admins can test the connection." }, 403);
     const r = await mailer.check();
     if (!r.ok) return reply({ ok: false, error: r.error });
-    return reply({ ok: true, service: mailer.label, info: r.info || "", daily: mailer.daily, sender_ok: !!sender() });
+    const sd = sender();
+    const dp = sd && "domainCheck" in mailer ? await (mailer as any).domainCheck(sd.email) : null;
+    if (dp) return reply({ ok: false, error: dp });
+    return reply({ ok: true, service: mailer.label, info: r.info || "", daily: mailer.daily, sender_ok: !!sd });
   }
 
   const from = sender();
@@ -261,6 +332,8 @@ export async function handle(req: Request): Promise<Response> {
   if (html.length > 400_000) return reply({ error: "The email is too large (over 400 KB). Remove some content or images." }, 400);
   html = withUnsubscribe(cleanEmailHtml(html), siteName, String(nl.address || ""));
   const replyTo = EMAIL.test(String(nl.reply_to || "")) ? String(nl.reply_to) : undefined;
+  const dprob = "domainCheck" in mailer ? await (mailer as any).domainCheck(from.email) : null;
+  if (dprob) return reply({ error: dprob }, 400);
 
   if (mode === "test") {
     const to = String(input.to || "").trim().toLowerCase();
@@ -293,7 +366,7 @@ export async function handle(req: Request): Promise<Response> {
     r.data.forEach((x: any) => done.add(x.subscriber_id)); if (r.data.length < 1000) break;
   }
   const todo = subs.filter((s) => !done.has(s.id));
-  let sentNow = 0, error = "";
+  let sentNow = 0, error = ""; const skipped: string[] = [];
   await db(`newsletters?id=eq.${nid}`, { method: "PATCH", body: { status: "sending", subject, preheader: input.preheader ? String(input.preheader).slice(0, 200) : null, html } });
   {
     const part = todo.slice(0, CHUNK);
@@ -303,17 +376,30 @@ export async function handle(req: Request): Promise<Response> {
         const body = fill(html, { name: s.name || "", email: s.email, unsubscribe_url: `${base}/newsletter/?unsubscribe=${s.token}` });
         return { to: s.email, name: s.name || undefined, html: body, text: toText(body) };
       });
-      const r = await mailer.send(msgs, { subject, from, replyTo });
+      let r = await mailer.send(msgs, { subject, from, replyTo });
+      let doneGroup = group;
+      if (!r.ok && (r.status === 400 || r.status === 422) && msgs.length > 1) {
+        // one refused address must not block everybody: send one by one, skip (and report) the addresses the service refuses
+        doneGroup = [];
+        for (let k = 0; k < msgs.length; k++) {
+          const r1 = await mailer.send([msgs[k]], { subject, from, replyTo });
+          if (r1.ok) doneGroup.push(group[k]);
+          else if (r1.status === 400 || r1.status === 422) { skipped.push(group[k].email); doneGroup.push(group[k]); }
+          else { r = r1; break; }
+          await new Promise((res) => setTimeout(res, 550));            // stay under the service's requests-per-second limit
+        }
+        if (doneGroup.length === group.length) r = { ok: true };
+      }
+      if (doneGroup.length) await db("newsletter_sends", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: doneGroup.map((s) => ({ newsletter_id: nid, subscriber_id: s.id })) });
+      sentNow += doneGroup.length;
       if (!r.ok) { error = r.error || "Sending failed."; break; }
-      await db("newsletter_sends", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: group.map((s) => ({ newsletter_id: nid, subscriber_id: s.id })) });
-      sentNow += group.length;
     }
   }
   const remaining = todo.length - sentNow;
   const total = done.size + sentNow;
   if (!error && remaining === 0) await db(`newsletters?id=eq.${nid}`, { method: "PATCH", body: { status: "sent", sent_at: new Date().toISOString(), sent_count: total } });
   else await db(`newsletters?id=eq.${nid}`, { method: "PATCH", body: { sent_count: total } });
-  return reply({ ok: !error, sent_now: sentNow, total_sent: total, remaining, error: error || undefined });
+  return reply({ ok: !error, sent_now: sentNow, total_sent: total, remaining, skipped: skipped.length ? skipped : undefined, error: error || undefined });
 }
 
 // deno-lint-ignore no-explicit-any

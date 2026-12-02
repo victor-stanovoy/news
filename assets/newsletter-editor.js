@@ -229,8 +229,8 @@
                 if (j.error) { status.className = 'hint err'; status.textContent = j.error + (j.total_sent ? ' (' + j.total_sent + ' already sent; press the button again to continue.)' : ''); go.disabled = cancel.disabled = false; go.textContent = 'Try again'; return; }
                 if (j.remaining > 0) return step();
                 cur.status = 'sent'; cur.sentAt = new Date().toISOString();
-                status.className = 'hint ok'; status.textContent = 'Done. Sent to ' + j.total_sent + '.'; toast('Newsletter sent to ' + j.total_sent);
-                setTimeout(function () { dlg.close(); dlg.remove(); composeView(); }, 900);
+                status.className = 'hint ok'; status.textContent = 'Done. Sent to ' + j.total_sent + '.' + (j.skipped && j.skipped.length ? ' The email service refused these addresses, so they were skipped: ' + j.skipped.join(', ') + '.' : ''); toast('Newsletter sent to ' + j.total_sent);
+                setTimeout(function () { dlg.close(); dlg.remove(); composeView(); }, (j.skipped && j.skipped.length) ? 8000 : 900);
               });
             })();
           });
@@ -330,6 +330,10 @@
       body.replaceChildren(h('div', { class: 'nlgrid' },
         h('div', { class: 'nlform' },
           dis ? h('div', { class: 'msg info', text: 'Only admins can change the design. You can look at it here.' }) : null,
+          dis ? null : h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Match the website style', title: 'Square corners, clean sans-serif, the website colours', onclick: function () {
+            D.button = 'square'; D.radius = 0; D.font = 'sans'; D.header_style = 'banner'; D.brand = '#d4163f'; D.header_bg = '#110c4a'; D.header_text = '#ffffff'; D.page_bg = '#f5f4fa'; D.card_bg = '#ffffff';
+            designView(); toast('Website style applied. Press "Save design" to keep it.');
+          } })),
           h('h3', { text: 'Colours' }), h('div', { class: 'colors' }, col('brand', 'Buttons and accents'), col('header_bg', 'Header background'), col('header_text', 'Header text'), col('page_bg', 'Page background'), col('card_bg', 'Email background'), col('text', 'Text'), col('muted', 'Small text'), col('link', 'Links')),
           h('h3', { text: 'Layout' }),
           sel('font', 'Fonts', Object.keys(SE.FONTS).map(function (k) { return [k, SE.FONTS[k].label]; })),

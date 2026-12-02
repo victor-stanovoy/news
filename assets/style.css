@@ -892,3 +892,12 @@ button:disabled,.pgo:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.langmenu{margin-right:6px}.lm-btn{padding:0 9px;height:36px}.lm-btn .lm-car{display:none}.lm-list{right:-40px}}
 .ticker .lbl{color:#fff;box-shadow:inset 4px 0 0 var(--accent)}
 .foot .uilang,.uilang{padding-left:16px;padding-right:16px}
+/* school area */
+.schoolgate,.schoolarch{border:1.5px solid var(--ink);border-left:6px solid var(--accent);padding:24px 26px;margin:28px 0;background:var(--bg)}
+.schoolgate h2,.schoolarch h2{margin:0 0 8px;font-size:22px}
+.sform{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
+.sform input{flex:1 1 220px;min-height:44px;padding:0 14px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);border-radius:0}
+.sform input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.smsg{min-height:1.4em;margin:6px 0 0;font-size:14px;color:var(--muted)}.smsg.err{color:#c0152f;font-weight:600}
+.slink{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:0}
+.swho{font-size:13px;color:var(--muted);margin:0 0 14px}
