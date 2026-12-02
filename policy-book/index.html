@@ -575,8 +575,8 @@ function showAssistantTab(which){const ask=which==='ask';askTab.classList.toggle
 askTab.addEventListener('click',()=>showAssistantTab('ask'));infoTab.addEventListener('click',()=>showAssistantTab('info'));
 const stopWords=new Set('the and for that this with from what when where which does should can are you how about into have will your our their them then than not'.split(' '));
 function normalise(t){return (t||'').toLocaleLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9äöüß]+/gi,' ').trim()}
-function termsFor(q){return [...new Set(normalise(q).split(/\\s+/).filter(w=>w.length>1&&!stopWords.has(w)))]}
-function keywordCount(text,term){const words=normalise(text).split(/\\s+/);return words.filter(w=>w===term).length}
+function termsFor(q){return [...new Set(normalise(q).split(/\s+/).filter(w=>w.length>1&&!stopWords.has(w)))]}
+function keywordCount(text,term){const words=normalise(text).split(/\s+/);return words.filter(w=>w===term).length}
 function textOf(el){return (el.innerText||el.textContent||'').replace(/\s+/g,' ').trim()}
 function sectionTitle(el){const section=el.closest('section.policy-group');return section?.querySelector(':scope > .sectionhead h2')?.textContent||el.closest('section[id]')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'}
 function scoreNode(el,terms,q){
