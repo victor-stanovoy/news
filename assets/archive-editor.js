@@ -27,7 +27,7 @@
       var t = h('input', { type: 'text', maxlength: '200', placeholder: 'Title' }), u = h('input', { type: 'text', maxlength: '800', placeholder: 'https://… (link to the file: Google Drive, Dropbox, Cloudinary, your own site)' });
       var d = h('textarea', { rows: 3, maxlength: '2000', placeholder: 'What is it? (optional)' }), y = h('input', { type: 'number', min: '1900', max: '2200', placeholder: String(new Date().getFullYear()) });
       var tg = h('input', { type: 'text', maxlength: '200', placeholder: 'tags, separated by commas' });
-      var kd = h('select', {}, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); })), sc = h('select', {}, [h('option', { value: 'staff', text: 'Staff archive (private)' }), h('option', { value: 'public', text: 'Public archive (everyone)' })]);
+      var kd = h('select', {}, KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); })), sc = h('select', {}, [h('option', { value: 'staff', text: 'Staff archive (private)' }), h('option', { value: 'public', text: 'Public archive (everyone)' }), h('option', { value: 'school', text: 'School archive (verified school email)' })]);
       t.value = it.title || ''; u.value = it.url || ''; d.value = it.description || ''; y.value = it.year || ''; tg.value = it.tags || ''; kd.value = it.kind || 'document'; sc.value = it.scope || scope;
       var msg = h('p', { class: 'hint' });
       return h('div', { class: 'panel' }, h('h3', { text: editing ? 'Edit item' : 'Add to the archive' }),
@@ -80,14 +80,14 @@
 
     function draw() {
       if (denied) { root.replaceChildren(h('div', { class: 'msg err', text: 'You do not have access to the archive. Ask an admin to give you access.' })); return; }
-      var tabs = h('div', { class: 'afilter' }, [['staff', 'Staff archive (private)'], ['public', 'Public archive']].map(function (s) {
+      var tabs = h('div', { class: 'afilter' }, [['staff', 'Staff archive (private)'], ['public', 'Public archive'], ['school', 'School archive']].map(function (s) {
         return h('button', { type: 'button', class: scope === s[0] ? 'on' : '', text: s[1] + ' · ' + items.filter(function (i) { return i.scope === s[0]; }).length, onclick: function () { scope = s[0]; draw(); } });
       }));
       var search = h('input', { type: 'text', placeholder: 'Search the archive', 'aria-label': 'Search', value: q }); search.addEventListener('input', function () { q = search.value.toLowerCase(); redraw(); });
       var kf = h('select', { 'aria-label': 'Type' }, [h('option', { value: '', text: 'All types' })].concat(KINDS.map(function (k) { return h('option', { value: k[0], text: k[1] }); }))); kf.value = kindF; kf.addEventListener('change', function () { kindF = kf.value; redraw(); });
       var lwrap = h('div', {}, list());
       function redraw() { lwrap.replaceChildren(list()); }
-      root.replaceChildren(h('div', { class: 'msg info', text: scope === 'staff' ? 'Private: only people with archive access can see these items. They never appear on the website.' : 'Public: these items are listed for everyone at /library/ on the website.' }),
+      root.replaceChildren(h('div', { class: 'msg info', text: scope === 'staff' ? 'Private: only people with archive access can see these items. They never appear on the website.' : scope === 'school' ? 'School: shown on /library/ only after a reader verifies a school email.' : 'Public: these items are listed for everyone at /library/ on the website.' }),
         tabs, h('div', { class: 'tools' }, search, kf), lwrap, canEdit ? form() : null, isAdmin ? access() : null);
     }
     root.appendChild(h('div', { class: 'empty', text: 'Loading…' }));

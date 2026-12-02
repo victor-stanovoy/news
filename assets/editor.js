@@ -412,7 +412,7 @@
   function loadArticles() {
     var cols = 'id,slug,title,category,status,published_at,scheduled_publish_at,updated_at,created_by,taken_down,author_name';
     function q(c) { return sb.from('articles').select(c).order('updated_at', { ascending: false }).limit(2000); }
-    return q(cols + ',partner_label,partner_mode,article_format').then(function (r) { return r.error ? q(cols + ',partner_label,partner_mode') : r; }).then(function (r) { return r.error ? q(cols) : r; })
+    return q(cols + ',partner_label,partner_mode,article_format,school_only').then(function (r) { return r.error ? q(cols + ',partner_label,partner_mode,article_format') : r; }).then(function (r) { return r.error ? q(cols + ',partner_label,partner_mode') : r; }).then(function (r) { return r.error ? q(cols) : r; })
       .then(function (r) { if (r.error) toast(r.error.message, true); articles = r.data || []; });
   }
 
@@ -595,7 +595,7 @@
     listEl.replaceChildren.apply(listEl, rows.map(function (a) {
       return h('button', { class: 'item' + (current && current.id === a.id ? ' on' : ''), type: 'button', onclick: function () { guard(function () { location.hash = '#/edit/' + a.id; }); } },
         h('b', { text: a.title || '(untitled)' }),
-        h('span', {}, h('i', { class: 'badge ' + a.status, text: a.taken_down ? 'taken down' : a.status }), a.article_format === 'quick' ? h('i', { class: 'badge ptag', title: 'A quick read (Spark)', text: 'Spark' }) : null, a.partner_label ? h('i', { class: 'badge ptag', title: 'Partner label', text: whereShort(a.partner_label, a.partner_mode) }) : (a.partner_mode === 'main' ? h('i', { class: 'badge ptag', title: 'Not shown in partner embeds', text: 'main site only' }) : null), (a.category || '') + ' · ' + fmtDate(a.updated_at)));
+        h('span', {}, h('i', { class: 'badge ' + a.status, text: a.taken_down ? 'taken down' : a.status }), a.school_only ? h('i', { class: 'badge ptag', text: 'School' }) : null, a.article_format === 'quick' ? h('i', { class: 'badge ptag', title: 'A quick read (Spark)', text: 'Spark' }) : null, a.partner_label ? h('i', { class: 'badge ptag', title: 'Partner label', text: whereShort(a.partner_label, a.partner_mode) }) : (a.partner_mode === 'main' ? h('i', { class: 'badge ptag', title: 'Not shown in partner embeds', text: 'main site only' }) : null), (a.category || '') + ' · ' + fmtDate(a.updated_at)));
     }));
   }
 
@@ -1749,6 +1749,15 @@
           field('Who may open the website', mode), field('Countries', list, 'ISO codes: AT Austria, DE Germany, CH Switzerland, US United States, GB United Kingdom \u2026'),
           h('p', { class: 'hint', text: 'Honest limits: this website is a set of public files, so the check runs in the visitor\u2019s browser using a free country lookup (api.country.is, which sees the visitor\u2019s IP address). It keeps out ordinary visitors but a VPN or someone who reads the files gets round it, and search engines and link previews are always let through. If the lookup fails, the visitor is let in. For a hard lock put the site behind Cloudflare (free) and use its country rules. School copies can be locked with a password instead (see Partners).' }));
       }
+      function schoolPanel() {
+        var S = V.school_access = V.school_access || {}; if (!S.domains) S.domains = []; if (!S.prefixes) S.prefixes = [];
+        function lines(k, ph) { var t = h('textarea', { placeholder: ph, oninput: function () { S[k] = t.value.split(/[\n,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); mark(); } }); t.value = S[k].join('\n'); return t; }
+        return h('section', { class: 'panel' }, h('h3', { text: 'School access' }),
+          tick(S, 'enabled', 'Turn on school access (School only articles and the school archive)'),
+          field('Allowed school domains', lines('domains', 'One per line, e.g.\nschule.at\nbg1.example.edu'), 'Anyone with an address at one of these domains may verify.'),
+          field('Allowed address starts (optional)', lines('prefixes', 'e.g. teacher.\nstudent.'), 'If filled, the part before the @ must also start with one of these.'),
+          h('p', { class: 'hint', text: 'Readers type their school email and get a one-time code by email. School-only text is never in the public pages. Needs the newsletter email connection to be working. Tick "School only" in an article\u2019s Publishing panel. Takes effect after "Save settings" and "Update website".' }));
+      }
       function maintPanel() {
         var M = V.maintenance; if (M.title === undefined) M.title = ''; 
         var pw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: M.hash ? 'A password is set. Type a new one to change it.' : 'Choose a long password', 'aria-label': 'Bypass password' });
@@ -1867,7 +1876,7 @@
             field('Minimum words to publish', bind(V.editorial, 'min_words', 'number', { min: 0, max: 5000, step: 10 }), '0 = no minimum. Writers see a live word count; articles below the minimum can be saved as drafts but not published.'),
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
-          lookPanel(), securityPanel(), pagesBox, transBox,
+          lookPanel(), securityPanel(), schoolPanel(), pagesBox, transBox,
           annPanel(), maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),
@@ -2110,6 +2119,7 @@
     f.scheduled = h('input', { type: 'datetime-local', value: toLocal(a.scheduled_publish_at), onchange: mark });
     f.published = h('input', { type: 'datetime-local', value: toLocal(a.published_at), onchange: mark });
     var tk = check('Taken down (hide from the website)', a.taken_down, mark); f.takenDown = tk.input;
+    var sch = check('School only (readers must verify a school email)', a.school_only, mark); f.school = sch.input;
     var ft = check('Featured: main story on the homepage', a.is_featured, mark); f.featured = ft.input;
     f.format = h('select', { onchange: function () { mark(); } },
       h('option', { value: 'article', text: 'Article' }), h('option', { value: 'quick', text: 'Spark: a short read (own page, never featured)' }));
@@ -2266,7 +2276,7 @@
         image_layout: f.layout.value, reporter_video_url: f.video.value.trim() || null, citations: f.citations.value.trim() || null,
         series_id: f.seriesId.value.trim() || null, series_order: f.seriesOrder.value === '' ? null : parseInt(f.seriesOrder.value, 10),
         is_featured: f.featured.checked, is_breaking: f.breaking.checked, breaking_description: f.breakingText.value.trim() || null,
-        taken_down: f.takenDown.checked, is_ai_translated: f.aiTr.checked,
+        taken_down: f.takenDown.checked, school_only: !!(f.school && f.school.checked), is_ai_translated: f.aiTr.checked,
         is_live_update: f.live.checked, live_update_label: f.liveLabel.value.trim() || 'LIVE',
         live_updates: [].slice.call(liveRows.children).map(function (r) { return { timestamp: fromLocal(r._ts.value) || new Date().toISOString(), text: r._tx.value.trim() }; }).filter(function (u) { return u.text; }),
         status: f.status.value, scheduled_publish_at: fromLocal(f.scheduled.value), published_at: fromLocal(f.published.value)
