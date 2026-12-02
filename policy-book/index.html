@@ -24,9 +24,24 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 .side a.active{background:#e8efff;color:#183d91;font-weight:650}
 .flow{display:grid;gap:10px;margin:16px 0}.flowstep{display:flex;gap:13px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px}.flowstep .num{flex:0 0 27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#e8efff;color:#234da7;font-size:12px;font-weight:700}.flowstep strong{display:block;color:#182744}.flowstep p{margin:3px 0 0;font-size:13px;color:#58657a}.branch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.branch>div{border:1px solid var(--line);border-radius:12px;padding:13px;background:#fff;font-size:13px}.branch .reject{border-color:#f1c6c6;background:#fff7f7}.branch .pass{border-color:#b8dfc9;background:#f4fff8}.lawgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lawcard{border:1px solid var(--line);border-radius:14px;background:#fff;padding:17px}.lawcard .tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#315fc0;font-weight:700}.lawcard h3{margin:5px 0;font-size:16px}.lawcard p{font-size:13px;color:#58657a;margin:5px 0 10px}.lawcard a{font-size:13px;font-weight:600}
 @media(max-width:800px){.hero{padding:32px 23px}.lawgrid,.branch{grid-template-columns:1fr}}
+
+/* Navigation and reading experience */
+html{scroll-padding-top:82px}.readbar{position:fixed;top:0;left:0;height:3px;width:0;background:#4f83e8;z-index:30;transition:width .08s linear}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 24px}.toolbtn{border:1px solid var(--line);background:#fff;color:#24324b;border-radius:9px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.toolbtn:hover,.toolbtn:focus{border-color:#6d91d9;outline:2px solid #6d91d933}.resultcount{font-size:12px;color:var(--muted);margin-left:auto}
+.side .search{padding-left:36px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236e7788' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") no-repeat 12px center}
+.side nav a{position:relative}.side nav a:focus-visible{outline:2px solid #6d91d9}
+.panel summary:focus-visible{outline:2px solid #6d91d9;outline-offset:-3px}
+section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:280px;height:280px;border:1px solid #ffffff22;border-radius:50%;right:-70px;top:-130px;box-shadow:0 0 0 30px #ffffff08,0 0 0 60px #ffffff06;pointer-events:none}
+.policy-id{display:inline-flex;align-items:center;gap:7px;border:1px solid #ffffff35;border-radius:30px;padding:5px 10px;font-size:11px;color:#e5edff;margin-top:22px}
+.policy-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 36px}.index-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px;display:block;color:var(--ink)}.index-card:hover{text-decoration:none;border-color:#9bb3e4;transform:translateY(-1px)}.index-card strong{display:block;font-size:13px}.index-card span{font-size:11px;color:var(--muted)}
+.backtop{position:fixed;right:22px;bottom:22px;width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#25385e;box-shadow:0 6px 20px #00000012;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.backtop.visible{opacity:1;pointer-events:auto}
+.emptysearch{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);display:none;margin:10px 0}
+@media(max-width:800px){.policy-index{grid-template-columns:repeat(2,minmax(0,1fr))}.resultcount{width:100%;margin-left:0}}
+@media(max-width:480px){.policy-index{grid-template-columns:1fr 1fr}.toolbar .toolbtn{flex:1}}
+@media print{.readbar,.toolbar,.policy-index,.backtop{display:none!important}.hero:after{display:none}}
 </style>
 </head>
-<body>
+<body><div class="readbar" id="readbar"></div><button class="backtop" id="backtop" aria-label="Back to top" title="Back to top">↑</button>
 <header class="top"><div class="topin"><a class="brand" href="../">SparkNews<span>™ · Policy Book</span></a><div class="toplinks"><a href="../">Newsroom</a><a href="../about/">About</a><button class="print" onclick="window.print()">Print policy book</button></div></div></header>
 <div class="layout">
 <aside class="side">
@@ -35,7 +50,7 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 <div class="group"><h3>Editorial</h3><a href="#article-standards">Article standards</a><a href="#formatting">Formatting</a><a href="#citations">Citations</a><a href="#verification">Article verification</a><a href="#editorial-flow">Review flowchart</a><a href="#editorial-standards">Editorial standards</a></div>
 <div class="group"><h3>Management</h3><a href="#hiring">Hiring policy</a><a href="#selection">Selection process</a><a href="#hiring-flow">Hiring flowchart</a></div>
 <div class="group"><h3>Recognition</h3><a href="#points">Points programme</a><a href="#earning">Earning points</a><a href="#rewards">Rewards</a><a href="#discipline">Point adjustments</a><a href="#administration">Administration</a><a href="#termination">Suspension & termination</a></div>
-<div class="group"><h3>Reference</h3><a href="#responsibilities">Participant responsibilities</a><a href="#amendments">Amendments</a><a href="#citation-tools">Citation tools</a><a href="#source-notes">Source notes</a><a href="#legal-references">Legal references</a><a href="#additional-policies">Additional policies</a></div>
+<div class="group"><h3>Reference</h3><a href="#responsibilities">Participant responsibilities</a><a href="#amendments">Amendments</a><a href="#citation-tools">Citation tools</a><a href="#article-rights">Article ownership & rights</a><a href="#new-policies">Additional policies</a><a href="#source-notes">Source notes</a><a href="#legal-references">Legal references</a><a href="#article-rights">Article rights</a><a href="#new-policies">Governance policies</a><a href="#additional-policies">Editorial policies</a><a href="#new-policies">Organisation policies</a></div>
 </nav>
 </aside>
 <main class="content" id="policyContent">
@@ -43,9 +58,19 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 <div class="eyebrow">SPARKNEWS™ · INTERNAL DOCUMENTATION</div>
 <h1>Policies &amp;<br>standards.</h1>
 <p>A practical guide to how SparkNews approaches journalism, editorial review, team participation and contributor recognition.</p>
-<div class="meta"><span>Policy reference: SN-PB-001</span><span>Online edition</span><span>Based on the Spark News Policy Book PDF</span></div>
+<div class="meta"><span>Policy reference: SN-PB-001</span><span>Online edition</span><span>Based on the Spark News Policy Book PDF and later approved additions</span></div><div class="policy-id">OFFICIAL POLICY LIBRARY · VERSION 2.0</div>
 </div>
 <div class="intro"><strong>How to use this book.</strong> Choose a topic from the contents, expand a section for details, or search for a word. This online edition organises the supplied policy document for easier reading. Where the source document contains an image-only flowchart or an incomplete section, this edition identifies that limitation rather than guessing what it says.</div>
+<div class="toolbar"><button class="toolbtn" id="expandAll">Expand all sections</button><button class="toolbtn" id="collapseAll">Collapse all sections</button><button class="toolbtn" onclick="window.print()">Print / save PDF</button><span class="resultcount" id="resultcount" aria-live="polite">All policy sections shown</span></div>
+<div class="policy-index" aria-label="Quick access">
+<a class="index-card" href="#article-standards"><strong>Editorial standards</strong><span>Writing, sourcing and review</span></a>
+<a class="index-card" href="#hiring"><strong>Joining SparkNews</strong><span>Applications and interviews</span></a>
+<a class="index-card" href="#points"><strong>Recognition programme</strong><span>Points and rewards</span></a>
+<a class="index-card" href="#article-rights"><strong>Article rights</strong><span>Copyright and permissions</span></a>
+<a class="index-card" href="#safeguarding"><strong>Student protection</strong><span>Privacy and safeguarding</span></a>
+<a class="index-card" href="#legal-references"><strong>Legal library</strong><span>Official legislation and guidance</span></a>
+</div>
+<div class="emptysearch" id="emptysearch">No matching policy sections. Try a different search term or clear the search field.</div>
 
 <section id="article-standards" data-search="article standards writing policy journalism headings paragraphs citations quotes">
 <div class="sectionhead"><div class="kicker">01 · Editorial</div><h2>Article &amp; writing policy</h2><p>The SparkNews writing standard aims to make articles clear, consistent and easy for readers to follow.</p></div>
@@ -211,6 +236,31 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 </section>
 
 
+
+<section id="article-rights" data-search="article ownership copyright intellectual property SparkNews author exclusive exploitation rights licence rights transfer permission photographs third party content">
+<div class="sectionhead"><div class="kicker">08 · Intellectual property</div><h2>Article ownership &amp; publishing rights</h2><p>How SparkNews™ receives the rights needed to edit, publish, archive and promote submitted work.</p></div>
+<div class="note"><strong>Important distinction under Austrian copyright law:</strong> an author does not lose authorship simply because an article is published by SparkNews. The law allows an author to grant a publishing permission or an exclusive exploitation right (Werknutzungsrecht). This policy is intended to establish that grant through a separate, valid written agreement, not to claim that copyright automatically transfers to SparkNews.</div>
+<details class="panel" open><summary>1. Works created specifically for SparkNews</summary><div class="inside">
+<p>For an article or other original work created specifically for SparkNews under a signed contributor agreement containing an intellectual-property clause, the contributor agrees, to the extent legally permitted and subject to any required guardian approval, to grant SparkNews the exclusive exploitation rights (Werknutzungsrecht) expressly described in that agreement.</p>
+<p>The intended rights should cover publication, reproduction, distribution, making the work available online, archiving, excerpting, translating, adapting for layout and accessibility, and promoting the article through SparkNews channels, worldwide and for the maximum period legally permitted by the signed agreement.</p>
+<p>The signed agreement must identify the work or category of works, the rights granted, whether the grant is exclusive, territory, duration, permitted edits and any compensation or recognition arrangement. Do not rely on this policy page alone as the rights-granting contract.</p>
+</div></details>
+<details class="panel"><summary>2. Author credit and personal rights</summary><div class="inside">
+<p>Where reasonably possible, SparkNews will display the author's chosen byline. A grant of exploitation rights does not mean that SparkNews becomes the human author or may falsely claim authorship.</p>
+<p>Authors retain rights that cannot lawfully be transferred or waived. Material edits must not misrepresent the author's meaning or create a misleading impression of their views.</p>
+</div></details>
+<details class="panel"><summary>3. Existing work and third-party material</summary><div class="inside">
+<p>Articles created before joining SparkNews, personal portfolios, independently created work and material not expressly covered by a signed grant are not automatically owned by SparkNews. A contributor may separately grant a licence for a specific existing work.</p>
+<p>Photographs, illustrations, charts, music, quotations and other third-party material remain subject to their own copyright and licence conditions. A contributor cannot grant SparkNews rights they do not hold. The person submitting material must identify its source and provide permission or licence details where required.</p>
+</div></details>
+<details class="panel"><summary>4. Editing, withdrawal and archive</summary><div class="inside">
+<p>Within the rights granted, SparkNews may copy-edit, proofread, format, translate, add headlines and captions, and make reasonable technical changes. Substantive changes should preserve the article's meaning and be referred to the author where practical.</p>
+<p>Removal requests, corrections, privacy concerns and disputes about rights are reviewed by the Chief Editor and responsible publisher. Previously published copies may remain in lawful archives where appropriate, but SparkNews should assess legitimate removal requests individually.</p>
+</div></details>
+<details class="panel"><summary>5. No blanket ownership claim</summary><div class="inside">
+<p>Nothing in this policy automatically transfers every article ever written by a participant to SparkNews. A valid rights grant must be made in a separate agreement with the actual rights holder and any legally required representative. If the agreement is absent, invalid or does not cover a particular work or use, SparkNews must obtain permission or rely on another lawful basis before using it.</p>
+</div></details>
+</section>
 <section id="additional-policies" data-search="additional policies corrections right of reply conflicts of interest privacy photography safety AI transparency accessibility">
 <div class="sectionhead"><div class="kicker">08 · Recommended additions</div><h2>Additional editorial policies</h2><p>These are new recommended standards, not rules transcribed from the supplied handbook. They are proposed to make editorial decisions consistent and protect contributors and readers.</p></div>
 <details class="panel" open><summary>Corrections, updates and reader complaints</summary><div class="inside">
@@ -255,6 +305,32 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 </div>
 <div class="note"><strong>Important for SparkNews:</strong> the Arbeitsinspektion explains that the KJBG can apply to work of any kind, including arrangements labelled as volunteering or internships. In particular, its guidance says children remain within the KJBG definition until the relevant compulsory-schooling condition is met. A participation agreement or points system does not itself make recurring work lawful. Obtain advice from the Arbeiterkammer or Arbeitsinspektion before organising regular contributions by minors.</div>
 </section>
+
+<section id="new-policies" data-search="adult publisher legal responsibility privacy parental consent student data neutrality independence complaints disputes retention deletion schedule risk management governance conflicts">
+<div class="sectionhead"><div class="kicker">09 · Organisation &amp; governance</div><h2>Additional organisational policies</h2><p>New recommended rules added to strengthen publication governance, student protection and day-to-day administration. These provisions should be reviewed by the responsible adult publisher before being treated as formally adopted.</p></div>
+<details class="panel" open><summary>Responsible publisher and adult oversight</summary><div class="inside">
+<ul><li>SparkNews must identify the actual legal media owner / Medieninhaber, publisher and responsible contact where required by Austrian law.</li><li>An adult responsible person should oversee legal notices, serious complaints, safeguarding concerns, data-protection decisions and any legal correspondence while the founders and contributors are minors.</li><li>Editorial titles such as CEO, COO or Chief Editor do not by themselves create legal personality or authority to sign contracts on behalf of an organisation.</li><li>Contracts, rights grants, commercial arrangements and legal notices must be signed by a person with the necessary legal capacity and authority.</li><li>Maintain a current record of who is authorised to publish, approve corrections, manage accounts and respond to formal notices.</li></ul>
+</div></details>
+<details class="panel" open id="safeguarding"><summary>Student privacy, consent and safeguarding</summary><div class="inside">
+<ul><li>Collect only information needed for a clear editorial or administrative purpose.</li><li>Before publishing identifiable photographs, interviews or sensitive information about minors, check the legal basis, applicable school rules and whether consent from the student and/or guardian is required.</li><li>Consent must be informed, specific and freely given; do not pressure students to agree.</li><li>Do not publish home addresses, private phone numbers, personal email addresses, schedules, live locations or details that could expose a student to harm.</li><li>Do not publish health, family, disciplinary or other sensitive details merely because they are available.</li><li>Provide a clear contact route for privacy questions and correction or removal requests.</li><li>Escalate safeguarding concerns to the designated adult or school safeguarding contact. Student journalists should not investigate sensitive allegations alone.</li></ul>
+</div></details>
+<details class="panel" open><summary>Editorial independence and political neutrality</summary><div class="inside">
+<ul><li>Editorial decisions must be based on news value, evidence, relevance and fairness, not personal pressure or a contributor's political preference.</li><li>SparkNews may report on political topics; political subject matter alone is not proof that an article is unsuitable.</li><li>Distinguish reporting, analysis, opinion, satire and sponsored content clearly.</li><li>Give relevant sides a fair opportunity to respond where serious criticism or allegations are made.</li><li>Disclose conflicts of interest and reassign coverage where impartiality could reasonably be questioned.</li><li>Do not imply that a school, student body or external organisation endorses an article unless authorised to say so.</li></ul>
+</div></details>
+<details class="panel" open><summary>Complaints, disputes and escalation</summary><div class="inside">
+<ol><li>Receive complaints through a published contact address or designated form.</li><li>Acknowledge receipt within a reasonable period and preserve the original complaint.</li><li>Classify the matter: factual correction, privacy, copyright, conduct, safeguarding or general editorial disagreement.</li><li>Refer urgent safety, privacy or legal matters to the responsible adult publisher promptly.</li><li>Where possible, have someone not directly involved review a complaint about an editor's own decision.</li><li>Record the decision, reasons, corrective action and date. Explain any right to request reconsideration.</li></ol>
+<p>Complaints must not result in retaliation against a student or contributor who raises a concern in good faith.</p>
+</div></details>
+<details class="panel" open><summary>Records retention and secure deletion</summary><div class="inside">
+<ul><li>Keep only records needed for editorial accountability, legal obligations, security or ongoing administration.</li><li>Set retention periods for applications, contributor details, interview notes, consent records, unpublished drafts, complaints and points records.</li><li>Delete or anonymise records when the purpose has ended and no legal retention requirement or legitimate reason remains.</li><li>Restrict access to unpublished drafts, source identities, personal information and complaint files.</li><li>Do not retain copies of identity documents or sensitive information “just in case”.</li><li>Document deletion requests and the outcome, while explaining any lawful reason a record must be retained.</li></ul>
+</div></details>
+<details class="panel"><summary>Accessibility and publication standards</summary><div class="inside">
+<ul><li>Use descriptive page titles, meaningful link text, keyboard-accessible controls and sufficient colour contrast.</li><li>Provide useful alternative text for informative images and captions for relevant media.</li><li>Use consistent date formats, author bylines, section labels and correction notices.</li><li>Explain specialist terms and avoid unnecessary jargon.</li><li>Test important pages on mobile and desktop before publication.</li></ul>
+</div></details>
+<details class="panel"><summary>Security, access and continuity</summary><div class="inside">
+<ul><li>Use individual accounts and role-based permissions; do not share passwords.</li><li>Enable multi-factor authentication where available.</li><li>Remove access when a participant's role ends or access is no longer needed.</li><li>Keep backups of essential publication content and policy documents.</li><li>Report suspected account compromise, data exposure or accidental publication promptly to the responsible administrator.</li><li>Maintain a continuity plan so publication access and reader enquiries do not depend on one student's personal account.</li></ul>
+</div></details>
+</section>
 <section id="source-notes" data-search="source document revision incomplete legal team requirements">
 <div class="sectionhead"><div class="kicker">07 · Document information</div><h2>Source notes</h2><p>Transparency about what has and has not been transcribed.</p></div>
 <details class="panel" open><summary>Source document and limitations</summary><div class="inside">
@@ -266,8 +342,31 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.top{
 </main>
 </div>
 <script>
-const input=document.getElementById('policySearch'), sections=[...document.querySelectorAll('main section')];
-input.addEventListener('input',()=>{const q=input.value.trim().toLowerCase();for(const s of sections){const match=!q||((s.innerText+' '+(s.dataset.search||'')).toLowerCase().includes(q));s.classList.toggle('hidden',!match);if(q&&match)s.querySelectorAll('details').forEach(d=>d.open=true)}});
-const nav=[...document.querySelectorAll('.side nav a')];const obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){nav.forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-18% 0px -70% 0px'});sections.forEach(s=>obs.observe(s));
+const input=document.getElementById('policySearch');
+const sections=[...document.querySelectorAll('main section')];
+const count=document.getElementById('resultcount'), empty=document.getElementById('emptysearch');
+function runSearch(){
+ const q=input.value.trim().toLowerCase();let shown=0;
+ for(const s of sections){
+  const blocks=[...s.querySelectorAll('details.panel')];
+  if(!q){s.classList.remove('hidden');blocks.forEach(b=>b.classList.remove('hidden'));shown++;continue}
+  let sectionMatch=(s.querySelector('.sectionhead')?.innerText||'').toLowerCase().includes(q)||(s.dataset.search||'').toLowerCase().includes(q);
+  let panelMatches=0;
+  blocks.forEach(b=>{const match=(b.innerText||'').toLowerCase().includes(q);b.classList.toggle('hidden',!match);if(match){panelMatches++;b.open=true}});
+  const match=sectionMatch||panelMatches>0;
+  s.classList.toggle('hidden',!match);if(match)shown++;
+ }
+ count.textContent=q?shown+' matching section(s)':'All policy sections shown';
+ empty.style.display=shown?'none':'block';
+}
+input.addEventListener('input',runSearch);
+document.getElementById('expandAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=true));
+document.getElementById('collapseAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=false));
+const nav=[...document.querySelectorAll('.side nav a')];
+if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){nav.forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-18% 0px -70% 0px'});sections.forEach(s=>obs.observe(s))}
+const bar=document.getElementById('readbar'),topButton=document.getElementById('backtop');
+function updateReading(){const max=document.documentElement.scrollHeight-innerHeight;bar.style.width=(max>0?scrollY/max*100:0)+'%';topButton.classList.toggle('visible',scrollY>500)}
+addEventListener('scroll',updateReading,{passive:true});addEventListener('resize',updateReading);updateReading();
+topButton.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
 </script>
 </body></html>
