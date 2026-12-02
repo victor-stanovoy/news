@@ -74,6 +74,21 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 }
 @media(max-width:380px){.toplinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.toplinks>*{width:100%}}
 
+/* Article guide and improved question search */
+.guide-search{width:100%;border:1px solid #cfd7e6;border-radius:10px;padding:11px 12px;background:#fff;color:#182744;font:13px -apple-system,BlinkMacSystemFont,sans-serif;margin:0 0 12px}
+.guide-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px}
+.guide-choice{border:1px solid #d9deea;background:#fff;border-radius:10px;padding:10px;text-align:left;cursor:pointer;color:#34425b}
+.guide-choice strong{display:block;font-size:12px}.guide-choice small{display:block;color:#7a8496;font-size:10px;margin-top:4px}
+.guide-choice.active{border-color:#315fc0;background:#edf3ff}
+.guide-detail{border:1px solid #d9deea;background:#fff;border-radius:12px;padding:14px;margin-bottom:14px}
+.guide-detail h4{font-size:17px;line-height:1.25;color:#182744;margin:0 0 8px}
+.guide-detail h5{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#315fc0;margin:16px 0 5px}
+.guide-detail p{font-size:12px;line-height:1.6;color:#536176;margin:0 0 9px}
+.guide-detail ul{padding-left:18px;margin:6px 0}.guide-detail li{font-size:12px;line-height:1.5;color:#536176;margin:4px 0}
+.guide-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.guide-links a{font-size:11px;font-weight:650;color:#2457c5;text-decoration:none;background:#eef3ff;padding:7px 9px;border-radius:8px}
+.answer-result h4{font-size:14px;color:#182744;margin:0 0 7px}.answer-result .answer-meta{margin-bottom:6px}
+.answer-caveat{font-size:11px;color:#7a8496;margin-top:12px;line-height:1.5}
 /* Weekly schedule and evidence assistant */
 .week-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 22px}
 .week-card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 4px 16px #162b4d08}
@@ -513,11 +528,12 @@ body.assistant-open{overflow:hidden}
 <div class="assistant-answer" id="askAnswer" aria-live="polite"><div class="answer-empty">Your answer and supporting policy references will appear here.</div></div>
 </div>
 <div class="assistant-pane" id="infoPane" role="tabpanel" aria-labelledby="infoTab" hidden>
-<h3>How to read the evidence</h3>
-<div class="info-item"><span class="info-dot adopted"></span><div><strong>Policy text on this page</strong><p>Text presented as an existing policy or approved internal rule. Check its wording and source notes before relying on it formally.</p></div></div>
-<div class="info-item"><span class="info-dot added"></span><div><strong>Supplementary guidance</strong><p>Planning guidance and recommended additions may be useful, but are not automatically proof that a proposal was formally adopted.</p></div></div>
-<div class="info-item"><span class="info-dot unknown"></span><div><strong>Not established here</strong><p>If this page does not contain enough evidence, the assistant should say so rather than inventing a decision or rule.</p></div></div>
-<div class="info-source"><strong>Current source</strong><p>SparkNews™ Policy Book · SN-PB-001 · Online edition</p><p>For a formal decision, use the original record, dated approval or relevant signed document.</p></div>
+<h3>Policy article guide</h3>
+<p class="assistant-intro">Explore the Policy Book by subject. Each guide explains the purpose of the provision, how it works in practice, and the limits you should keep in mind. Use the source links to read the exact policy wording.</p>
+<label class="assistant-label" for="guideSearch">Find a policy topic</label>
+<input id="guideSearch" class="guide-search" type="search" placeholder="Search topics, e.g. deadlines, copyright, complaints…">
+<div id="guideList" class="guide-list"></div>
+<div id="guideDetail" class="guide-detail" aria-live="polite"><div class="answer-empty">Choose a topic above to read its explanation.</div></div>
 </div>
 <div class="assistant-foot">Evidence helper · This version searches the published Policy Book only. It does not yet access private meeting minutes, email, article archives or live AI services.</div>
 </aside>
@@ -548,7 +564,7 @@ function updateReading(){const max=document.documentElement.scrollHeight-innerHe
 addEventListener('scroll',updateReading,{passive:true});addEventListener('resize',updateReading);updateReading();
 topButton.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
 
-/* Ask SparkNews: local, source-linked Policy Book evidence search */
+/* Ask SparkNews: relevance-ranked, source-linked Policy Book search */
 const assistant=document.getElementById('sparkAssistant'),launch=document.getElementById('assistantLaunch');
 const closeAssistant=()=>{assistant.classList.remove('open');assistant.setAttribute('aria-hidden','true');launch.setAttribute('aria-expanded','false');document.body.classList.remove('assistant-open')};
 launch.addEventListener('click',()=>{assistant.classList.add('open');assistant.setAttribute('aria-hidden','false');launch.setAttribute('aria-expanded','true');document.body.classList.add('assistant-open');document.getElementById('askQuestion').focus()});
@@ -557,23 +573,85 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAssistant()});
 const askTab=document.getElementById('askTab'),infoTab=document.getElementById('infoTab');
 function showAssistantTab(which){const ask=which==='ask';askTab.classList.toggle('active',ask);infoTab.classList.toggle('active',!ask);askTab.setAttribute('aria-selected',String(ask));infoTab.setAttribute('aria-selected',String(!ask));document.getElementById('askPane').hidden=!ask;document.getElementById('infoPane').hidden=ask}
 askTab.addEventListener('click',()=>showAssistantTab('ask'));infoTab.addEventListener('click',()=>showAssistantTab('info'));
-function cleanText(el){return (el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim()}
+const stopWords=new Set('the and for that this with from what when where which does should can are you how about into have will your our their them then than not does'.split(' '));
+const synonymMap={
+meeting:['meetings','appointment','appointments','customer','customers','external','business week'],
+customer:['customers','client','clients','external meeting','business day'],
+deadline:['deadlines','due date','submission','working day','extension','assignment'],
+journalist:['journalists','contributor','contributors','staff','editorial work'],
+fire:['dismissal','termination','ending participation','removal','role'],
+fired:['dismissal','termination','ending participation','removal','role'],
+points:['rewards','recognition','redemption','contribution'],
+cookie:['reward','rewards','redemption','points'],
+copyright:['ownership','author','rights','licence','license','exploitation'],
+privacy:['personal data','consent','photograph','student','safeguarding'],
+complaint:['dispute','correction','right of reply','escalation'],
+vote:['voting','two-thirds','council','approval','veto'],
+ai:['artificial intelligence','originality','synthetic media','verification']
+};
+function normalise(t){return (t||'').toLocaleLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9äöüß]+/gi,' ').trim()}
+function termsFor(q){const raw=normalise(q).split(/\s+/).filter(w=>w.length>2&&!stopWords.has(w));const expanded=[...raw];for(const w of raw){for(const x of (synonymMap[w]||[]))expanded.push(...normalise(x).split(' '))}return [...new Set(expanded)]}
+function textOf(el){return (el.innerText||el.textContent||'').replace(/\s+/g,' ').trim()}
+function sectionTitle(el){const section=el.closest('section.policy-group');return section?.querySelector(':scope > .sectionhead h2')?.textContent||el.closest('section[id]')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'}
+function scoreNode(el,terms,q){
+ const title=el.matches('details')?(el.querySelector('summary')?.textContent||''): (el.querySelector(':scope > .sectionhead h2')?.textContent||'');
+ const body=textOf(el),hay=normalise(title+' '+(el.dataset.search||'')+' '+body);
+ let score=0;
+ for(const t of terms){const n=hay.split(t).length-1;if(n)score+=Math.min(n,5)*(normalise(title).includes(t)?7:1)}
+ if(normalise(title).includes(normalise(q)))score+=14;
+ if(el.matches('details'))score+=3;
+ return {el,title,body,score,section:sectionTitle(el)};
+}
+function relevantExcerpt(body,terms){
+ const sentences=body.split(/(?<=[.!?])\s+/).filter(Boolean);
+ const ranked=sentences.map((sentence,index)=>({sentence,index,score:terms.reduce((n,t)=>n+(normalise(sentence).includes(t)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,3).sort((a,b)=>a.index-b.index);
+ return ranked.length?ranked.map(x=>x.sentence).join(' '):body.slice(0,430)+(body.length>430?'…':'');
+}
 function askSparkNews(){
  const q=document.getElementById('askQuestion').value.trim(),out=document.getElementById('askAnswer');
  if(!q){out.innerHTML='<div class="answer-empty">Enter a question first.</div>';return}
- const terms=q.toLowerCase().replace(/[^a-z0-9äöüß ]/gi,' ').split(/\\s+/).filter(w=>w.length>2);
- const candidates=[...document.querySelectorAll('main section[id], main details.panel[id]')].filter(el=>!el.closest('.assistant-drawer'));
- const scored=candidates.map(el=>{const txt=cleanText(el),hay=(txt+' '+(el.dataset.search||'')).toLowerCase();let score=0;for(const t of terms){if(hay.includes(t))score+=hay.split(t).length-1}return {el,txt,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
- if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not establish that from this Policy Book.</strong><br>Try different wording or check the original records. I will not invent a policy or decision.</div>';return}
- const best=scored[0],sourceLabel=best.el.closest('#new-policies')?'Supplementary organisational guidance':'Policy Book text';
- const excerpt=best.txt.length>620?best.txt.slice(0,617)+'…':best.txt;
- out.innerHTML='<div class="answer-result"><div class="answer-meta">Best evidence · '+sourceLabel+'</div><p>'+escapeAssistant(excerpt)+'</p><a href="#'+best.el.id+'" class="evidence-link">Open source section ↗</a></div>'+scored.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related reference</div><p>'+escapeAssistant(x.txt.slice(0,260))+(x.txt.length>260?'…':'')+'</p><a href="#'+x.el.id+'" class="evidence-link">Open reference ↗</a></div>').join('')+'<div class="answer-actions"><button id="copyEvidence">Copy evidence summary</button></div>';
- out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',()=>{closeAssistant()}));
- document.getElementById('copyEvidence').addEventListener('click',()=>{const text='Question: '+q+'\\n\\n'+scored.map(x=>cleanText(x.el)+'\\nSource: '+location.href.split('#')[0]+'#'+x.el.id).join('\\n\\n');navigator.clipboard?.writeText(text).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{})});
+ const terms=termsFor(q);
+ const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.closest('.policy-group')?.matches(':scope > .sectionhead'));
+ const scored=candidates.map(el=>scoreNode(el,terms,q)).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,5);
+ if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not find a sufficiently relevant provision.</strong><br>Try a different phrase, or browse Extra Info by policy topic. The published Policy Book does not provide evidence for every internal decision.</div>';return}
+ const best=scored[0],primary=scored.slice(0,3);
+ out.innerHTML='<div class="answer-result"><div class="answer-meta">Most relevant provision · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.closest('section[id]')?.id+'">Open policy section ↗</a></div>'+
+ primary.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related provision · '+escapeAssistant(x.section)+'</div><h4>'+escapeAssistant(x.title||x.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(x.body,terms))+'</p><a class="evidence-link" href="#'+x.el.closest('section[id]')?.id+'">Open related section ↗</a></div>').join('')+
+ '<p class="answer-caveat">This is a searchable evidence assistant, not a live AI or legal opinion. It ranks the wording on this page and shows the matching provisions; it cannot confirm unpublished decisions or records that are not included here.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
+ out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',closeAssistant));
+ document.getElementById('copyEvidence').addEventListener('click',()=>{const summary='Question: '+q+'\n\n'+primary.map(x=>x.title+'\n'+relevantExcerpt(x.body,terms)+'\nSource: '+location.href.split('#')[0]+'#'+(x.el.closest('section[id]')?.id||'')).join('\n\n');navigator.clipboard?.writeText(summary).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{document.getElementById('copyEvidence').textContent='Copy unavailable'})});
 }
-function escapeAssistant(t){return t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function escapeAssistant(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.getElementById('askSubmit').addEventListener('click',askSparkNews);
 document.getElementById('askQuestion').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter')askSparkNews()});
 
+/* Extra Info: eight in-depth explainers tied to the actual Policy Book sections. */
+const guides=[
+{id:'editorial',title:'Editorial Standards',subtitle:'How SparkNews decides what is ready to publish',purpose:'This part sets the standards an article must meet before readers see it. It is about accuracy, clarity, sourcing, fairness and responsible editorial judgement—not simply making an article look polished.',practice:'A contributor should build an article around a clear subject, use headings and focused paragraphs, identify where facts and quotations came from, and submit it for review. Editors then check whether the article is understandable, properly supported and suitable for publication. The review flow is a quality-control process, not a guarantee that every submitted article will be published.',limits:'The Policy Book notes that some detailed verification decisions exist only in a supplied flowchart image and are not fully recreated in the text. Where the source is incomplete, do not invent a missing approval step. The additional editorial policies are recommendations and should not be mistaken for original handbook text.',topics:['article-standards','additional-policies']},
+{id:'recruitment',title:'Recruitment & Participation',subtitle:'How applicants are assessed and accepted',purpose:'The recruitment provisions describe a structured selection process so that joining SparkNews is based on role suitability rather than informal promises. They identify relevant skills, background, motivation and an interview or board decision as parts of the process.',practice:'In practice, the team first considers the skills needed for the proposed role—for example writing, reporting, organisation or advertising. Suitable applicants proceed to an interview, after which the board makes an internal acceptance decision. The criteria should be relevant to the role and applied consistently. Acceptance into a team role should be communicated clearly, including the scope of the role and the policies that apply.',limits:'An internal selection decision is not automatically an employment contract and does not override Austrian rules on work by minors, compulsory schooling, contractual capacity or guardian involvement. A label such as participation or volunteering does not decide the legal status of the real arrangement.',topics:['hiring','responsibilities']},
+{id:'rights',title:'Article Rights & Intellectual Property',subtitle:'Who created an article and who may publish it',purpose:'These provisions distinguish authorship from permission to publish. The author remains the human creator; SparkNews needs a clearly defined legal permission to edit, publish, distribute, archive or promote a contribution.',practice:'For work created specifically for SparkNews, the policy envisages a separate written agreement that identifies the work, rights granted, exclusivity, territory, duration and permitted edits. By-lines should identify the author where reasonably possible. Existing work and third-party material need separate consideration; a contributor cannot grant rights they do not own.',limits:'The Policy Book itself is not the rights-granting contract. Copyright permissions must be validly agreed, and special capacity or guardian requirements may apply where an author is a minor. Do not treat submission or publication alone as proof that all rights transferred.',topics:['article-rights']},
+{id:'governance',title:'Organisation & Governance',subtitle:'Authority, decisions and responsibilities',purpose:'The governance rules explain who leads SparkNews, which matters require collective approval, and how departments fit into the organisation. They aim to prevent conflicting instructions and make major decisions traceable.',practice:'Routine departmental work can be managed by department leadership within its remit. Structural or organisation-wide matters follow the stated approval route. The Chairman/CEO holds the executive role described in the policy, the Vice Executive Chairman/COO coordinates operations, and the High Council considers matters reserved to it. Decisions should be recorded with the proposal, vote and outcome.',limits:'A title or internal vote does not create a separate legal entity or grant authority to sign contracts where the person lacks legal capacity or legal authority. The Chairman’s veto and council voting rules must be read exactly as written; do not infer that a veto erases the historical record of a vote.',topics:['governance','amendments']},
+{id:'operations',title:'Editorial Operations',subtitle:'Deadlines, internal work and external meetings',purpose:'This section coordinates the production of articles and the practical rhythm of the organisation. It separates the internal working week from the external business week so deadlines and appointments are counted consistently.',practice:'The working week is Monday to Friday for journalists, staff, internal editorial work, planning and administration. The business week is Tuesday to Thursday for customer meetings and external business appointments. Journalist targets are planning ranges measured in working days; editors should agree realistic dates, account for complexity and communicate any change. Editorial review time is separate from the contributor’s production time.',limits:'A planning target is not permission to demand unlawful work or make students sacrifice school, health or safety. A single missed target is not automatically misconduct. Public holidays are treated according to the applicable calendar and deadline rule; check the stated rule before calculating a due date.',topics:['editorial-operations']},
+{id:'recognition',title:'Recognition & Accountability',subtitle:'How contributions and points are recorded',purpose:'The points policy describes an internal recognition framework. It sets out which contributions may be recognised, who verifies them, how balances are recorded and how redemption or adjustments are handled.',practice:'A contribution is submitted for review, checked against the programme criteria and approved by an authorised administrator before points are recorded. The register should make the reason, date and balance understandable. A participant should be able to ask how a decision was reached and use the review route described in the policy.',limits:'Points are not cash or wages simply because the document calls them recognition. The real nature of the activity matters under Austrian law, especially where contributors are minors. Points must not be used to disguise unlawful work or replace legally required remuneration.',topics:['points']},
+{id:'safety',title:'Safety, Privacy & Legal',subtitle:'Protecting students, sources and the publication',purpose:'These provisions address risks that can arise when a student publication handles personal information, interviews, photographs, complaints or sensitive reporting. The central idea is to minimise exposure and involve an appropriate adult where a matter exceeds a student’s role.',practice:'Before collecting or publishing information, consider why it is needed, who could be identified, whether consent or another legal basis is required, and whether publication could expose someone to harm. Serious allegations, safeguarding concerns, sensitive student information and formal legal correspondence should be escalated to the designated responsible adult. Access to records should be limited to people who need it.',limits:'A policy page cannot replace a proper privacy notice, lawful data-processing arrangements, safeguarding procedures or legal advice. Student contributors should not investigate sensitive allegations alone. The supplementary organisational policies are marked as recommendations requiring adult review before formal adoption.',topics:['new-policies','legal-references']},
+{id:'reference',title:'Reference & Administration',subtitle:'How to use and verify this online edition',purpose:'The reference section helps readers locate citation resources and understand the provenance and limitations of the online Policy Book. It supports consistent use of sources and makes clear where the transcription is incomplete.',practice:'Use the citation resources identified in the policy when preparing articles. When checking a rule, open the relevant section and compare it with the original source or formal approval record if the distinction matters. Treat source notes as a guide to document versions, dates and transcription limits.',limits:'The online edition is a navigational presentation, not proof that every recommendation was formally adopted or that a rule is legally enforceable. For formal disputes or decisions, consult the dated original document, signed agreement or approval record.',topics:['citation-tools','source-notes']}
+];
+const guideList=document.getElementById('guideList'),guideDetail=document.getElementById('guideDetail'),guideSearch=document.getElementById('guideSearch');
+function renderGuideList(filter=''){
+ const f=normalise(filter);const matches=guides.filter(g=>normalise(g.title+' '+g.subtitle+' '+g.purpose+' '+g.topics.join(' ')).includes(f));
+ guideList.innerHTML=matches.map(g=>'<button class="guide-choice" data-guide="'+g.id+'"><strong>'+escapeAssistant(g.title)+'</strong><small>'+escapeAssistant(g.subtitle)+'</small></button>').join('');
+ guideList.querySelectorAll('[data-guide]').forEach(b=>b.addEventListener('click',()=>showGuide(b.dataset.guide)));
+ if(!matches.length)guideList.innerHTML='<div class="answer-empty">No matching policy topic. Try a broader search.</div>';
+}
+function showGuide(id){
+ const g=guides.find(x=>x.id===id);if(!g)return;
+ guideList.querySelectorAll('[data-guide]').forEach(b=>b.classList.toggle('active',b.dataset.guide===id));
+ const topicLinks=g.topics.map(t=>{const el=document.getElementById(t);if(!el)return '';const label=el.querySelector(':scope > .sectionhead h2')?.textContent||el.querySelector('summary')?.textContent||t;return '<a href="#'+t+'" class="guide-source">'+escapeAssistant(label)+' ↗</a>'}).join('');
+ const articleHeadings=g.topics.flatMap(t=>{const el=document.getElementById(t);return el?[...el.querySelectorAll('details.panel > summary')].map(x=>x.textContent.trim()):[]});
+ guideDetail.innerHTML='<div class="answer-meta">IN-DEPTH POLICY EXPLAINER</div><h4>'+escapeAssistant(g.title)+'</h4><p><strong>'+escapeAssistant(g.subtitle)+'</strong></p><h5>What this part is for</h5><p>'+escapeAssistant(g.purpose)+'</p><h5>How it works in practice</h5><p>'+escapeAssistant(g.practice)+'</p><h5>Important limits and interpretation</h5><p>'+escapeAssistant(g.limits)+'</p><h5>Topics covered in this part</h5><ul>'+articleHeadings.map(x=>'<li>'+escapeAssistant(x)+'</li>').join('')+'</ul><div class="guide-links">'+topicLinks+'</div>';
+ guideDetail.querySelectorAll('.guide-source').forEach(a=>a.addEventListener('click',closeAssistant));
+}
+guideSearch.addEventListener('input',()=>renderGuideList(guideSearch.value));
+renderGuideList();showGuide('editorial');
 </script>
 </body></html>
