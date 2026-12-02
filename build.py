@@ -2560,6 +2560,11 @@ def main():
     ARCHIVE_PUBLIC[:] = fetch_archive(cfg)
     site = Site(cfg, keep, now)
     write_site(site, keep, red, OUT, True, cfg)
+    # Publish the standalone policy book as a first-class page on the public site.
+    policy_source = ROOT / "policy-book"
+    policy_target = OUT / "policy-book"
+    if policy_source.is_dir():
+        shutil.copytree(policy_source, policy_target, dirs_exist_ok=True)
     pws = partner_passwords(cfg)
     for p in partners:                      # one full copy of the site per partner, under /p/<label>/
         locked_pw = ""
