@@ -487,7 +487,63 @@ def fetch_archive(cfg):
     return [r for r in rows if isinstance(r, dict) and r.get("title")]
 
 
+# ---------------------------------------------------------------- Policy Book: sections edited in the editor are laid over policy-book/index.html
+def fetch_policy(cfg):
+    url, key = db_settings(cfg)
+    if not url or not key:
+        return []
+    rows = db_get(url, key, "/rest/v1/policy_sections?select=id,group_id,html,deleted&order=updated_at", optional=True) or []
+    return [r for r in rows if isinstance(r, dict) and r.get("id")]
+
+
+_SEC_TOK = re.compile(r"<section\b|</section\s*>", re.I)
+
+
+def _sec_end(html, start):
+    """Index just after the </section> that closes the <section> opening at `start` (None if unbalanced)."""
+    depth = 0
+    for m in _SEC_TOK.finditer(html, start):
+        depth += 1 if m.group(0)[1] != "/" else -1
+        if depth == 0:
+            return m.end()
+    return None
+
+
+def _clean_policy_html(h):
+    h = re.sub(r"<script\b[\s\S]*?</script\s*>", "", h or "", flags=re.I)
+    h = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", h, flags=re.I)
+    return re.sub(r"(href|src)\s*=\s*([\"'])\s*javascript:[^\"']*\2", r"\1=\2#\2", h, flags=re.I)
+
+
+def apply_policy(html, rows):
+    """Replace, remove or add sections of the policy book from database rows. A broken row is skipped, never breaks the page."""
+    for r in rows:
+        sid = str(r.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,60}", sid):
+            continue
+        m = re.search(r'<section\b[^>]*\bid="' + re.escape(sid) + r'"', html)
+        new = _clean_policy_html(r.get("html"))
+        if not r.get("deleted"):
+            if not re.match(r"\s*<section\b", new) or len(_SEC_TOK.findall(new)) % 2 or _sec_end(new, new.find("<section")) != len(new.rstrip()):
+                print(f"WARNING: policy book section '{sid}' is not valid HTML and was skipped.")
+                continue
+            new = new.strip()
+        if m:
+            end = _sec_end(html, m.start())
+            if end is None:
+                continue
+            html = html[:m.start()] + ("" if r.get("deleted") else new) + html[end:]
+        elif not r.get("deleted") and r.get("group_id"):
+            g = re.search(r'<section\b[^>]*\bid="' + re.escape(str(r["group_id"])) + r'"', html)
+            end = _sec_end(html, g.start()) if g else None
+            if end:
+                close = end - len("</section>")
+                html = html[:close] + "\n" + new + "\n" + html[close:]
+    return html
+
+
 MAIN_NAME = "SparkNews"   # the name of the main site, shown on partner copies
+POLICY_ROWS = []      # edited sections of the policy book (policybook.sql); empty if not set up
 SERIES_META = {}      # slug -> {"title", "description"}, from the article_series table (series.sql); empty if not set up
 
 
@@ -2462,7 +2518,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
     policy_book = ROOT / "policy-book" / "index.html"
     if not site.embed and policy_book.is_file():
         (out / "policy-book").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(policy_book, out / "policy-book" / "index.html")
+        (out / "policy-book" / "index.html").write_text(apply_policy(policy_book.read_text(encoding="utf-8"), POLICY_ROWS), encoding="utf-8")
     shutil.copytree(ASSETS_DIR, out / "assets")
     for f in ROOT.glob("google*.html"):      # Google Search Console "HTML file" ownership proof: must sit at the top of the site
         if re.fullmatch(r"google[0-9a-f]{10,32}\.html", f.name):
@@ -2488,7 +2544,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
@@ -2593,6 +2649,7 @@ def main():
     keep, red = view_for(arts, partners, None, base)
     SERIES_META.update(fetch_series(cfg))
     ARCHIVE_PUBLIC[:] = fetch_archive(cfg)
+    POLICY_ROWS[:] = fetch_policy(cfg)
     site = Site(cfg, keep, now)
     write_site(site, keep, red, OUT, True, cfg)
     # Publish the standalone policy book as a first-class page on the public site.
@@ -2600,6 +2657,8 @@ def main():
     policy_target = OUT / "policy-book"
     if policy_source.is_dir():
         shutil.copytree(policy_source, policy_target, dirs_exist_ok=True)
+        if (policy_source / "index.html").is_file():
+            (policy_target / "index.html").write_text(apply_policy((policy_source / "index.html").read_text(encoding="utf-8"), POLICY_ROWS), encoding="utf-8")
     pws = partner_passwords(cfg)
     for p in partners:                      # one full copy of the site per partner, under /p/<label>/
         locked_pw = ""
