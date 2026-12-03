@@ -195,6 +195,48 @@ body.assistant-open{overflow:hidden}
 @media(max-width:800px){.workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px}.workspace-tab{padding:10px}.workspace-tab:last-child{grid-column:span 2}.workspace-heading{align-items:flex-start}.workspace-heading h2{font-size:23px}}
 @media(max-width:420px){.workspace-nav{grid-template-columns:1fr 1fr}.workspace-tab:last-child{grid-column:span 2}.workspace-tab small{font-size:9px}}
 @media print{.workspace-nav,.workspace-heading{display:none!important}.policy-group{display:block!important}}
+
+/* Role-based handbook: clearer selection, progress and task hierarchy */
+#roleSelect{display:none}
+.role-picker-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:15px}
+.role-step{display:block;color:#4266a7;font-size:10px;font-weight:800;letter-spacing:.12em;margin-bottom:7px}
+.role-picker-head h3{margin:0 0 5px;color:#172744;font-size:19px;letter-spacing:-.025em}
+.role-picker-head p{margin:0;color:#6b7890;font-size:12px;line-height:1.55}
+.role-picker-actions,.role-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.role-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.role-choice{position:relative;display:flex;align-items:center;gap:11px;min-width:0;padding:13px;border:1px solid #dfe5ef;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.role-choice:hover{border-color:#a9bbdc;background:#fbfcff}
+.role-choice:has(input:checked){border-color:#5279c5;background:#f2f6ff;box-shadow:inset 0 0 0 1px #5279c522}
+.role-choice input{position:absolute;opacity:0;width:1px;height:1px}
+.role-choice:focus-within{outline:3px solid #8eafea66;outline-offset:2px}
+.role-choice-number{flex:0 0 29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#f0f3f8;color:#73819a;font-size:10px;font-weight:800}
+.role-choice-copy{display:grid;gap:3px;min-width:0}
+.role-choice-copy strong{font-size:12px;color:#1b2b49}
+.role-choice-copy small{font-size:10px;line-height:1.4;color:#758198}
+.role-choice-check{margin-left:auto;flex:0 0 20px;width:20px;height:20px;border:1px solid #d3dbe8;border-radius:50%;display:grid;place-items:center;color:transparent;font-size:11px}
+.role-choice:has(input:checked) .role-choice-check{background:#315fae;border-color:#315fae;color:white}
+.role-tools{justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #edf0f5}
+.role-empty{display:grid;gap:5px;text-align:center;padding:25px 16px;border:1px dashed #cfd8e8;border-radius:12px;background:#fafbfe;color:#738099;font-size:12px}
+.role-empty strong{color:#334563;font-size:13px}
+.role-results-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 2px 8px;color:#758198;font-size:11px}
+.role-results-head .role-step{margin:0}
+.role-card{border:1px solid #dfe5ef;border-radius:14px;padding:0;margin:11px 0;background:#fff;overflow:hidden}
+.role-card-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 16px 12px}
+.role-card-label{font-size:9px;letter-spacing:.12em;font-weight:800;color:#7185a8}
+.role-card h3{margin:4px 0 3px;color:#182744;font-size:17px}
+.role-card-head p{margin:0;color:#758198;font-size:11px;line-height:1.4}
+.role-count{text-align:right;white-space:nowrap}
+.role-count strong{display:block;font-size:17px;color:#244f9d;font-variant-numeric:tabular-nums}
+.role-count small{font-size:9px;color:#7a879b}
+.role-progress-track{height:4px;background:#edf1f7;margin:0 16px 9px;border-radius:10px;overflow:hidden}
+.role-progress-track span{display:block;height:100%;background:#4774c0;border-radius:10px;transition:width .2s}
+.role-task-list{padding:0 16px 10px}
+.role-task{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f5;cursor:pointer}
+.role-task:last-child{border-bottom:0}
+.role-task input{flex:0 0 16px;width:16px;height:16px;margin:2px 0 0;accent-color:#315fae}
+.role-task-text{font-size:12px;line-height:1.55;color:#34425b}
+.role-task input:checked+.role-task-text{color:#8993a4;text-decoration:line-through;text-decoration-thickness:1px}
+@media(max-width:600px){.role-picker-head{align-items:flex-start;flex-direction:column}.role-picker{grid-template-columns:1fr}.role-choice{padding:12px}.role-card-head{padding:13px}.role-task-list{padding:0 13px 8px}}
 </style>
 </head>
 <body><div class="readbar" id="readbar"></div><button class="backtop" id="backtop" aria-label="Back to top" title="Back to top">↑</button>
@@ -694,7 +736,7 @@ body.assistant-open{overflow:hidden}
 
 <section id="handbook-selector"><div class="sectionhead"><div class="kicker">ARTICLE 12</div><h2>Adaptive Role Selector and Checklist</h2><p>Select one or more roles to display the corresponding responsibilities. Checklist progress is saved in this browser on this device.</p></div>
 <div class="handbook-app">
-<div class="handbook-toolbar"><label for="roleSelect">Your role(s)</label><select id="roleSelect" multiple size="4" aria-label="Select one or more SparkNews roles"><option>Chairman / CEO</option><option>Vice Executive Chairman / COO</option><option>High Council Member</option><option>Department Head</option><option>Editor</option><option>Journalist</option><option>Contributor</option><option>Administrative Officer</option></select><p class="small-muted">On desktop, hold Command (Mac) or Ctrl (Windows) to select multiple roles. On mobile, tap the roles you hold. You can jump here from the “I have a role or task” card near the top of the page.</p><div class="handbook-actions"><button class="toolbtn" id="selectAllRoles" type="button">Select all</button><button class="toolbtn" id="clearRoles" type="button">Clear selection</button><button class="toolbtn" id="resetChecklist" type="button">Reset visible checklists</button></div></div>
+<div class="role-picker-head"><div><span class="role-step">STEP 1 · CHOOSE YOUR POSITION</span><h3>What is your role at SparkNews™?</h3><p>Select every position that applies. Each selection adds a separate, focused checklist below.</p></div><div class="role-picker-actions"><button class="toolbtn" id="selectAllRoles" type="button">Select all</button><button class="toolbtn" id="clearRoles" type="button">Clear</button></div></div><div id="rolePicker" class="role-picker" aria-label="Choose your SparkNews roles"></div><div class="role-tools"><span class="small-muted">Your checklist progress is saved locally in this browser.</span><button class="toolbtn" id="resetChecklist" type="button">Reset selected progress</button></div>
 <div id="roleChecklists" aria-live="polite"><div class="answer-empty">Choose your role or roles to display the relevant checklist.</div></div>
 </div>
 <details class="panel"><summary>Role and authority rules</summary><div class="inside"><ol><li>Each role has its own checklist and relevant procedures.</li><li>Members holding multiple positions may select more than one role.</li><li>Where a situation affects several roles, the Handbook identifies each relevant responsibility.</li><li>Role selection does not grant system permissions or organisational authority.</li><li>Completing a checklist does not itself constitute approval or prove legal compliance.</li></ol></div></details>
@@ -993,27 +1035,40 @@ renderGuideList();showGuide('editorial');
  "Contributor":["Understand the contribution being made","Follow relevant editorial standards","Communicate questions or difficulties","Provide accurate information","Respect privacy and attribution requirements","Respond to appropriate editorial feedback","Follow applicable participation and safeguarding rules"],
  "Administrative Officer":["Maintain assigned administrative records","Organise authorised documentation","Record relevant decisions and actions","Protect confidential information","Escalate matters outside assigned authority","Keep administrative information accurate","Follow applicable record-retention requirements"]
  };
- const roleSelect=document.getElementById('roleSelect'),roleOut=document.getElementById('roleChecklists');
+ const rolePicker=document.getElementById('rolePicker'),roleOut=document.getElementById('roleChecklists');
  const safeKey=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-');
  function saved(){try{return JSON.parse(localStorage.getItem('sn-handbook-checks')||'{}')}catch(e){return {}}}
  function persist(v){try{localStorage.setItem('sn-handbook-checks',JSON.stringify(v))}catch(e){}}
+ const roleDescriptions={
+  "Chairman / CEO":"Executive direction, oversight and reserved decisions",
+  "Vice Executive Chairman / COO":"Operations, coordination and department support",
+  "High Council Member":"Review, deliberation, voting and recorded decisions",
+  "Department Head":"Team planning, assignments and weekly reporting",
+  "Editor":"Accuracy, quality control and publication readiness",
+  "Journalist":"Research, verification, communication and submission",
+  "Contributor":"Editorial standards, reliable contributions and feedback",
+  "Administrative Officer":"Records, documentation and confidential information"
+ };
+ rolePicker.innerHTML=Object.keys(roleData).map((role,i)=>'<label class="role-choice"><input type="checkbox" value="'+role+'" aria-label="Select '+role+'"><span class="role-choice-number">0'+(i+1)+'</span><span class="role-choice-copy"><strong>'+role+'</strong><small>'+roleDescriptions[role]+'</small></span><span class="role-choice-check" aria-hidden="true">✓</span></label>').join('');
+ function selectedRoles(){return [...rolePicker.querySelectorAll('input:checked')].map(x=>x.value)}
  function renderRoles(){
-  const selected=[...roleSelect.selectedOptions].map(o=>o.value);
-  if(!selected.length){roleOut.innerHTML='<div class="answer-empty">Choose your role or roles to display the relevant checklist.</div>';return}
+  const selected=selectedRoles();
+  if(!selected.length){roleOut.innerHTML='<div class="role-empty"><strong>Your role checklists will appear here.</strong><span>Select one or more positions above to see only the responsibilities that apply.</span></div>';return}
   const state=saved();
-  roleOut.innerHTML=selected.map(role=>{
-   const items=roleData[role]||[],key=safeKey(role),done=items.filter((_,i)=>state[key]?.includes(i)).length;
-   return '<div class="role-card"><h3>'+role+'</h3><p class="role-progress">'+done+' of '+items.length+' tasks completed · saved in this browser</p>'+items.map((item,i)=>'<label><input type="checkbox" data-role="'+key+'" data-task="'+i+'" '+(state[key]?.includes(i)?'checked':'')+'><span>'+item+'</span></label>').join('')+'</div>';
+  roleOut.innerHTML='<div class="role-results-head"><span class="role-step">STEP 2 · YOUR RESPONSIBILITIES</span><span>'+selected.length+' role'+(selected.length===1?'':'s')+' selected</span></div>'+selected.map(role=>{
+   const items=roleData[role]||[],key=safeKey(role),done=items.filter((_,i)=>state[key]?.includes(i)).length,pct=Math.round(done/items.length*100);
+   return '<article class="role-card"><div class="role-card-head"><div><span class="role-card-label">ROLE CHECKLIST</span><h3>'+role+'</h3><p>'+roleDescriptions[role]+'</p></div><div class="role-count"><strong>'+done+'/'+items.length+'</strong><small>completed</small></div></div><div class="role-progress-track" role="progressbar" aria-label="'+role+' checklist progress" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+pct+'%"></span></div><div class="role-task-list">'+items.map((item,i)=>'<label class="role-task"><input type="checkbox" data-role="'+key+'" data-task="'+i+'" '+(state[key]?.includes(i)?'checked':'')+'><span class="role-task-text">'+item+'</span></label>').join('')+'</div></article>';
   }).join('');
-  roleOut.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>{
+  roleOut.querySelectorAll('.role-task input').forEach(cb=>cb.addEventListener('change',()=>{
    const state=saved(),key=cb.dataset.role,i=Number(cb.dataset.task);state[key]=state[key]||[];
    state[key]=cb.checked?[...new Set([...state[key],i])]:state[key].filter(x=>x!==i);persist(state);renderRoles();
   }));
  }
- roleSelect.addEventListener('change',renderRoles);
- document.getElementById('selectAllRoles').addEventListener('click',()=>{[...roleSelect.options].forEach(o=>o.selected=true);renderRoles()});
- document.getElementById('clearRoles').addEventListener('click',()=>{[...roleSelect.options].forEach(o=>o.selected=false);renderRoles()});
- document.getElementById('resetChecklist').addEventListener('click',()=>{const state=saved();[...roleSelect.selectedOptions].forEach(o=>delete state[safeKey(o.value)]);persist(state);renderRoles()});
+ rolePicker.addEventListener('change',renderRoles);
+ document.getElementById('selectAllRoles').addEventListener('click',()=>{rolePicker.querySelectorAll('input').forEach(x=>x.checked=true);renderRoles()});
+ document.getElementById('clearRoles').addEventListener('click',()=>{rolePicker.querySelectorAll('input').forEach(x=>x.checked=false);renderRoles()});
+ document.getElementById('resetChecklist').addEventListener('click',()=>{const state=saved();selectedRoles().forEach(role=>delete state[safeKey(role)]);persist(state);renderRoles()});
+ renderRoles();
  const procedures={
  article:{title:'A new article is submitted',steps:['Editor or designated recipient confirms receipt and identifies the author and department.','Check whether the submission is complete and within the assigned topic.','Assign an editor and begin the editorial review.','Check accuracy, sourcing, clarity, originality, attribution and publication suitability.'],branches:[['If ready','Record approval and move the article to the authorised publication process.'],['If not ready','Send a clear correction request, identify what needs attention and set a reasonable review date.']],end:'Record the editorial decision. Sensitive, legal or safeguarding concerns must be escalated before publication.'},
  deadline:{title:'A contributor misses a deadline',steps:['Confirm the agreed deadline and whether it has actually passed.','Contact the contributor privately and establish the situation.','Consider the explanation and relevant circumstances, including school, illness, family or technical difficulties.'],branches:[['If there is a reasonable explanation','Consider a proportionate extension and agree a revised date where appropriate.'],['If there is a repeated pattern without reasonable communication','Consider clearer assignments, check-ins or temporarily limiting new assignments; do not treat one missed deadline as automatic misconduct.']],end:'Escalate persistent unresolved operational issues to the Department Head or COO. Record the outcome proportionately.'},
