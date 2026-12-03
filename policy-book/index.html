@@ -186,7 +186,7 @@ body.assistant-open{overflow:hidden}
 .workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0 22px;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .workspace-heading h2{font-size:28px;letter-spacing:-.04em;margin:3px 0}
 .workspace-heading p{margin:0;color:var(--muted);font-size:13px}
-.policy-group.workspace-hidden,.workspace-book-only.workspace-hidden{display:none!important}
+.policy-group.workspace-hidden,.workspace-book-only.workspace-hidden,.workspace-home-only.workspace-hidden{display:none!important}
 .side .group h3{margin-top:0}
 .side nav{display:grid;gap:14px}
 .side nav .group{margin:0 0 8px}
@@ -213,14 +213,14 @@ body.assistant-open{overflow:hidden}
 <button class="workspace-tab" type="button" data-workspace="guides"><span>04</span><strong>Reference Guides</strong><small>Explanations · Quick help</small></button>
 </nav>
 <div class="workspace-heading" id="workspaceHeading" hidden><div><div class="eyebrow" id="workspaceEyebrow">WORKSPACE</div><h2 id="workspaceTitle">Policy Book</h2><p id="workspaceDescription"></p></div><button class="toolbtn" id="backOverview" type="button">← Overview</button></div>
-<div class="hero">
+<div class="hero workspace-home-only">
 <div class="eyebrow">SPARKNEWS™ · INTERNAL DOCUMENTATION</div>
 <h1>Policies &amp;<br>standards.</h1>
 <p>A reorganised guide to SparkNews editorial standards, participation, governance, operations and contributor recognition.</p>
 <div class="meta"><span>Policy reference: SN-PB-001</span><span>Online edition</span><span>Based on the Spark News Policy Book PDF and later approved additions</span></div><div class="policy-id">REORGANISED ONLINE EDITION</div>
 </div>
-<div class="intro"><strong>How to use this book.</strong> Start with the guide below if you are unsure where something belongs. Use the left-hand contents to browse official policy sections, or use the Manager’s Handbook for practical tasks, checklists and forms. Search finds matching policy sections; Ask SparkNews finds relevant wording by keyword.</div>
-<div class="orientation" aria-label="Where to go">
+<div class="intro workspace-home-only"><strong>How to use this book.</strong> Start with the guide below if you are unsure where something belongs. Use the left-hand contents to browse official policy sections, or use the Manager’s Handbook for practical tasks, checklists and forms. Search finds matching policy sections; Ask SparkNews finds relevant wording by keyword.</div>
+<div class="orientation workspace-home-only" aria-label="Where to go">
 <div class="orientation-head"><div class="kicker">QUICK START</div><h2>Where do I go?</h2><p>Choose what you are trying to do. You do not need to read the entire book from top to bottom.</p></div>
 <div class="orientation-grid">
 <a class="orientation-card" href="#editorial" data-workspace-target="book"><span class="orientation-number">01</span><strong>I need to know the rules</strong><span>Browse the official policies: editorial standards, participation, governance, deadlines, points, safety and more.</span><em>Open Policy Book ↗</em></a>
@@ -241,7 +241,6 @@ body.assistant-open{overflow:hidden}
 <a class="index-card" href="#safety"><strong>07 · Safety, Privacy &amp; Legal</strong><span>Safeguarding and law</span></a>
 <a class="index-card" href="#reference"><strong>08 · Reference &amp; Administration</strong><span>Citations and document notes</span></a>
 <a class="index-card" href="#development"><strong>09 · Organisational Development</strong><span>Quality, planning and accountability</span></a>
-<a class="index-card" href="#handbook"><strong>10 · Manager’s Handbook</strong><span>Adaptive roles, checklists and procedures</span></a>
 <a class="index-card" href="#implementation"><strong>11 · Implementation &amp; Review</strong><span>Maintenance and legal limitations</span></a>
 <a class="index-card" href="#publication"><strong>13 · Publication &amp; Distribution</strong><span>Publishing and audience management</span></a>
 </div>
@@ -830,6 +829,8 @@ function setWorkspace(view,anchor){
   group.classList.remove('hidden');
  });
  document.querySelectorAll('.workspace-book-only').forEach(el=>el.classList.toggle('workspace-hidden',view!=='book'));
+ document.querySelectorAll('.workspace-home-only').forEach(el=>el.classList.toggle('workspace-hidden',view!=='home'));
+ input.disabled=view==='home';
  const heading=document.getElementById('workspaceHeading');
  heading.hidden=view==='home';
  document.getElementById('workspaceTitle').textContent=workspaceMeta[view].title;
@@ -849,9 +850,9 @@ function setWorkspace(view,anchor){
   const q=document.createElement('div');q.className='group quick-links';q.innerHTML='<h3>Jump to a tool</h3><a href="#handbook-selector">Role checklists</a><a href="#handbook-procedures">Step-by-step procedures</a><a href="#handbook-templates">Forms and templates</a>';sidebar.append(q);
  }
  if(view==='legal'){
-  const q=document.createElement('div');q.className='group quick-links';q.innerHTML='<h3>Quick access</h3><a href="#handbook-templates">Open legal forms in the Handbook</a><a href="#legal-desk">Legal Desk policy</a>';sidebar.append(q);
+  const q=document.createElement('div');q.className='group quick-links';q.innerHTML='<h3>Quick access</h3><a href="#handbook-templates" data-workspace-target="handbook">Open forms in the Handbook</a><a href="#legal-desk">Legal Desk policy</a>';sidebar.append(q);
  }
- input.placeholder=view==='book'?'Search official policies…':view==='handbook'?'Search handbook tools…':'Search legal desk…';
+ input.placeholder=view==='home'?'Choose a workspace to search…':view==='book'?'Search official policies…':view==='handbook'?'Search handbook tools…':'Search legal desk…';
  input.value='';
  document.getElementById('policySearchResults').hidden=true;
  document.getElementById('policySearchResults').innerHTML='';
@@ -861,13 +862,17 @@ function setWorkspace(view,anchor){
  if(anchor)setTimeout(()=>document.getElementById(anchor)?.scrollIntoView({behavior:'smooth',block:'start'}),100);
 }
 document.querySelectorAll('.workspace-tab').forEach(b=>b.addEventListener('click',()=>setWorkspace(b.dataset.workspace)));
+sidebar.addEventListener('click',e=>{
+ const a=e.target.closest('a[data-workspace-target]');
+ if(a){e.preventDefault();setWorkspace(a.dataset.workspaceTarget,a.hash.slice(1))}
+});
 document.getElementById('backOverview').addEventListener('click',()=>setWorkspace('home'));
 document.querySelectorAll('[data-workspace-target]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setWorkspace(a.dataset.workspaceTarget,a.hash.slice(1))}));
 setWorkspace('home');
 
 input.addEventListener('input',runSearch);
-document.getElementById('expandAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=true));
-document.getElementById('collapseAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=false));
+document.getElementById('expandAll').addEventListener('click',()=>document.querySelectorAll('details.panel').forEach(d=>{if(sections.includes(d.closest('.policy-group')))d.open=true}));
+document.getElementById('collapseAll').addEventListener('click',()=>document.querySelectorAll('details.panel').forEach(d=>{if(sections.includes(d.closest('.policy-group')))d.open=false}));
 const nav=[...document.querySelectorAll('.side nav a')];
 if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){nav.forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-18% 0px -70% 0px'});document.querySelectorAll('main > section.policy-group').forEach(s=>obs.observe(s))}
 const bar=document.getElementById('readbar'),topButton=document.getElementById('backtop');
