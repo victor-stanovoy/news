@@ -873,8 +873,7 @@ setWorkspace('home');
 input.addEventListener('input',runSearch);
 document.getElementById('expandAll').addEventListener('click',()=>document.querySelectorAll('details.panel').forEach(d=>{if(sections.includes(d.closest('.policy-group')))d.open=true}));
 document.getElementById('collapseAll').addEventListener('click',()=>document.querySelectorAll('details.panel').forEach(d=>{if(sections.includes(d.closest('.policy-group')))d.open=false}));
-const nav=[...document.querySelectorAll('.side nav a')];
-if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){nav.forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-18% 0px -70% 0px'});document.querySelectorAll('main > section.policy-group').forEach(s=>obs.observe(s))}
+if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){document.querySelectorAll('.side nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}},{rootMargin:'-18% 0px -70% 0px'});document.querySelectorAll('main > section.policy-group').forEach(s=>obs.observe(s))}
 const bar=document.getElementById('readbar'),topButton=document.getElementById('backtop');
 function updateReading(){const max=document.documentElement.scrollHeight-innerHeight;bar.style.width=(max>0?scrollY/max*100:0)+'%';topButton.classList.toggle('visible',scrollY>500)}
 addEventListener('scroll',updateReading,{passive:true});addEventListener('resize',updateReading);updateReading();
