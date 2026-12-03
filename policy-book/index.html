@@ -173,6 +173,28 @@ body.assistant-open{overflow:hidden}
 /* Clearer orientation and quick navigation */
 .orientation{margin:0 0 34px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 26px #162b4d08}.orientation-head{margin-bottom:16px}.orientation-head .kicker{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--blue)}.orientation-head h2{font-size:24px;letter-spacing:-.03em;margin:4px 0}.orientation-head p{margin:0;color:var(--muted);font-size:13px}.orientation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.orientation-card{display:flex;flex-direction:column;gap:6px;min-height:145px;padding:16px;border:1px solid var(--line);border-radius:13px;color:var(--ink);background:#fbfcff;text-decoration:none!important;transition:border-color .15s,transform .15s,box-shadow .15s}.orientation-card:hover{border-color:#9bb4e7;transform:translateY(-1px);box-shadow:0 7px 18px #162b4d0c}.orientation-number{font-size:10px;letter-spacing:.1em;color:var(--blue);font-weight:750}.orientation-card strong{font-size:15px;color:#182744}.orientation-card span:not(.orientation-number){font-size:12px;line-height:1.5;color:var(--muted)}.orientation-card em{font-size:12px;font-style:normal;font-weight:650;color:var(--blue);margin-top:auto}.orientation-tip{margin-top:12px;padding:11px 13px;border-radius:10px;background:#f0f4fc;color:#4b5870;font-size:12px}.orientation-tip strong{color:#1e355f}.side .quick-links{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}.side .quick-links h3{display:block}.side .quick-links a{font-weight:600;color:#244b9e}.side .quick-links a:before{content:'↳ ';color:#8297c0}.template-preview{white-space:pre-wrap;overflow-wrap:anywhere}.template-buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 @media(max-width:800px){.orientation{padding:16px}.orientation-grid{grid-template-columns:1fr}.orientation-card{min-height:unset}.side .quick-links{display:none}}
+
+/* Clear workspace separation */
+.workspace-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:0 0 30px;padding:10px;background:#e9edf5;border:1px solid #d9deea;border-radius:17px}
+.workspace-tab{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:13px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#34425b;text-align:left;cursor:pointer;font:inherit;transition:.18s}
+.workspace-tab>span{font-size:10px;font-weight:800;letter-spacing:.08em;color:#6b7b99}
+.workspace-tab strong{font-size:13px;line-height:1.3;color:#1c2b49}
+.workspace-tab small{font-size:10px;line-height:1.35;color:#718096}
+.workspace-tab:hover{background:#ffffffa8}
+.workspace-tab.active{background:#fff;border-color:#d6deed;box-shadow:0 4px 14px #1a2c4b12}
+.workspace-tab.active>span{color:#2457c5}
+.workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0 22px;margin-bottom:24px;border-bottom:1px solid var(--line)}
+.workspace-heading h2{font-size:28px;letter-spacing:-.04em;margin:3px 0}
+.workspace-heading p{margin:0;color:var(--muted);font-size:13px}
+.policy-group.workspace-hidden,.workspace-book-only.workspace-hidden{display:none!important}
+.side .group h3{margin-top:0}
+.side nav{display:grid;gap:14px}
+.side nav .group{margin:0 0 8px}
+.side nav a{line-height:1.4}
+#policySearch{margin-bottom:14px}
+@media(max-width:800px){.workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px}.workspace-tab{padding:10px}.workspace-tab:last-child{grid-column:span 2}.workspace-heading{align-items:flex-start}.workspace-heading h2{font-size:23px}}
+@media(max-width:420px){.workspace-nav{grid-template-columns:1fr 1fr}.workspace-tab:last-child{grid-column:span 2}.workspace-tab small{font-size:9px}}
+@media print{.workspace-nav,.workspace-heading{display:none!important}.policy-group{display:block!important}}
 </style>
 </head>
 <body><div class="readbar" id="readbar"></div><button class="backtop" id="backtop" aria-label="Back to top" title="Back to top">↑</button>
@@ -180,9 +202,17 @@ body.assistant-open{overflow:hidden}
 <div class="layout">
 <aside class="side">
 <input id="policySearch" class="search" type="search" placeholder="Search policies…" aria-label="Search policies">
-<nav><div class="group"><h3>Policy Book</h3><a href="#editorial">01 · Editorial Standards</a><a href="#recruitment">02 · Recruitment &amp; Participation</a><a href="#rights">03 · Article Rights &amp; IP</a><a href="#governance">04 · Organisation &amp; Governance</a><a href="#operations">05 · Editorial Operations</a><a href="#recognition">06 · Recognition &amp; Accountability</a><a href="#safety">07 · Safety, Privacy &amp; Legal</a><a href="#reference">08 · Reference &amp; Administration</a><a href="#development">09 · Organisational Development</a><a href="#handbook">10 · Manager’s Handbook</a><a href="#implementation">11 · Implementation</a><a href="#legal-desk">12 · Legal Desk</a><a href="#publication">13 · Publication &amp; Distribution</a></div><div class="group quick-links"><h3>Quick access</h3><a href="#handbook-selector">My role checklist</a><a href="#handbook-procedures">Step-by-step procedures</a><a href="#handbook-templates">Forms &amp; email templates</a></div></nav>
+<nav id="workspaceSidebarNav" aria-label="Workspace contents"><div class="group"><h3>Getting started</h3><a href="#workspaceHeading">Choose a workspace above</a></div></nav>
 </aside>
 <main class="content" id="policyContent">
+<nav class="workspace-nav" aria-label="Choose a workspace">
+<button class="workspace-tab active" type="button" data-workspace="home"><span>⌂</span><strong>Overview</strong><small>Start here</small></button>
+<button class="workspace-tab" type="button" data-workspace="book"><span>01</span><strong>Policy Book</strong><small>Official rules · Sections 01–09, 11, 13</small></button>
+<button class="workspace-tab" type="button" data-workspace="handbook"><span>02</span><strong>Manager’s Handbook</strong><small>Roles · Procedures · Templates</small></button>
+<button class="workspace-tab" type="button" data-workspace="legal"><span>03</span><strong>Legal Desk</strong><small>Compliance · Review forms</small></button>
+<button class="workspace-tab" type="button" data-workspace="guides"><span>04</span><strong>Reference Guides</strong><small>Explanations · Quick help</small></button>
+</nav>
+<div class="workspace-heading" id="workspaceHeading" hidden><div><div class="eyebrow" id="workspaceEyebrow">WORKSPACE</div><h2 id="workspaceTitle">Policy Book</h2><p id="workspaceDescription"></p></div><button class="toolbtn" id="backOverview" type="button">← Overview</button></div>
 <div class="hero">
 <div class="eyebrow">SPARKNEWS™ · INTERNAL DOCUMENTATION</div>
 <h1>Policies &amp;<br>standards.</h1>
@@ -193,15 +223,15 @@ body.assistant-open{overflow:hidden}
 <div class="orientation" aria-label="Where to go">
 <div class="orientation-head"><div class="kicker">QUICK START</div><h2>Where do I go?</h2><p>Choose what you are trying to do. You do not need to read the entire book from top to bottom.</p></div>
 <div class="orientation-grid">
-<a class="orientation-card" href="#editorial"><span class="orientation-number">01</span><strong>I need to know the rules</strong><span>Browse the official policies: editorial standards, participation, governance, deadlines, points, safety and more.</span><em>Open Policy Book ↗</em></a>
-<a class="orientation-card" href="#handbook-selector"><span class="orientation-number">02</span><strong>I have a role or task</strong><span>Select your role to see your checklist, then follow the relevant step-by-step procedure.</span><em>Open role checklist ↗</em></a>
-<a class="orientation-card" href="#handbook-templates"><span class="orientation-number">03</span><strong>I need a document or email</strong><span>Find reusable forms, meeting records, reports and the standard email template.</span><em>Open templates ↗</em></a>
-<a class="orientation-card" href="#handbook-procedures"><span class="orientation-number">04</span><strong>I need to know what happens next</strong><span>Choose a situation in the procedure selector to get the next steps and escalation route.</span><em>Open procedures ↗</em></a>
+<a class="orientation-card" href="#editorial" data-workspace-target="book"><span class="orientation-number">01</span><strong>I need to know the rules</strong><span>Browse the official policies: editorial standards, participation, governance, deadlines, points, safety and more.</span><em>Open Policy Book ↗</em></a>
+<a class="orientation-card" href="#handbook-selector" data-workspace-target="handbook"><span class="orientation-number">02</span><strong>I have a role or task</strong><span>Select your role to see your checklist, then follow the relevant step-by-step procedure.</span><em>Open role checklist ↗</em></a>
+<a class="orientation-card" href="#handbook-templates" data-workspace-target="handbook"><span class="orientation-number">03</span><strong>I need a document or email</strong><span>Find reusable forms, meeting records, reports and the standard email template.</span><em>Open templates ↗</em></a>
+<a class="orientation-card" href="#handbook-procedures" data-workspace-target="handbook"><span class="orientation-number">04</span><strong>I need to know what happens next</strong><span>Choose a situation in the procedure selector to get the next steps and escalation route.</span><em>Open procedures ↗</em></a>
 </div>
 <div class="orientation-tip"><strong>Need to prove what a rule says?</strong> Open <em>Ask SparkNews</em> in the bottom-right corner, enter keywords, and follow the source link to the original policy section.</div>
 </div>
-<div class="toolbar"><button class="toolbtn" id="expandAll">Expand all sections</button><button class="toolbtn" id="collapseAll">Collapse all sections</button><button class="toolbtn" onclick="window.print()">Print / save PDF</button><span class="resultcount" id="resultcount" aria-live="polite">All policy sections shown</span></div>
-<div class="policy-index" aria-label="Policy sections">
+<div class="toolbar workspace-book-only"><button class="toolbtn" id="expandAll">Expand all sections</button><button class="toolbtn" id="collapseAll">Collapse all sections</button><button class="toolbtn" onclick="window.print()">Print / save PDF</button><span class="resultcount" id="resultcount" aria-live="polite">All policy sections shown</span></div>
+<div class="policy-index workspace-book-only" aria-label="Policy Book contents">
 <a class="index-card" href="#editorial"><strong>01 · Editorial Standards</strong><span>Writing, sourcing and review</span></a>
 <a class="index-card" href="#recruitment"><strong>02 · Recruitment &amp; Participation</strong><span>Applications and responsibilities</span></a>
 <a class="index-card" href="#rights"><strong>03 · Article Rights &amp; IP</strong><span>Copyright and permissions</span></a>
@@ -213,12 +243,12 @@ body.assistant-open{overflow:hidden}
 <a class="index-card" href="#development"><strong>09 · Organisational Development</strong><span>Quality, planning and accountability</span></a>
 <a class="index-card" href="#handbook"><strong>10 · Manager’s Handbook</strong><span>Adaptive roles, checklists and procedures</span></a>
 <a class="index-card" href="#implementation"><strong>11 · Implementation &amp; Review</strong><span>Maintenance and legal limitations</span></a>
-<a class="index-card" href="#legal-desk"><strong>12 · Legal Desk &amp; Compliance</strong><span>Legal review workflow and administrative forms</span></a>
+<a class="index-card" href="#publication"><strong>13 · Publication &amp; Distribution</strong><span>Publishing and audience management</span></a>
 </div>
 <div class="emptysearch" id="emptysearch">No matching policy sections. Try a different search term or clear the search field.</div>
 <div class="policy-search-results" id="policySearchResults" hidden></div>
 
-<section class="policy-group" id="editorial" data-search="editorial standards writing, sourcing, verification, review, corrections and editorial ethics.">
+<section class="policy-group" data-workspace="book" id="editorial" data-search="editorial standards writing, sourcing, verification, review, corrections and editorial ethics.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 01</div><h2>Editorial Standards</h2><p>Writing, sourcing, verification, review, corrections and editorial ethics.</p></div>
 
 <section id="article-standards" data-search="article standards writing policy journalism headings paragraphs citations quotes">
@@ -408,7 +438,7 @@ body.assistant-open{overflow:hidden}
 <div class="note"><strong>Word-count rule:</strong> a full breaking news article is still subject to the 300-word minimum. If speed requires an immediate shorter notice, publish it only as a clearly labelled <em>Breaking News Alert</em> or brief update under an editor's authority, then develop it into a full article. Urgency never removes the requirement to verify information or correct mistakes.</div>
 </div></details>
 
-<section class="policy-group" id="recruitment" data-search="recruitment &amp; participation joining sparknews, selection, participation expectations and internal responsibilities.">
+<section class="policy-group" data-workspace="book" id="recruitment" data-search="recruitment &amp; participation joining sparknews, selection, participation expectations and internal responsibilities.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 02</div><h2>Recruitment &amp; Participation</h2><p>Joining SparkNews, selection, participation expectations and internal responsibilities.</p></div>
 
 <section id="hiring" data-search="hiring policy application skills background check interview board vote">
@@ -454,7 +484,7 @@ body.assistant-open{overflow:hidden}
 </div>
 </section>
 </section>
-<section class="policy-group" id="rights" data-search="article rights &amp; intellectual property author credit, permissions, existing work, editing and publishing rights.">
+<section class="policy-group" data-workspace="book" id="rights" data-search="article rights &amp; intellectual property author credit, permissions, existing work, editing and publishing rights.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 03</div><h2>Article Rights &amp; Intellectual Property</h2><p>Author credit, permissions, existing work, editing and publishing rights.</p></div>
 
 <section id="article-rights" data-search="article ownership copyright intellectual property SparkNews author exclusive exploitation rights licence rights transfer permission photographs third party content">
@@ -482,7 +512,7 @@ body.assistant-open{overflow:hidden}
 </div></details>
 </section>
 </section>
-<section class="policy-group" id="governance" data-search="organisation &amp; governance leadership, amendments, organisational responsibilities and administration.">
+<section class="policy-group" data-workspace="book" id="governance" data-search="organisation &amp; governance leadership, amendments, organisational responsibilities and administration.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 04</div><h2>Organisation &amp; Governance</h2><p>Leadership, amendments, organisational responsibilities and administration.</p></div>
 
 <section id="amendments" data-search="amendments interpretation effective date legal supremacy applicable law">
@@ -497,7 +527,7 @@ body.assistant-open{overflow:hidden}
 </section>
 
 </section>
-<section class="policy-group" id="operations" data-search="editorial operations planning and delivery expectations for editorial assignments.">
+<section class="policy-group" data-workspace="book" id="operations" data-search="editorial operations planning and delivery expectations for editorial assignments.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 05</div><h2>Editorial Operations</h2><p>Planning and delivery expectations for editorial assignments.</p></div>
 <section id="editorial-operations" data-search="editorial operations journalist deadlines planning assignments submission schedule extensions reliability school workload">
 <div class="sectionhead"><div class="kicker">EDITORIAL OPERATIONS</div><h2>Journalist deadlines &amp; assignment planning</h2><p>Planning targets help editors coordinate publication while recognising that contributors are students with other responsibilities.</p></div>
@@ -536,7 +566,7 @@ body.assistant-open{overflow:hidden}
 </section>
 
 </section>
-<section class="policy-group" id="recognition" data-search="recognition &amp; accountability the contributor points programme, administration, review and ending participation.">
+<section class="policy-group" data-workspace="book" id="recognition" data-search="recognition &amp; accountability the contributor points programme, administration, review and ending participation.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 06</div><h2>Recognition &amp; Accountability</h2><p>The contributor points programme, administration, review and ending participation.</p></div>
 
 <section id="points" data-search="points recognition regulations contributor programme rewards deductions discipline">
@@ -583,7 +613,7 @@ body.assistant-open{overflow:hidden}
 </div></details>
 </section>
 </section>
-<section class="policy-group" id="safety" data-search="safety, privacy &amp; legal safeguarding, student privacy, security, legal references and responsible publication.">
+<section class="policy-group" data-workspace="book" id="safety" data-search="safety, privacy &amp; legal safeguarding, student privacy, security, legal references and responsible publication.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 07</div><h2>Safety, Privacy &amp; Legal</h2><p>Safeguarding, student privacy, security, legal references and responsible publication.</p></div>
 
 <section id="new-policies" data-search="adult publisher legal responsibility privacy parental consent student data neutrality independence complaints disputes retention deletion schedule risk management governance conflicts">
@@ -626,7 +656,7 @@ body.assistant-open{overflow:hidden}
 <div class="note"><strong>Important for SparkNews:</strong> the Arbeitsinspektion explains that the KJBG can apply to work of any kind, including arrangements labelled as volunteering or internships. In particular, its guidance says children remain within the KJBG definition until the relevant compulsory-schooling condition is met. A participation agreement or points system does not itself make recurring work lawful. Obtain advice from the Arbeiterkammer or Arbeitsinspektion before organising regular contributions by minors.</div>
 </section>
 </section>
-<section class="policy-group" id="reference" data-search="reference &amp; administration citation resources, source notes and document administration.">
+<section class="policy-group" data-workspace="book" id="reference" data-search="reference &amp; administration citation resources, source notes and document administration.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 08</div><h2>Reference &amp; Administration</h2><p>Citation resources, source notes and document administration.</p></div>
 
 <section id="citation-tools" data-search="citation tools MLA ChatGPT cite tool Scribbr">
@@ -645,7 +675,7 @@ body.assistant-open{overflow:hidden}
 </section>
 </section>
 
-<section class="policy-group" id="development" data-search="organisational development excellence editorial quality contributor education planning reader relations department performance communication meetings partnerships innovation annual review continuity">
+<section class="policy-group" data-workspace="book" id="development" data-search="organisational development excellence editorial quality contributor education planning reader relations department performance communication meetings partnerships innovation annual review continuity">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 09 · PROPOSED EXPANSION</div><h2>Organisational Development and Excellence</h2><p>Policies for improving editorial quality, developing contributors, strengthening departments and maintaining public trust.</p></div>
 <section id="development-quality"><div class="sectionhead"><div class="kicker">ARTICLE 01</div><h2>Editorial Excellence and Quality Development</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>SparkNews™ shall seek to maintain high standards of accuracy, clarity, fairness, originality and editorial quality.</li><li>Published material should be reviewed in accordance with applicable editorial standards.</li><li>Editors should provide constructive feedback to contributors.</li><li>Repeated editorial issues should be addressed through guidance, training or appropriate editorial procedures.</li><li>The organisation should periodically assess publication quality and identify opportunities for improvement.</li><li>Editorial quality must not be measured solely by publication volume or speed.</li></ol></div></details></section>
 <section id="development-contributors"><div class="sectionhead"><div class="kicker">ARTICLE 02</div><h2>Contributor Development and Education</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>SparkNews™ should encourage contributors to develop journalistic, editorial, research and communication skills.</li><li>Where reasonably possible, the organisation may provide editorial guidance, research and fact-checking instruction, writing workshops, mentoring and opportunities to explore different subject areas.</li><li>Feedback should be constructive and proportionate.</li><li>Contributors should be treated respectfully regardless of experience.</li><li>Educational opportunities must not be used to circumvent legal protections applicable to minors.</li></ol></div></details></section>
@@ -659,7 +689,7 @@ body.assistant-open{overflow:hidden}
 <section id="development-continuity"><div class="sectionhead"><div class="kicker">ARTICLE 10</div><h2>Knowledge and Organisational Continuity</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>Important organisational knowledge should be documented to support continuity.</li><li>Relevant records may include policies, procedures, meeting minutes, department reports, project documentation and approved decisions.</li><li>Access to records should be limited according to role and legitimate need.</li><li>Departing members should return or relinquish access to organisational materials where appropriate.</li><li>Personal information and confidential records must be retained, shared and deleted in accordance with applicable legal requirements.</li></ol></div></details></section>
 </section>
 
-<section class="policy-group" id="handbook" data-search="manager handbook adaptive role selector checklists chairman CEO COO high council department head editor journalist contributor administrative officer procedures templates forms weekly report meeting minutes complaints">
+<section class="policy-group" data-workspace="handbook" id="handbook" data-search="manager handbook adaptive role selector checklists chairman CEO COO high council department head editor journalist contributor administrative officer procedures templates forms weekly report meeting minutes complaints">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 10 · OPERATIONAL COMPANION</div><h2>The SparkNews™ Manager’s Handbook</h2><p>A practical, adaptive guide to responsibilities, decision paths, recurring procedures and reusable forms.</p></div>
 <section id="handbook-purpose"><div class="sectionhead"><div class="kicker">ARTICLE 11</div><h2>Purpose and Status</h2></div><details class="panel" open><summary>How the Handbook works</summary><div class="inside"><ol><li>The Handbook is the practical operational companion to the Policy Book.</li><li>It explains how members carry out responsibilities in common situations.</li><li>It contains role-specific checklists, decision paths, procedures and templates.</li><li>It does not replace the Policy Book. Where a conflict exists, the Policy Book takes precedence.</li><li>It may explain existing authority but cannot create new authority.</li><li>It must not create compulsory work, employment relationships or obligations contrary to applicable law.</li></ol></div></details></section>
 
@@ -695,7 +725,7 @@ body.assistant-open{overflow:hidden}
 <section id="handbook-checklist-rules"><div class="sectionhead"><div class="kicker">ARTICLE 16</div><h2>Checklist and Authority Rules</h2></div><details class="panel"><summary>Operational safeguards</summary><div class="inside"><ol><li>Checklists are organisational guidance tools.</li><li>Completing a checklist does not automatically constitute approval.</li><li>A person may only make decisions within their assigned authority.</li><li>Matters requiring higher approval must be referred to the appropriate authority.</li><li>The Handbook must identify decisions requiring the COO, Chairman or High Council.</li><li>Legal, safeguarding and other matters requiring responsible adult oversight must be escalated appropriately.</li><li>Checklist completion must not be treated as evidence of legal compliance.</li></ol></div></details></section>
 </section>
 
-<section class="policy-group" id="implementation" data-search="implementation review handbook maintenance policy amendments legal safeguarding minors Austria privacy GDPR">
+<section class="policy-group" data-workspace="book" id="implementation" data-search="implementation review handbook maintenance policy amendments legal safeguarding minors Austria privacy GDPR">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 11 · ADMINISTRATION</div><h2>Implementation and Review</h2><p>Rules for introducing, maintaining and reviewing the Policy Book and its operational companion.</p></div>
 <section id="implementation-policy"><div class="sectionhead"><div class="kicker">ARTICLE 17</div><h2>Policy Implementation</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>Approved policies should be communicated to relevant members.</li><li>Where necessary, the organisation may introduce implementation guidance.</li><li>Members should have reasonable access to applicable policies and procedures.</li><li>New procedures should be introduced clearly and consistently.</li><li>Implementation must respect applicable law and individual rights.</li></ol></div></details></section>
 <section id="implementation-maintenance"><div class="sectionhead"><div class="kicker">ARTICLE 18</div><h2>Handbook Maintenance</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>The COO shall coordinate routine operational maintenance of the Manager’s Handbook.</li><li>The Chairman retains executive oversight.</li><li>Changes that merely clarify existing procedures may be made through the authorised administrative process.</li><li>Changes that alter organisational authority, rights, duties or governance must follow the applicable policy amendment procedure.</li><li>The Handbook shall identify its current version and revision date.</li></ol></div></details></section>
@@ -703,7 +733,7 @@ body.assistant-open{overflow:hidden}
 <section id="implementation-legal"><div class="sectionhead"><div class="kicker">ARTICLE 20</div><h2>Legal and Safeguarding Limitations</h2></div><details class="panel"><summary>Policy provisions and limitations</summary><div class="inside"><ol><li>Nothing in the Policy Book or Handbook overrides applicable Austrian or European law.</li><li>Organisational titles do not themselves create legal personality or authority to enter contracts.</li><li>Participation arrangements must not be used to disguise employment or circumvent protections applicable to minors.</li><li>Work, rewards, points and participation must be assessed according to their actual legal substance.</li><li>Legal, safeguarding, privacy and contractual questions must receive appropriate responsible adult or professional oversight.</li><li>The Policy Book is not a substitute for legal advice or a formal legal review.</li></ol><div class="note">This is an organisational policy statement, not a legal opinion. Obtain qualified Austrian advice before relying on participation, points, contracts or regular contributions by minors.</div></div></details></section>
 </section>
 
-<section class="policy-group" id="legal-desk" data-search="legal desk compliance legal review forms privacy GDPR copyright permissions consent safeguarding minors Austria complaints takedown records retention contracts">
+<section class="policy-group" data-workspace="legal" id="legal-desk" data-search="legal desk compliance legal review forms privacy GDPR copyright permissions consent safeguarding minors Austria complaints takedown records retention contracts">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 12 · LEGAL &amp; COMPLIANCE</div><h2>Legal Desk and Compliance</h2><p>Administrative preparation, legal issue tracking and routing documents for appropriate review.</p></div>
 <div class="note"><strong>Important:</strong> These are internal preparation tools, not legal advice or ready-to-sign legal instruments. They do not create consent, transfer copyright, establish employment or participation status, or make a contract enforceable. Documents affecting minors’ rights, contracts, releases, privacy notices or data sharing require review by an authorised responsible adult and, where needed, a qualified Austrian legal professional before use.</div>
 <section id="legal-21"><div class="sectionhead"><div class="kicker">ARTICLE 21</div><h2>Purpose, Scope and Authority</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>The Legal Desk is an internal administrative function, not a law firm. Its forms help identify issues and request review. No member may present an unreviewed template as legally approved, issue legal threats, promise legal outcomes or sign without verified authority. Legal questions involving minors, employment, participation, rewards, privacy, copyright, defamation or safeguarding must be escalated.</p></div></details></section><section id="legal-22"><div class="sectionhead"><div class="kicker">ARTICLE 22</div><h2>Mandatory Legal Review</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Review is required before signing or issuing contracts, participation agreements, releases, waivers, licences or data-sharing agreements; collecting sensitive personal information; handling formal complaints, takedown demands, copyright disputes, defamation concerns or authority requests. Drafts remain marked DRAFT — NOT APPROVED FOR SIGNATURE OR ISSUE until approved. Record reviewer, version, changes and approval.</p></div></details></section><section id="legal-23"><div class="sectionhead"><div class="kicker">ARTICLE 23</div><h2>Privacy and Data Minimisation</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Collect only information needed for a defined purpose. Do not put passwords, identity documents, private contact details or unnecessary sensitive information in general forms. Restrict access by role. Confirm lawful basis, privacy notice, retention period and responsible controller before launching a data collection. Escalate access, correction, deletion and suspected breach requests to the designated privacy contact.</p></div></details></section><section id="legal-24"><div class="sectionhead"><div class="kicker">ARTICLE 24</div><h2>Copyright, Permissions and Attribution</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Before using third-party text, photographs, illustrations, recordings or other protected material, verify the applicable permission or licence and record its terms. Attribution does not replace permission where permission is required. Do not assume online material is free to reuse or that a contributor can license another person’s work.</p></div></details></section><section id="legal-25"><div class="sectionhead"><div class="kicker">ARTICLE 25</div><h2>Minors, Consent and Safeguarding</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Determine whether guardian involvement or additional safeguards are required before proceeding. A checkbox, email reply or internal form is not automatically sufficient legal consent. Do not use participation labels, points or rewards to avoid protections applying to work. Escalate safety, coercion, harassment or exploitation concerns promptly to the designated responsible adult.</p></div></details></section><section id="legal-26"><div class="sectionhead"><div class="kicker">ARTICLE 26</div><h2>Complaints, Corrections and Takedown Requests</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Provide a clear route to report factual errors, attribution problems, privacy concerns and publication complaints. Acknowledge receipt, preserve relevant records, assess urgency and evidence, assign an impartial reviewer where practicable, and record the decision and response. Do not promise removal, admission of liability or a legal outcome before authorised review.</p></div></details></section><section id="legal-27"><div class="sectionhead"><div class="kicker">ARTICLE 27</div><h2>Conflicts of Interest and Editorial Independence</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Disclose personal, financial, family, school or organisational interests that could affect a decision. A materially conflicted person should not make the final decision. Sponsored, gifted or otherwise materially supported content must be clearly identified. Record disclosures and how they were handled.</p></div></details></section><section id="legal-28"><div class="sectionhead"><div class="kicker">ARTICLE 28</div><h2>AI, Automation and Editorial Transparency</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>A human editor remains accountable for publication. Independently verify AI-generated factual claims. Do not enter confidential sources’ information, private personal data or unpublished sensitive material into unapproved AI services. Never fabricate quotes, sources, interviews or evidence. Disclose substantial AI-generated or altered content where omission could mislead readers.</p></div></details></section><section id="legal-29"><div class="sectionhead"><div class="kicker">ARTICLE 29</div><h2>Records, Retention and Access Control</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Keep orderly records of approvals, permissions, corrections, complaints and material decisions in approved locations. Restrict access. Set retention and deletion periods according to purpose and applicable law; do not retain personal information indefinitely. Do not alter records subject to an active complaint, legal hold or authorised investigation.</p></div></details></section><section id="legal-30"><div class="sectionhead"><div class="kicker">ARTICLE 30</div><h2>External Partnerships and Public Commitments</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Record the purpose, parties, responsibilities, resources and risks of significant partnerships. Verify authority to make commitments. No member may promise payment, exclusivity, data access, publication guarantees or legal obligations without approval. Partnerships involving minors, personal data, money, intellectual property or ongoing obligations require responsible adult and appropriate professional review.</p></div></details></section><section id="legal-31"><div class="sectionhead"><div class="kicker">ARTICLE 31</div><h2>Risk Register and Continuity</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><p>Maintain a register of material editorial, operational, privacy, security and reputational risks, with an owner, impact, mitigation and review date. Escalate urgent concerns to the appropriate responsible adult or executive authority. Keep continuity arrangements for account recovery, publication corrections, key records and leadership absence.</p></div></details></section>
@@ -731,7 +761,7 @@ body.assistant-open{overflow:hidden}
 </aside>
 <div class="footer">SparkNews™ · Office of the Chief Executive Officer<br>Policy Book reference SN-PB-001 · Online edition<br><a href="../">Return to SparkNews™</a></div>
 
-<section class="policy-group" id="publication" data-search="publication distribution audience management publishing approval release schedule headlines metadata social media newsletter comments moderation accessibility corrections archive outage continuity">
+<section class="policy-group" data-workspace="book" id="publication" data-search="publication distribution audience management publishing approval release schedule headlines metadata social media newsletter comments moderation accessibility corrections archive outage continuity">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 13 · PUBLISHING &amp; AUDIENCE</div><h2>Publication, Distribution and Audience Management</h2><p>Operational standards for preparing approved material, publishing consistently, distributing it responsibly and maintaining reader trust across SparkNews channels.</p></div>
 <section id="publication-32"><div class="sectionhead"><div class="kicker">ARTICLE 32</div><h2>Publication Readiness and Final Approval</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>Material must pass the applicable editorial review before publication. Submission, editing or a scheduled publication slot does not itself constitute approval.</li><li>The responsible editor must confirm that the final version matches the approved version and that required checks have been completed.</li><li>Material involving serious allegations, sensitive personal information, minors, legal threats, substantial reputational risk or uncertain rights must be escalated before publication.</li><li>Only a person with assigned publishing access may release material through an official SparkNews channel.</li><li>Where a final check cannot be completed, delay publication rather than treating an incomplete check as approval.</li><li>Record the responsible editor and any exceptional approval or escalation in the relevant publication record.</li></ol></div></details></section>
 <section id="publication-33"><div class="sectionhead"><div class="kicker">ARTICLE 33</div><h2>Headlines, Summaries and Metadata</h2></div><details class="panel"><summary>Policy provisions</summary><div class="inside"><ol><li>Headlines must accurately represent the content and must not imply facts the article does not establish.</li><li>Summaries, previews, captions, tags and search descriptions must remain consistent with the published material.</li><li>Do not use misleading urgency, exaggerated certainty or sensational wording merely to attract clicks.</li><li>Names, dates, locations, figures and quotations in headlines or social previews require the same care as the article body.</li><li>Where a story is developing, make its status clear and update the headline or summary when the facts materially change.</li><li>Use descriptive image captions and meaningful alternative text where the publishing platform supports them.</li></ol></div></details></section>
@@ -750,7 +780,9 @@ body.assistant-open{overflow:hidden}
 </div>
 <script>
 const input=document.getElementById('policySearch');
-const sections=[...document.querySelectorAll('main > section.policy-group')];
+const allSections=[...document.querySelectorAll('main > section.policy-group')];
+let activeWorkspace='home';
+let sections=[];
 const count=document.getElementById('resultcount'), empty=document.getElementById('emptysearch');
 function runSearch(){
  const q=input.value.trim();let shown=0;
@@ -767,15 +799,72 @@ function runSearch(){
  }
  if(!q){resultBox.innerHTML='';resultBox.hidden=true}
  else{
-  const all=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.classList.contains('policy-group'));
+  const all=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.classList.contains('policy-group')&&(!el.closest('.policy-group')||sections.includes(el.closest('.policy-group'))));
   const ranked=all.map(el=>({el,score:searchScore(el,terms),title:el.querySelector(':scope > .sectionhead h2')?.textContent||el.querySelector('summary')?.textContent||el.id,group:el.closest('.policy-group')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,7);
   resultBox.hidden=false;
   resultBox.innerHTML=ranked.length?'<strong class="search-results-title">Best matches — jump to the exact provision</strong>'+ranked.map((x,i)=>{if(!x.el.id)x.el.id='policy-search-result-'+i;return '<a class="search-result-link" href="#'+x.el.id+'"><strong>'+escapeAssistant(x.title)+'</strong><small>'+escapeAssistant(x.group)+'</small></a>'}).join(''):'<span>No exact provision found. Try a related term or a broader phrase.</span>';
   resultBox.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{const target=document.getElementById(decodeURIComponent(a.hash.slice(1)));if(target){target.querySelectorAll('details').forEach(d=>d.open=true);let p=target.parentElement;while(p){if(p.matches?.('details'))p.open=true;p=p.parentElement}setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30)}}));
  }
- count.textContent=q?shown+' of 13 policy section(s) contain matches':'All 13 policy sections shown';
+ count.textContent=q?shown+' of '+sections.length+' section(s) contain matches':'All '+sections.length+' sections shown';
  empty.style.display=shown?'none':'block';
 }
+
+const workspaceMeta={
+ home:{title:'Welcome to SparkNews™ documentation',description:'Choose a workspace. The official rules, practical management tools and legal administration are now kept apart.'},
+ book:{title:'Policy Book',description:'The official policy collection: editorial standards, participation, governance, operations, safety and publishing rules.'},
+ handbook:{title:'Manager’s Handbook',description:'Practical role checklists, decision procedures and reusable operational templates.'},
+ legal:{title:'Legal Desk & Compliance',description:'Administrative legal-review workflows and preparation forms. These tools are not legal advice or ready-to-sign legal instruments.'}
+};
+const sidebar=document.getElementById('workspaceSidebarNav');
+function setWorkspace(view,anchor){
+ if(view==='guides'){
+  document.getElementById('assistantLaunch').click();
+  document.getElementById('infoTab').click();
+  return;
+ }
+ activeWorkspace=view;
+ document.body.dataset.workspace=view;
+ allSections.forEach(group=>{
+  const show=view!=='home'&&group.dataset.workspace===view;
+  group.classList.toggle('workspace-hidden',!show);
+  group.classList.remove('hidden');
+ });
+ document.querySelectorAll('.workspace-book-only').forEach(el=>el.classList.toggle('workspace-hidden',view!=='book'));
+ const heading=document.getElementById('workspaceHeading');
+ heading.hidden=view==='home';
+ document.getElementById('workspaceTitle').textContent=workspaceMeta[view].title;
+ document.getElementById('workspaceDescription').textContent=workspaceMeta[view].description;
+ document.getElementById('workspaceEyebrow').textContent=view==='book'?'OFFICIAL RULES':view==='handbook'?'PRACTICAL OPERATIONS':'ADMINISTRATION & REVIEW';
+ document.querySelectorAll('.workspace-tab').forEach(b=>b.classList.toggle('active',b.dataset.workspace===view));
+ const groupList=view==='book'?allSections.filter(x=>x.dataset.workspace==='book'):allSections.filter(x=>x.dataset.workspace===view);
+ sections=groupList;
+ sidebar.innerHTML='';
+ const g=document.createElement('div');g.className='group';
+ const h=document.createElement('h3');h.textContent=view==='book'?'Policy Book contents':view==='handbook'?'Handbook tools':'Legal Desk';g.append(h);
+ groupList.forEach(group=>{
+  const a=document.createElement('a');a.href='#'+group.id;a.textContent=group.querySelector(':scope > .grouphead h2')?.textContent||group.id;g.append(a);
+ });
+ sidebar.append(g);
+ if(view==='handbook'){
+  const q=document.createElement('div');q.className='group quick-links';q.innerHTML='<h3>Jump to a tool</h3><a href="#handbook-selector">Role checklists</a><a href="#handbook-procedures">Step-by-step procedures</a><a href="#handbook-templates">Forms and templates</a>';sidebar.append(q);
+ }
+ if(view==='legal'){
+  const q=document.createElement('div');q.className='group quick-links';q.innerHTML='<h3>Quick access</h3><a href="#handbook-templates">Open legal forms in the Handbook</a><a href="#legal-desk">Legal Desk policy</a>';sidebar.append(q);
+ }
+ input.placeholder=view==='book'?'Search official policies…':view==='handbook'?'Search handbook tools…':'Search legal desk…';
+ input.value='';
+ document.getElementById('policySearchResults').hidden=true;
+ document.getElementById('policySearchResults').innerHTML='';
+ count.textContent='All '+sections.length+' sections shown';
+ empty.style.display='none';
+ window.scrollTo({top:0,behavior:'smooth'});
+ if(anchor)setTimeout(()=>document.getElementById(anchor)?.scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+document.querySelectorAll('.workspace-tab').forEach(b=>b.addEventListener('click',()=>setWorkspace(b.dataset.workspace)));
+document.getElementById('backOverview').addEventListener('click',()=>setWorkspace('home'));
+document.querySelectorAll('[data-workspace-target]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();setWorkspace(a.dataset.workspaceTarget,a.hash.slice(1))}));
+setWorkspace('home');
+
 input.addEventListener('input',runSearch);
 document.getElementById('expandAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=true));
 document.getElementById('collapseAll').addEventListener('click',()=>document.querySelectorAll('details.panel:not(.hidden)').forEach(d=>d.open=false));
