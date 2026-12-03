@@ -215,11 +215,12 @@
       if (slow !== keep.slow) { keep.slow = slow; paintPill(); if (slow) toast('Your browser is slowing the studio tab. Bring it to the front.', true); }
     }, 1000);
   })();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && anyAir()) keepAwake(true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && anyAir()) keepAwake(true); if (document.hidden && dirty && autoNow) autoNow(); });
+  window.addEventListener('pagehide', function () { if (dirty && autoNow) autoNow(); });
   var SPARK = 'M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z';
 
   var sb = null, me = { id: '', email: '', role: '', name: '' };
-  var articles = [], current = null, form = null, quill = null, autoT = 0, autoMax = 0, backT = 0;
+  var articles = [], current = null, form = null, quill = null, autoT = 0, autoMax = 0, backT = 0, autoNow = null;
   /* a copy of the article you are typing is kept in this browser, so a crash or closed tab never loses work */
   function bkKey(id) { return 'sn-draft:' + (id || 'new'); }
   function bkSave(id, d) { try { localStorage.setItem(bkKey(id), JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* storage full or blocked: autosave to the database still works */ } }
@@ -2014,10 +2015,11 @@
     var mark = function () {
       dirty = true; edits++; dirtyEl.textContent = 'Unsaved changes';
       clearTimeout(backT); backT = setTimeout(function () { try { bkSave(a.id, collect()); } catch (e) { /* form not ready */ } }, 1500);
-      clearTimeout(autoT); autoT = setTimeout(autosave, 12000);                                  /* 12 s after you stop typing */
-      if (!autoMax) autoMax = setTimeout(function () { autoMax = 0; autosave(); }, 60000);     /* and at least once a minute while you type */
+      clearTimeout(autoT); autoT = setTimeout(autosave, 4000);                                   /* 4 s after you stop typing */
+      if (!autoMax) autoMax = setTimeout(function () { autoMax = 0; autosave(); }, 20000);     /* and at least every 20 s while you type */
     };
     var dirtyEl = h('span', { class: 'dirty' });
+    autoNow = function () { try { clearTimeout(backT); bkSave(a.id, collect()); } catch (e) { /* form not ready */ } autosave(); };
     if (restored && !a.__fresh) { a.__fresh = 1; mark(); }
 
     f.title = h('input', { type: 'text', class: 'title-in', placeholder: 'Headline', value: a.title || '', maxlength: 300 });
@@ -2347,24 +2349,27 @@
     /* Autosave: only drafts are saved by themselves (nothing live ever changes behind your back); a published article keeps the local copy until you press Save. */
     function autosave() {
       clearTimeout(autoT); clearTimeout(autoMax); autoMax = 0;
-      if (saving || !dirty || !form || form !== f) return;
-      if (f.status.value !== 'draft' || (a.id && a.status !== 'draft')) return;
+      if (!dirty || !form || form !== f) return;
+      if (saving) { autoT = setTimeout(autosave, 3000); return; }              /* another save is running: try again right after */
+      if (f.status.value !== 'draft' || (a.id && a.status !== 'draft')) { dirtyEl.textContent = 'Unsaved changes (kept on this device: published articles save when you press Save)'; return; }
       var d = collect();
-      if (!d.title || d.title.length < 2) return;
+      var empty = !(d.title || '').trim() && !(d.subtitle || '').trim() && wordsIn(bodyText()) < 1;
+      if (empty) return;
+      if (!(d.title || '').trim()) d.title = 'Untitled draft';                 /* a draft without a headline still must not be lost */
       d.status = 'draft';
-      var mine = edits; saving = true;
+      var mine = edits; saving = true; dirtyEl.textContent = 'Saving\u2026';
       var req;
       if (!a.id) { d.slug = uniqueSlug(d.title); req = sb.from('articles').insert(d).select().single(); }
       else req = sb.from('articles').update(d).eq('id', a.id).select().single();
       req.then(function (r) {
         saving = false;
-        if (r.error) { dirtyEl.textContent = 'Unsaved changes (autosave failed: ' + errText(r.error) + ')'; return; }
+        if (r.error) { dirtyEl.textContent = 'Unsaved changes (autosave failed: ' + errText(r.error) + '; trying again)'; clearTimeout(autoT); autoT = setTimeout(autosave, 15000); return; }
         var row = r.data, i = articles.findIndex(function (x) { return x.id === row.id; });
         if (i >= 0) articles[i] = row; else articles.unshift(row);
         a.id = row.id; a.status = 'draft'; a.updated_at = row.updated_at; current = row;
         if (!/#\/edit\//.test(location.hash)) history.replaceState(null, '', '#/edit/' + encodeURIComponent(row.id));
         if (edits === mine) { dirty = false; dirtyEl.textContent = 'Autosaved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); bkClear(row.id); bkClear(null); }
-        else { dirtyEl.textContent = 'Unsaved changes'; clearTimeout(autoT); autoT = setTimeout(autosave, 12000); }
+        else { dirtyEl.textContent = 'Unsaved changes'; clearTimeout(autoT); autoT = setTimeout(autosave, 2000); }
       });
     }
 
