@@ -72,3 +72,19 @@ end $$;
 
 revoke execute on function public.rebuild_configured(), public.rebuild_site() from public, anon;
 grant execute on function public.rebuild_configured(), public.rebuild_site() to authenticated;
+
+-- series names and descriptions also appear on the website: rebuild after they change too
+create or replace function public.notify_rebuild_any()
+returns trigger language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if auth.uid() is not null then perform public.fire_rebuild(); end if;
+  return null;
+end $$;
+revoke all on function public.notify_rebuild_any() from public, anon, authenticated;
+do $$ begin
+  if to_regclass('public.article_series') is not null then
+    drop trigger if exists article_series_rebuild on public.article_series;
+    create trigger article_series_rebuild after insert or update or delete on public.article_series
+      for each statement execute function public.notify_rebuild_any();
+  end if;
+end $$;

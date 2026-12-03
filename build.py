@@ -542,6 +542,7 @@ def apply_policy(html, rows):
     return html
 
 
+BUILD_REV = str(int(time.time()))   # identifies this build: open pages compare it with /rev.json to pick up a newer deploy at once
 MAIN_NAME = "SparkNews"   # the name of the main site, shown on partner copies
 POLICY_ROWS = []      # edited sections of the policy book (policybook.sql); empty if not set up
 SERIES_META = {}      # slug -> {"title", "description"}, from the article_series table (series.sql); empty if not set up
@@ -1922,7 +1923,10 @@ class Site:
                 data["i18n"]["tr"] = True
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
-        return (f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
+        fresh = ('<script>(function(){try{var r="%s";fetch("%srev.json?t="+Date.now(),{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){'
+                 'if(!j||!j.rev||j.rev===r)return;var k="sn-rev-"+j.rev;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");'
+                 'fetch(location.href,{cache:"reload"}).then(function(){location.reload()},function(){})}).catch(function(){})}catch(e){}})()</script>') % (BUILD_REV, root)
+        return (fresh + f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
                 f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
@@ -2577,6 +2581,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
             lt = site.llms_txt(redirects)
             if lt: (out / "llms.txt").write_text(lt, encoding="utf-8")
     w("robots.txt", site.robots())
+    w("rev.json", json.dumps({"rev": BUILD_REV}))
     (out / "settings").mkdir()
     w("settings/index.html", site.settings_page())
     if not site.embed and not site.locked() and db_settings(cfg)[0]:
