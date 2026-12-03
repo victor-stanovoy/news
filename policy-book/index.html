@@ -74,6 +74,19 @@ section{scroll-margin-top:78px}.hero{position:relative;overflow:hidden}.hero:aft
 }
 @media(max-width:380px){.toplinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.toplinks>*{width:100%}}
 
+/* Precise search results and quick reminders */
+.policy-search-results{display:grid;gap:7px;margin:-12px 0 24px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px;font-size:12px;color:#58657a}
+.search-results-title{color:#182744;margin-bottom:3px}
+.search-result-link{display:block;padding:9px 10px;border:1px solid #e1e6f0;border-radius:9px;color:#234da7;background:#f9fbff}
+.search-result-link:hover{border-color:#9bb3e4;text-decoration:none}
+.search-result-link strong,.search-result-link small{display:block}
+.search-result-link small{color:#77839a;font-size:10px;margin-top:3px}
+#policyContent section[id],#policyContent details[id]{scroll-margin-top:90px}
+.quick-reminders{margin:0 0 15px;padding:14px;border:1px solid #d9deea;border-radius:12px;background:linear-gradient(120deg,#fff,#f7f9ff)}
+.quick-reminders h4{margin:0 0 8px;color:#182744;font-size:14px}
+.quick-reminders ul{margin:0;padding-left:18px}
+.quick-reminders li{font-size:12px;line-height:1.55;color:#536176;margin:5px 0}
+
 /* Article guide and improved question search */
 .guide-search{width:100%;border:1px solid #cfd7e6;border-radius:10px;padding:11px 12px;background:#fff;color:#182744;font:13px -apple-system,BlinkMacSystemFont,sans-serif;margin:0 0 12px}
 .guide-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px}
@@ -203,6 +216,7 @@ body.assistant-open{overflow:hidden}
 <a class="index-card" href="#legal-desk"><strong>12 · Legal Desk &amp; Compliance</strong><span>Legal review workflow and administrative forms</span></a>
 </div>
 <div class="emptysearch" id="emptysearch">No matching policy sections. Try a different search term or clear the search field.</div>
+<div class="policy-search-results" id="policySearchResults" hidden></div>
 
 <section class="policy-group" id="editorial" data-search="editorial standards writing, sourcing, verification, review, corrections and editorial ethics.">
 <div class="sectionhead grouphead"><div class="kicker">SECTION 01</div><h2>Editorial Standards</h2><p>Writing, sourcing, verification, review, corrections and editorial ethics.</p></div>
@@ -707,7 +721,7 @@ body.assistant-open{overflow:hidden}
 </div>
 <div class="assistant-pane" id="infoPane" role="tabpanel" aria-labelledby="infoTab" hidden>
 <h3>Policy article guide</h3>
-<p class="assistant-intro">Explore the Policy Book by subject. Each guide explains the purpose of the provision, how it works in practice, and the limits you should keep in mind. Use the source links to read the exact policy wording.</p>
+<p class="assistant-intro">Explore the Policy Book by subject. Each guide explains the purpose of the provision, how it works in practice, and the limits you should keep in mind. Use the source links to read the exact policy wording.<div class="quick-reminders"><h4>Easy-to-forget rules</h4><ul><li><strong>Article length:</strong> standard written articles need at least 300 words; short alerts are a labelled exception, not a full article.</li><li><strong>Two different weeks:</strong> internal working week is Monday–Friday; external business meetings are Tuesday–Thursday.</li><li><strong>High Council:</strong> quorum is two-thirds of eligible members, and approval requires two-thirds of the total eligible voting membership—not merely those present.</li><li><strong>Chairman’s veto:</strong> it blocks implementation but does not erase the Council vote; a revised proposal needs a fresh vote.</li><li><strong>Departments:</strong> they are semi-autonomous internal units, not separate legal entities.</li><li><strong>Deadlines:</strong> journalist targets are planning ranges; one missed deadline is not automatically misconduct.</li><li><strong>Legal documents:</strong> draft → internal review → responsible adult / qualified professional review where needed → approved for use. A template is not a signed or legally valid agreement.</li><li><strong>Rights and privacy:</strong> submission alone does not transfer copyright; collect only necessary personal data and restrict access.</li></ul></div></p>
 <label class="assistant-label" for="guideSearch">Find a policy topic</label>
 <input id="guideSearch" class="guide-search" type="search" placeholder="Search topics, e.g. deadlines, copyright, complaints…">
 <div id="guideList" class="guide-list"></div>
@@ -723,13 +737,31 @@ const input=document.getElementById('policySearch');
 const sections=[...document.querySelectorAll('main > section.policy-group')];
 const count=document.getElementById('resultcount'), empty=document.getElementById('emptysearch');
 function runSearch(){
- const q=input.value.trim().toLowerCase();let shown=0;
- for(const s of sections){
-  const match=!q||(s.innerText||'').toLowerCase().includes(q)||(s.dataset.search||'').toLowerCase().includes(q);
-  s.classList.toggle('hidden',!match);
-  if(match) shown++;
+ const q=input.value.trim();let shown=0;
+ const terms=expandedTerms(q);
+ const resultBox=document.getElementById('policySearchResults');
+ for(const group of sections){
+  const nodes=[...group.querySelectorAll(':scope > section[id], details.panel')];
+  const hits=nodes.map((el,i)=>({el,score:searchScore(el,terms),title:el.querySelector(':scope > .sectionhead h2')?.textContent||el.querySelector('summary')?.textContent||el.id}));
+  const matching=hits.filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,8);
+  const groupHit=!q||searchScore(group,terms)>0||matching.length>0;
+  group.classList.toggle('hidden',!groupHit);
+  if(groupHit)shown++;
+  if(q){
+   const heading=group.querySelector(':scope > .sectionhead h2')?.textContent||'Policy section';
+   matching.forEach(x=>{if(!x.el.id)x.el.id='policy-search-'+Math.random().toString(36).slice(2,9)});
+   if(matching.length)resultBox.insertAdjacentHTML('beforeend','');
+  }
  }
- count.textContent=q?shown+' of 12 section(s) match':'All 12 policy sections shown';
+ if(!q){resultBox.innerHTML='';resultBox.hidden=true}
+ else{
+  const all=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.classList.contains('policy-group'));
+  const ranked=all.map(el=>({el,score:searchScore(el,terms),title:el.querySelector(':scope > .sectionhead h2')?.textContent||el.querySelector('summary')?.textContent||el.id,group:el.closest('.policy-group')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,7);
+  resultBox.hidden=false;
+  resultBox.innerHTML=ranked.length?'<strong class="search-results-title">Best matches — jump to the exact provision</strong>'+ranked.map((x,i)=>{if(!x.el.id)x.el.id='policy-search-result-'+i;return '<a class="search-result-link" href="#'+x.el.id+'"><strong>'+escapeAssistant(x.title)+'</strong><small>'+escapeAssistant(x.group)+'</small></a>'}).join(''):'<span>No exact provision found. Try a related term or a broader phrase.</span>';
+  resultBox.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{const target=document.getElementById(decodeURIComponent(a.hash.slice(1)));if(target){target.querySelectorAll('details').forEach(d=>d.open=true);let p=target.parentElement;while(p){if(p.matches?.('details'))p.open=true;p=p.parentElement}setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),30)}}));
+ }
+ count.textContent=q?shown+' of 12 policy section(s) contain matches':'All 12 policy sections shown';
  empty.style.display=shown?'none':'block';
 }
 input.addEventListener('input',runSearch);
@@ -753,8 +785,25 @@ function showAssistantTab(which){const ask=which==='ask';askTab.classList.toggle
 askTab.addEventListener('click',()=>showAssistantTab('ask'));infoTab.addEventListener('click',()=>showAssistantTab('info'));
 const stopWords=new Set('the and for that this with from what when where which does should can are you how about into have will your our their them then than not'.split(' '));
 function normalise(t){return (t||'').toLocaleLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9äöüß]+/gi,' ').trim()}
-function termsFor(q){return [...new Set(normalise(q).split(/\s+/).filter(w=>w.length>1&&!stopWords.has(w)))]}
-function keywordCount(text,term){const words=normalise(text).split(/\s+/);return words.filter(w=>w===term||(term.length>=4&&w.startsWith(term))).length}
+const synonymGroups=[
+ ['article','story','report','piece','write-up','publication'],['journalist','reporter','writer','author','contributor'],
+ ['radio','audio','broadcast','on-air'],['television','tv','video','visual','broadcast'],
+ ['podcast','episode','audio-show'],['breaking','urgent','developing','速報','alert','live-update'],
+ ['minimum','least','word-count','length','300','three-hundred'],['deadline','due-date','late','extension','delay'],
+ ['meeting','appointment','external','customer'],['business-day','business-week','client-day'],['working-day','working-week','weekday'],
+ ['permission','consent','approval','authorisation','authorization','release'],['copyright','intellectual-property','ip','licence','license','rights'],
+ ['privacy','gdpr','personal-data','data-protection'],['complaint','grievance','concern','report-a-problem'],
+ ['correction','amendment','fix','takedown','removal'],['chairman','ceo','executive','veto'],['council','high-council','vote','voting','two-thirds','majority','quorum'],
+ ['points','reward','cookie','recognition','redemption'],['safety','safeguarding','minor','child','student-protection'],
+ ['department','team','unit','division'],['legal','law','lawyer','contract','compliance'],
+ ['source','citation','reference','mla','apa','chicago','ieee'],['editor','editing','review','proofread','fact-check']
+];
+const synonymMap=new Map();synonymGroups.forEach(group=>group.forEach(w=>synonymMap.set(w,group)));
+function rootWord(w){return w.length>5?w.replace(/(ies)$/,'y').replace(/(ing|ed|es|s)$/,''):w}
+function termsFor(q){return [...new Set(normalise(q).split(/\s+/).filter(w=>w.length>1&&!stopWords.has(w)).flatMap(w=>[w,rootWord(w),...(synonymMap.get(w)||[])]))]}
+function expandedTerms(q){return termsFor(q)}
+function keywordCount(text,term){const words=normalise(text).split(/\s+/);return words.filter(w=>w===term||(term.length>=4&&(w.startsWith(term)||term.startsWith(w)))).length}
+function searchScore(el,terms){if(!terms.length)return 0;const title=normalise(el.querySelector(':scope > .sectionhead h2')?.textContent||el.querySelector('summary')?.textContent||''),body=normalise((el.dataset.search||'')+' '+textOf(el));let score=0;for(const term of terms){const t=keywordCount(title,term),b=keywordCount(body,term);if(t)score+=t*5;if(b)score+=b}return score}
 function textOf(el){return (el.innerText||el.textContent||'').replace(/\s+/g,' ').trim()}
 function sectionTitle(el){const section=el.closest('section.policy-group');return section?.querySelector(':scope > .sectionhead h2')?.textContent||el.closest('section[id]')?.querySelector(':scope > .sectionhead h2')?.textContent||'Policy Book'}
 function scoreNode(el,terms,q){
@@ -763,9 +812,9 @@ function scoreNode(el,terms,q){
  const titleHits=terms.reduce((n,t)=>n+(keywordCount(title,t)>0?1:0),0);
  const bodyHits=terms.reduce((n,t)=>n+(keywordCount(searchText,t)>0?1:0),0);
  const matched=titleHits+bodyHits;
- let score=titleHits*10+bodyHits*2;
+ let score=titleHits*10+bodyHits;
  if(normalise(title).includes(normalise(q)))score+=12;
- if(el.matches('details'))score+=1;
+ if(el.matches('details'))score+=2;
  return {el,title,body,score,matched,section:sectionTitle(el)};
 }
 function relevantExcerpt(body,terms){
@@ -777,13 +826,14 @@ function askSparkNews(){
  const q=document.getElementById('askQuestion').value.trim(),out=document.getElementById('askAnswer');
  if(!q){out.innerHTML='<div class="answer-empty">Type a keyword to search the Policy Book.</div>';return}
  const terms=termsFor(q);
- const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.closest('.policy-group')?.matches(':scope > .sectionhead'));
+ const candidates=[...document.querySelectorAll('main section[id], main details.panel')].filter(el=>!el.closest('.assistant-drawer')&&!el.classList.contains('policy-group'));
  const scored=candidates.map(el=>scoreNode(el,terms,q)).filter(x=>x.matched>0).sort((a,b)=>b.score-a.score).slice(0,5);
- if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not find a sufficiently relevant provision.</strong><br>Try a different phrase, or browse Extra Info by policy topic. The published Policy Book does not provide evidence for every internal decision.</div>';return}
+ if(!scored.length){out.innerHTML='<div class="answer-empty"><strong>I could not find a sufficiently relevant provision.</strong><br>Try a synonym, a broader phrase, or browse the Policy Article Guide. This search covers the published Policy Book only.</div>';return}
+ scored.forEach((x,i)=>{if(!x.el.id)x.el.id='ask-search-hit-'+i});
  const best=scored[0],primary=scored.slice(0,3);
- out.innerHTML='<div class="answer-result"><div class="answer-meta">Best keyword match · '+best.matched+' matching term(s) · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.closest('section[id]')?.id+'">Open policy section ↗</a></div>'+
- primary.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related provision · '+escapeAssistant(x.section)+'</div><h4>'+escapeAssistant(x.title||x.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(x.body,terms))+'</p><a class="evidence-link" href="#'+x.el.closest('section[id]')?.id+'">Open related section ↗</a></div>').join('')+
- '<p class="answer-caveat">Keyword search only: results are ranked by how many of your words appear in each provision, with extra weight for matches in headings. It searches this published Policy Book, not unpublished decisions or other records.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
+ out.innerHTML='<div class="answer-result"><div class="answer-meta">Best match · '+best.matched+' matching concepts · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.id+'">Open exact provision ↗</a></div>'+
+ primary.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related provision · '+escapeAssistant(x.section)+'</div><h4>'+escapeAssistant(x.title||x.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(x.body,terms))+'</p><a class="evidence-link" href="#'+x.el.id+'">Open exact provision ↗</a></div>').join('')+
+ '<p class="answer-caveat">Search understands related wording (for example, reporter / journalist, TV / television, GDPR / privacy and late / deadline). Results link directly to the matching article or expandable rule, not just the top of its section. The search summarises matching wording; open the source for the complete rule.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
  out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',closeAssistant));
  document.getElementById('copyEvidence').addEventListener('click',()=>{const summary='Question: '+q+'\n\n'+primary.map(x=>x.title+'\n'+relevantExcerpt(x.body,terms)+'\nSource: '+location.href.split('#')[0]+'#'+(x.el.closest('section[id]')?.id||'')).join('\n\n');navigator.clipboard?.writeText(summary).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{document.getElementById('copyEvidence').textContent='Copy unavailable'})});
 }
