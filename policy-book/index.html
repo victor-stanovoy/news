@@ -747,11 +747,7 @@ function runSearch(){
   const groupHit=!q||searchScore(group,terms)>0||matching.length>0;
   group.classList.toggle('hidden',!groupHit);
   if(groupHit)shown++;
-  if(q){
-   const heading=group.querySelector(':scope > .sectionhead h2')?.textContent||'Policy section';
-   matching.forEach(x=>{if(!x.el.id)x.el.id='policy-search-'+Math.random().toString(36).slice(2,9)});
-   if(matching.length)resultBox.insertAdjacentHTML('beforeend','');
-  }
+  if(q){matching.forEach((x,i)=>{if(!x.el.id)x.el.id='policy-search-'+sections.indexOf(group)+'-'+i})}
  }
  if(!q){resultBox.innerHTML='';resultBox.hidden=true}
  else{
@@ -834,7 +830,12 @@ function askSparkNews(){
  out.innerHTML='<div class="answer-result"><div class="answer-meta">Best match · '+best.matched+' matching concepts · '+escapeAssistant(best.section)+'</div><h4>'+escapeAssistant(best.title||best.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(best.body,terms))+'</p><a class="evidence-link" href="#'+best.el.id+'">Open exact provision ↗</a></div>'+
  primary.slice(1).map(x=>'<div class="answer-result"><div class="answer-meta">Related provision · '+escapeAssistant(x.section)+'</div><h4>'+escapeAssistant(x.title||x.section)+'</h4><p>'+escapeAssistant(relevantExcerpt(x.body,terms))+'</p><a class="evidence-link" href="#'+x.el.id+'">Open exact provision ↗</a></div>').join('')+
  '<p class="answer-caveat">Search understands related wording (for example, reporter / journalist, TV / television, GDPR / privacy and late / deadline). Results link directly to the matching article or expandable rule, not just the top of its section. The search summarises matching wording; open the source for the complete rule.</p><div class="answer-actions"><button id="copyEvidence">Copy question and sources</button></div>';
- out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',closeAssistant));
+ out.querySelectorAll('.evidence-link').forEach(a=>a.addEventListener('click',e=>{
+  const target=document.getElementById(decodeURIComponent(a.hash.slice(1)));
+  if(target){if(target.matches('details'))target.open=true;target.querySelectorAll('details').forEach(d=>d.open=true);let p=target.parentElement;while(p){if(p.matches?.('details'))p.open=true;p=p.parentElement}}
+  closeAssistant();
+  if(target){e.preventDefault();history.replaceState(null,'','#'+target.id);setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'start'}),80)}
+ }));
  document.getElementById('copyEvidence').addEventListener('click',()=>{const summary='Question: '+q+'\n\n'+primary.map(x=>x.title+'\n'+relevantExcerpt(x.body,terms)+'\nSource: '+location.href.split('#')[0]+'#'+(x.el.closest('section[id]')?.id||'')).join('\n\n');navigator.clipboard?.writeText(summary).then(()=>{document.getElementById('copyEvidence').textContent='Copied'}).catch(()=>{document.getElementById('copyEvidence').textContent='Copy unavailable'})});
 }
 function escapeAssistant(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
