@@ -2060,14 +2060,26 @@
     f.contentType.disabled = me.role !== 'admin';
     var contentHtml = a.content || '';
 
+    function insertAdPlacement() {
+      if (!quill) return toast('Ad placements are available in normal articles only.', true);
+      var range = quill.getSelection(true) || { index: Math.max(0, quill.getLength() - 1) };
+      var marker = '[[SPARKNEWS_AD]]';
+      quill.insertText(range.index, '\\n' + marker + '\\n', 'user');
+      quill.setSelection(range.index + marker.length + 2, 0, 'silent');
+      quill.focus();
+      mark();
+      toast('Ad placement added. It will appear at this point in the published article.');
+    }
+
     function buildBody() {
       if (focusOff) focusOff();
       if (quill) { contentHtml = quill.getLength() > 1 ? quill.root.innerHTML : ''; }
       quill = null; f.rawHtml = null;
       var type = f.contentType.value;
       if (type === 'rich') {
+        var adBtn = h('button', { class: 'btn', type: 'button', text: '+ Insert ad here', title: 'Place an AdSense ad at the current cursor position', onclick: insertAdPlacement });
         var wrap = h('div', { id: 'quill-wrap' }, h('div', { id: 'quill-box' }));
-        bodyBox.replaceChildren(wrap);
+        bodyBox.replaceChildren(h('div', { class: 'btnrow', style: 'margin-bottom:10px' }, adBtn), wrap);
         quill = new window.Quill(wrap.firstChild, {
           theme: 'snow', placeholder: 'Write the article here…',
           modules: { toolbar: { container: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ list: 'ordered' }, { list: 'bullet' }],
