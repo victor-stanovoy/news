@@ -1857,11 +1857,9 @@ class Site:
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
         if any(x["kind"] == "adsense" for x in ad_items):
-            li.append("<li><b>Advertising.</b> Google AdSense banners load only if you allow &ldquo;Advertising&rdquo; in your privacy choices; Google then receives your IP address and sets its own cookies to choose and measure ads. Without your permission nothing is loaded from Google. The site itself has no analytics or fingerprinting.</li>")
-        else:
-            li.append("<li><b>No tracking.</b> This site has no analytics, advertising cookies or fingerprinting.</li>")
-        if ad_items:
-            li.append("<li><b>Turning ads off.</b> If you solve the riddles to switch ads off, this device remembers the end date of that choice (&ldquo;sn_adfree&rdquo;) until next Monday. Nothing is sent anywhere.</li>")
+            li.append("<li><b>Advertising.</b> Google AdSense may load advertising on this website. When an ad is requested, Google may receive your IP address and use cookies or similar technologies to provide and measure advertisements. See Google's privacy information for details.</li>")
+        # Do not publish blanket claims about the absence of advertising or tracking.
+        # Disclose specific services above when they are enabled.
         who = f'<p>Questions about your data, or want your newsletter record deleted? Write to <a href="mailto:{esc(cfg["privacy"]["contact"])}">{esc(cfg["privacy"]["contact"])}</a>.</p>' if cfg["privacy"].get("contact") else ""
         body = f'<div class="wrap prefspage"><h1>Privacy</h1><p class="lead">What {esc(cfg["site_name"])} stores about you, in plain words.</p><ul class="privlist">{"".join(li)}</ul>{who}</div>'
         head_len = len('<div class="wrap prefspage">')
