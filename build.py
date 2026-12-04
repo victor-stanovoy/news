@@ -1016,7 +1016,7 @@ def load_articles(cfg, now):
                        'data-ad-slot="4232552063"></ins>'
                        '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>'
                        '</div>')
-            a.body_html = re.sub(r"<p>\s*\[\[SPARKNEWS_AD\]\]\s*</p>", ad_slot, a.body_html, flags=re.I)
+            a.body_html = re.sub(r"""<div\b[^>]*class=['"][^'"]*\bsn-ad-editor\b[^'"]*['"][^>]*>.*?</div>""", ad_slot, a.body_html, flags=re.I | re.S)
         text = strip_tags(content) if not a.is_embed else strip_tags(re.sub(r"(?is)<head.*?</head>", "", content))
         a.words = len(text.split())
         a.read_min = max(1, round(a.words / 220))
