@@ -901,3 +901,53 @@ button:disabled,.pgo:disabled{opacity:.5;cursor:not-allowed}
 .smsg{min-height:1.4em;margin:6px 0 0;font-size:14px;color:var(--muted)}.smsg.err{color:#c0152f;font-weight:600}
 .slink{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--accent);text-decoration:underline;cursor:pointer;min-height:0}
 .swho{font-size:13px;color:var(--muted);margin:0 0 14px}
+
+/* ---- Ads: labelled, in the flow of the page, never a pop-up; size reserved so nothing jumps ---- */
+.ad{max-width:var(--wrap,1120px);margin:26px auto;padding:0 16px;transition:opacity .3s,transform .3s,max-height .35s;max-height:700px}
+.ad-article{max-width:760px}
+.ad-in{position:relative;border:1px solid var(--line);background:var(--soft);padding:30px 14px 14px;text-align:center;border-radius:0}
+.ad-tag{position:absolute;left:0;top:0;padding:4px 10px;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;background:var(--ink);color:var(--bg)}
+.ad-x{position:absolute;right:10px;top:6px;font:inherit;font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px 4px}
+.ad-x:hover{color:var(--ink)}
+.ad-gone{opacity:0;transform:translateY(-6px);max-height:0;margin-top:0;margin-bottom:0;overflow:hidden}
+.ad-media{display:block;margin:0 auto;width:100%;overflow:hidden;background:var(--bg)}
+.ad-media img,.ad-media video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ad-media video::-webkit-media-controls{display:none!important}
+a.ad-media img,a.ad-media video{pointer-events:auto}
+.ad-wide .ad-media{max-width:970px;aspect-ratio:970/250}
+.ad-slim .ad-media{max-width:728px;aspect-ratio:728/90}
+.ad-box .ad-media{max-width:300px;aspect-ratio:300/250}
+.ad-adsense .ad-media{aspect-ratio:auto;min-height:90px}
+.ad-text .ad-in{text-align:left;padding-top:34px}
+.ad-h{margin:0;font-size:20px;font-weight:800;letter-spacing:-.3px;line-height:1.2}.ad-h a:hover{text-decoration:underline}
+.ad-t{margin:6px 0 0;font-size:15px;color:var(--text2)}
+.ad-cta{display:inline-block;margin-left:6px;padding:6px 14px;font-weight:800;background:var(--accent);color:var(--on-accent,#fff);white-space:nowrap}.ad-cta:hover{filter:brightness(1.08)}
+/* the bold look: a strong accent frame that gently pulses, so the banner is noticed without moving the page */
+.ad-bold .ad-in{border:3px solid var(--accent);background:var(--bg);animation:adpulse 2.8s ease-in-out infinite}
+.ad-bold .ad-tag{background:var(--accent);color:var(--on-accent,#fff)}
+.ad-bold.ad-text .ad-in{background:var(--accent);animation:none}
+.ad-bold.ad-text .ad-h,.ad-bold.ad-text .ad-h a,.ad-bold.ad-text .ad-t,.ad-bold.ad-text .ad-x{color:var(--on-accent,#fff)}
+.ad-bold.ad-text .ad-tag{background:var(--on-accent,#fff);color:var(--accent)}
+.ad-bold.ad-text .ad-cta{background:var(--on-accent,#fff);color:var(--accent)}
+@keyframes adpulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 28%,transparent)}}
+@media (prefers-reduced-motion:reduce){.ad-bold .ad-in{animation:none}.ad{transition:none}}
+.ad[hidden]{display:none}
+@media print{.ad{display:none}}
+/* the riddle window that turns ads off for a week */
+.adgate{position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,40,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.adgate-card{background:var(--bg);color:var(--ink);border:3px solid var(--accent);max-width:560px;width:100%;padding:24px;max-height:92vh;overflow:auto;border-radius:0}
+.adgate-card h2{margin:0 0 6px;font-size:22px;letter-spacing:-.3px}
+.adgate-note{margin:0 0 14px;font-size:14px;color:var(--muted)}
+.adgate-bar{display:flex;gap:6px;margin:0 0 16px}.adgate-bar i{flex:1;height:6px;background:var(--line)}.adgate-bar i.on{background:var(--accent)}.adgate-bar i.now{background:var(--ink)}
+.adgate-q{margin:0 0 14px;font-size:18px;line-height:1.45;font-weight:600}
+.adgate-form{display:flex;gap:8px;flex-wrap:wrap}.adgate-form input{flex:1 1 180px;min-width:0;font:inherit;padding:10px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0}
+.adgate-form input:focus{outline:2px solid var(--accent);outline-offset:0}
+.adgate-msg{min-height:1.4em;margin:12px 0 0;font-size:14px;color:var(--accent);font-weight:600}
+.adgate-n{display:block;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:1px;color:var(--accent)}
+.adgate-form .btn{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 20px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;border-radius:0}
+.adgate-form .btn:hover{background:var(--soft)}
+.adgate-form .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.adgate-form .btn.primary:hover{background:var(--head);border-color:var(--head);color:#fff}
+.adgate-form .btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.adgate-form .btn:disabled{opacity:.6;cursor:default}
+.adgate-card>.btn{font:inherit;font-weight:700;min-height:44px;padding:0 20px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;border-radius:0}

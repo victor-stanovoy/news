@@ -8,6 +8,7 @@
   function read() { try { var v = JSON.parse(localStorage.getItem(KEY)); return v && v.v === VERSION ? v : null; } catch (e) { return null; } }
   function write(c) { c.v = VERSION; c.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} }
   var state = read();
+  function hasAdsense() { return !!document.querySelector('meta[name=spark-adsense]'); }
   function allowed(cat) { return cat === 'necessary' ? true : !!(state && state[cat]); }
 
   /* Preferences off: the site may still use the choice for this visit, but nothing is written to the browser.
@@ -57,14 +58,15 @@
     if (box) { box.querySelector('.cc-card').focus(); return; }
     var prefs = toggleRow('prefs', 'Preferences', 'Remember display settings such as dark mode, ticker options, volume and dismissed notices on this device.', allowed('prefs'));
     var media = toggleRow('media', 'Embedded videos', 'Play YouTube videos without asking each time. YouTube then receives your visit data.', allowed('media'));
+    var ads = hasAdsense() ? toggleRow('ads', 'Advertising', 'Show Google ads. Google then sets its own cookies to choose and measure ads.', allowed('ads')) : null;
     var nec = toggleRow('nec', 'Strictly necessary', 'Stores this choice and prevents duplicate poll votes. Always on.', true, true);
-    var panel = h('div', { 'class': 'cc-panel', id: 'cc-panel' }, [h('div', { 'class': 'cc-pin' }, [nec.el, prefs.el, media.el,
+    var panel = h('div', { 'class': 'cc-panel', id: 'cc-panel' }, [h('div', { 'class': 'cc-pin' }, [nec.el, prefs.el, media.el, ads && ads.el,
       h('div', { 'class': 'cc-actions' }, [
         h('button', { type: 'button', 'class': 'cc-btn cc-main', 'data-a': 'save', text: 'Save choices' })])])]);
     var card = h('div', { 'class': 'cc-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'cc-t', 'aria-describedby': 'cc-d', tabindex: '-1' }, [
       h('p', { 'class': 'cc-eyebrow', text: 'Privacy' }),
       h('h2', { id: 'cc-t', text: 'Your privacy choices' }),
-      h('p', { id: 'cc-d', html: 'We use no analytics and show no ads. With your permission, we store display preferences on this device and load embedded YouTube videos. <a href="' + ROOT + 'privacy/index.html">Privacy policy</a>' }),
+      h('p', { id: 'cc-d', html: 'We use no analytics' + (hasAdsense() ? ', and Google ads load only if you allow them' : '') + '. With your permission, we store display preferences on this device and load embedded YouTube videos. <a href="' + ROOT + 'privacy/index.html">Privacy policy</a>' }),
       h('div', { 'class': 'cc-actions' }, [
         h('button', { type: 'button', 'class': 'cc-btn', 'data-a': 'none', text: 'Only necessary' }),
         h('button', { type: 'button', 'class': 'cc-btn cc-main', 'data-a': 'all', text: 'Accept all' }),
@@ -77,10 +79,10 @@
     card.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-a]'); if (!a) return;
       var k = a.getAttribute('data-a');
-      if (k === 'all') { save({ prefs: true, media: true }); close(); }
-      else if (k === 'none') { save({ prefs: false, media: false }); close(); }
+      if (k === 'all') { save({ prefs: true, media: true, ads: hasAdsense() }); close(); }
+      else if (k === 'none') { save({ prefs: false, media: false, ads: false }); close(); }
       else if (k === 'custom') setPanel(!card.classList.contains('open'));
-      else if (k === 'save') { save({ prefs: prefs.input.checked, media: media.input.checked }); close(); }
+      else if (k === 'save') { save({ prefs: prefs.input.checked, media: media.input.checked, ads: !!(ads && ads.input.checked) }); close(); }
     });
     if (openPanel) setPanel(true);
     if (state) card.focus({ preventScroll: true });
@@ -101,7 +103,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.vplay'); if (b) { var g = b.closest('.vgate'); if (g) { g._user = true; play(g); } return; }
     var al = e.target.closest && e.target.closest('.valways');
-    if (al) { e.preventDefault(); var c = state || { prefs: false }; c.media = true; save({ prefs: !!c.prefs, media: true }); }
+    if (al) { e.preventDefault(); var c = state || { prefs: false }; c.media = true; save({ prefs: !!c.prefs, media: true, ads: !!c.ads }); }
     var cs = e.target.closest && e.target.closest('[data-cookie-settings]');
     if (cs) { e.preventDefault(); open(true); }
   });

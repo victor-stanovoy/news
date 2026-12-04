@@ -18,6 +18,7 @@ import urllib.parse
 from html.parser import HTMLParser
 import os
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import re
@@ -62,6 +63,7 @@ DEFAULT_CONFIG = {
     "about_page": {"lead": "", "body": "", "image": ""},
     "official_languages": [],          # [{"name": "English", "native": "English"}]: the languages the organisation officially works in
     "school_access": {"enabled": False, "domains": [], "prefixes": []},   # who may open "School only" articles and the school archive (a code is emailed to the address)
+    "ads": {"enabled": False, "items": []},   # advertising banners (image, GIF/video, text, Google AdSense); off by default (editor, Settings > Advertising)
     "site_i18n": {},                   # {"English text": [ar, zh, fr, ru, es, de]}: texts translated from Settings > Translate everything
     "portfolio": {"enabled": False, "title": "", "tagline": "", "intro": "", "stats": [], "highlights": [], "milestones": [], "cta_text": "", "cta_link": ""},
     # Impressum (legal notice, required for Austrian/German websites). Fill in site.json; empty lines are left out.
@@ -131,6 +133,31 @@ DEFAULT_CONFIG = {
 
 
 # --------------------------------------------------------------------------- helpers
+def _riddle_norm(t):
+    t = unicodedata.normalize("NFKD", str(t).lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"^(the|a|an)\s+", "", t.strip())
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def write_riddles(path):
+    """The ad opt-out riddles. Only salted hashes of the accepted answers are published, never the answers themselves.
+    Questions and answers live in data/riddles.json; the same normalising (and hash) is done in assets/ads.js."""
+    src = ROOT / "data" / "riddles.json"
+    try:
+        bank = json.loads(src.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        bank = []
+    out = []
+    for r in bank:
+        if not isinstance(r, dict) or not r.get("q") or not r.get("a"):
+            continue
+        hs = sorted({hashlib.sha256(("sparknews:" + _riddle_norm(a)).encode()).hexdigest() for a in r["a"] if _riddle_norm(a)})
+        if hs:
+            out.append({"q": str(r["q"]), "h": hs})
+    path.write_text("window.SparkRiddles=" + json.dumps(out, ensure_ascii=False) + ";", encoding="utf-8")
+
+
 def esc(s):
     return html.escape(s or "", quote=True)
 
@@ -684,6 +711,34 @@ def clean_settings(d):
     if isinstance(d.get("official_languages"), list):
         out["official_languages"] = [{"name": _str(x.get("name"), 40), "native": _str(x.get("native"), 40)}
                                      for x in d["official_languages"][:40] if isinstance(x, dict) and _str(x.get("name"), 40)]
+    if isinstance(d.get("ads"), dict):
+        items = []
+        for x in (d["ads"].get("items") if isinstance(d["ads"].get("items"), list) else [])[:30]:
+            if not isinstance(x, dict): continue
+            kind = x.get("kind") if x.get("kind") in ("image", "media", "text", "adsense") else "image"
+            sites = [str(v) for v in (x.get("sites") if isinstance(x.get("sites"), list) else ["main"]) if isinstance(v, str) and re.fullmatch(r"main|all|[a-z0-9][a-z0-9-]{0,40}", v)][:40] or ["main"]
+            it = {"id": re.sub(r"[^a-z0-9]", "", str(x.get("id") or "").lower())[:16] or "ad%d" % len(items), "kind": kind,
+                  "name": _str(x.get("name") or "", 60), "where": x.get("where") if x.get("where") in ("top", "home", "article", "strip") else "top",
+                  "look": x.get("look") if x.get("look") in ("bold", "plain") else "bold",
+                  "label": "Sponsored" if x.get("label") == "Sponsored" else "Advertisement", "enabled": x.get("enabled") is not False,
+                  "size": x.get("size") if x.get("size") in ("wide", "box", "slim") else "wide", "sites": sites}
+            lk = _str(x.get("link") or "", 400)
+            it["link"] = lk if re.match(r"https?://[^\s\"'<>]+$", lk) else ""
+            for k in ("image", "poster"):
+                v = _str(x.get(k) or "", 500)
+                it[k] = v if re.match(r"https://[^\s\"'<>]+$", v) else ""
+            it["alt"] = _str(x.get("alt") or "", 140)
+            it["headline"] = _str(x.get("headline") or "", 90); it["text"] = _str(x.get("text") or "", 220); it["cta"] = _str(x.get("cta") or "", 30)
+            cl = str(x.get("client") or "").strip(); sl = str(x.get("slot") or "").strip()
+            it["client"] = cl if re.fullmatch(r"ca-pub-\d{8,20}", cl) else ""; it["slot"] = sl if re.fullmatch(r"\d{5,20}", sl) else ""
+            for k in ("start", "end"):
+                v = x.get(k)
+                if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\dT", v): it[k] = v[:30]
+            if kind in ("image", "media") and not it["image"]: continue
+            if kind == "text" and not it["headline"]: continue
+            if kind == "adsense" and not (it["client"] and it["slot"]): continue
+            items.append(it)
+        out["ads"] = {"enabled": bool(d["ads"].get("enabled")), "items": items}
     if isinstance(d.get("school_access"), dict):
         sa = d["school_access"]
         doms = [x.strip().lower().lstrip("@") for x in (sa.get("domains") or []) if isinstance(x, str)]
@@ -1367,6 +1422,49 @@ class Site:
                 'document.head.appendChild(s);var b=document.createElement("div");b.className="geo";var h=document.createElement("h1");h.textContent=C.n;var p=document.createElement("p");p.textContent="Sorry, this website is not available in your country ("+cc+").";b.appendChild(h);b.appendChild(p);document.body.appendChild(b)}'
                 'var t=setTimeout(ok,4000);fetch("https://api.country.is/",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){clearTimeout(t);var cc=String(j&&j.country||"").toUpperCase();if(!cc)return ok();var inl=C.c.indexOf(cc)>=0;(C.m==="only"?inl:!inl)?ok():no(cc)}).catch(function(){clearTimeout(t);ok()});})();</script>')
 
+    def ad_visible(self, it):
+        sites = it.get("sites") or ["main"]
+        if "all" not in sites and (self.embed or "main") not in sites:
+            return False
+        now = self.now.isoformat()[:19]
+        if not it.get("enabled", True) or (it.get("start") and it["start"][:19] > now) or (it.get("end") and it["end"][:19] < now):
+            return False
+        return True
+
+    def ads_on(self):
+        a = self.cfg.get("ads") or {}
+        return bool(a.get("enabled") and not self.locked() and not (self.cfg.get("maintenance") or {}).get("enabled")
+                    and any(self.ad_visible(it) for it in a.get("items", [])))
+
+    def ads_html(self, where):
+        """One clearly labelled, in-flow ad for a slot (top, home, article or strip). Never a pop-up; its size is reserved so the page does not jump."""
+        if not self.ads_on():
+            return ""
+        rel = 'rel="sponsored nofollow noopener noreferrer" target="_blank"'
+        for it in self.cfg["ads"]["items"]:
+            if it["where"] != where or not self.ad_visible(it): continue
+            lab = esc(it["label"])
+            if it["kind"] in ("image", "media"):
+                src = it["image"]
+                if it["kind"] == "media" and re.search(r"\.(mp4|webm|m4v)(\?|$)", src, re.I):
+                    poster = f' poster="{esc(it["poster"])}"' if it["poster"] else ""
+                    img = (f'<video src="{esc(src)}"{poster} muted loop playsinline autoplay preload="metadata" disablepictureinpicture disableremoteplayback '
+                           f'controlslist="nodownload nofullscreen noremoteplayback" tabindex="-1" aria-label="{esc(it["alt"])}"></video>')
+                else:
+                    img = f'<img src="{esc(src)}" alt="{esc(it["alt"])}" loading="lazy" referrerpolicy="no-referrer">'
+                core = f'<a class="ad-media" href="{esc(it["link"])}" {rel}>{img}</a>' if it["link"] else f'<div class="ad-media">{img}</div>'
+            elif it["kind"] == "text":
+                head = f'<a href="{esc(it["link"])}" {rel}>{esc(it["headline"])}</a>' if it["link"] else esc(it["headline"])
+                cta = f' <a class="ad-cta" href="{esc(it["link"])}" {rel}>{esc(it["cta"])} &rsaquo;</a>' if it["link"] and it["cta"] else ""
+                core = f'<p class="ad-h">{head}</p><p class="ad-t">{esc(it["text"])}{cta}</p>'
+            else:
+                core = (f'<div class="ad-media"><ins class="adsbygoogle" style="display:block" data-ad-client="{it["client"]}" data-ad-slot="{it["slot"]}" '
+                        f'data-ad-format="auto" data-full-width-responsive="true"></ins></div>')
+            hidden = " hidden" if it["kind"] == "adsense" else ""
+            return (f'<aside class="ad ad-{where} ad-{it["kind"]} ad-{it["size"]} ad-{it["look"]}" data-ad="{it["id"]}" aria-label="{lab}"{hidden}><div class="ad-in">'
+                    f'<span class="ad-tag">{lab}</span><button type="button" class="ad-x" aria-label="Turn off ads">Turn off ads</button>{core}</div></aside>')
+        return ""
+
     def school_on(self):
         sa = self.cfg.get("school_access") or {}
         return not self.locked() and bool(sa.get("enabled")) and bool(sa.get("domains")) and bool(db_settings(self.cfg)[0])
@@ -1747,7 +1845,13 @@ class Site:
             li.append("<li><b>Articles.</b> Embedded videos (YouTube, privacy-enhanced mode) load only on pages that include one; the provider then sees your IP address. Share buttons contact the social network only when you click them.</li>")
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
-        li.append("<li><b>No tracking.</b> This site has no analytics, advertising cookies or fingerprinting.</li>")
+        ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
+        if any(x["kind"] == "adsense" for x in ad_items):
+            li.append("<li><b>Advertising.</b> Google AdSense banners load only if you allow &ldquo;Advertising&rdquo; in your privacy choices; Google then receives your IP address and sets its own cookies to choose and measure ads. Without your permission nothing is loaded from Google. The site itself has no analytics or fingerprinting.</li>")
+        else:
+            li.append("<li><b>No tracking.</b> This site has no analytics, advertising cookies or fingerprinting.</li>")
+        if ad_items:
+            li.append("<li><b>Turning ads off.</b> If you solve the riddles to switch ads off, this device remembers the end date of that choice (&ldquo;sn_adfree&rdquo;) until next Monday. Nothing is sent anywhere.</li>")
         who = f'<p>Questions about your data, or want your newsletter record deleted? Write to <a href="mailto:{esc(cfg["privacy"]["contact"])}">{esc(cfg["privacy"]["contact"])}</a>.</p>' if cfg["privacy"].get("contact") else ""
         body = f'<div class="wrap prefspage"><h1>Privacy</h1><p class="lead">What {esc(cfg["site_name"])} stores about you, in plain words.</p><ul class="privlist">{"".join(li)}</ul>{who}</div>'
         head_len = len('<div class="wrap prefspage">')
@@ -1921,13 +2025,14 @@ class Site:
                 data["i18n"]["extra"] = extra
             if any(a.translations for a in self.arts):
                 data["i18n"]["tr"] = True
+        ads_tag = f'<script src="{root}assets/ads.js?v={asset_ver("ads.js")}" data-rev="{BUILD_REV}" defer></script>' if self.ads_on() else ""
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
         fresh = ('<script>(function(){try{var r="%s";fetch("%srev.json?t="+Date.now(),{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){'
                  'if(!j||!j.rev||j.rev===r)return;var k="sn-rev-"+j.rev;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");'
                  'fetch(location.href,{cache:"reload"}).then(function(){location.reload()},function(){})}).catch(function(){})}catch(e){}})()</script>') % (BUILD_REV, root)
         return (fresh + f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
-                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons
+                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons + ads_tag
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
 
@@ -1951,6 +2056,20 @@ class Site:
         a_top, a_tail = self.announce_parts(root, title == "")
         hd = hd.replace("</head>", m_head + "</head>", 1)
         top = top.replace("Skip to content</a>", "Skip to content</a>" + m_top + a_top, 1)
+        isart, iscat = kw.get("kind") == "article", active in self.cats
+        if self.ads_on() and (isart or title == "" or iscat):
+            body = self.ads_html("top") + body
+            if title == "":
+                slot = self.ads_html("home")
+                if slot:
+                    i = body.find("</section>", body.find('class="ad '))
+                    i = body.find("</section>") if i < 0 else i
+                    body = body[:i + 10] + slot + body[i + 10:] if i >= 0 else body + slot
+            if isart:
+                body += self.ads_html("article")
+            body += self.ads_html("strip")
+            if any(x["kind"] == "adsense" and self.ad_visible(x) for x in self.cfg["ads"]["items"]):
+                hd = hd.replace("</head>", '<meta name="spark-adsense" content="1"></head>', 1)
         out = (hd + top + self.ticker(root)
                + f'<main id="main" data-page="{"article" if kw.get("kind") == "article" else "home" if title == "" else "other"}">{body}</main>' + self.footer(root))
         extra = m_tail + a_tail
@@ -2524,6 +2643,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "policy-book").mkdir(parents=True, exist_ok=True)
         (out / "policy-book" / "index.html").write_text(apply_policy(policy_book.read_text(encoding="utf-8"), POLICY_ROWS), encoding="utf-8")
     shutil.copytree(ASSETS_DIR, out / "assets")
+    write_riddles(out / "assets" / "riddles.js")
     for f in ROOT.glob("google*.html"):      # Google Search Console "HTML file" ownership proof: must sit at the top of the site
         if re.fullmatch(r"google[0-9a-f]{10,32}\.html", f.name):
             shutil.copy(f, out / f.name)
@@ -2548,7 +2668,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)

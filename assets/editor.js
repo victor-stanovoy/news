@@ -1724,6 +1724,10 @@
       loadScript('../assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
         pagesBox.replaceChildren.apply(pagesBox, window.SparkPages.panels({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { pagesBox.appendChild(h('div', { class: 'msg err', text: 'The About, languages and Portfolio panels could not load. Reload the page.' })); });
+      var adsBox = h('div', { class: 'adsbox' });
+      loadScript('../assets/ads-editor.js?v=' + ((cfg.ver || {}).ads || '')).then(function () {
+        adsBox.replaceChildren(window.SparkAds.panel({ h: h, field: field, check: check, V: V, mark: mark, upload: upload }));
+      }).catch(function () { adsBox.appendChild(h('div', { class: 'msg err', text: 'The Advertising panel could not load. Reload the page.' })); });
       var transBox = h('div', { class: 'transbox' });
       loadScript('../assets/translate-editor.js?v=' + ((cfg.ver || {}).trans || '')).then(function () {
         transBox.replaceChildren(window.SparkTranslate.panel({
@@ -1888,7 +1892,7 @@
             field('Minimum words to publish', bind(V.editorial, 'min_words', 'number', { min: 0, max: 5000, step: 10 }), '0 = no minimum. Writers see a live word count; articles below the minimum can be saved as drafts but not published.'),
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
-          lookPanel(), securityPanel(), schoolPanel(), pagesBox, transBox,
+          lookPanel(), securityPanel(), schoolPanel(), adsBox, pagesBox, transBox,
           annPanel(), maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),

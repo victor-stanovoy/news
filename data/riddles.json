@@ -1,0 +1,528 @@
+[
+ {
+  "q": "I have cities but no houses, forests but no trees, and water but no fish. What am I?",
+  "a": [
+   "map",
+   "a map",
+   "atlas"
+  ]
+ },
+ {
+  "q": "The more you take, the more you leave behind. What am I?",
+  "a": [
+   "footsteps",
+   "footprints",
+   "steps",
+   "tracks"
+  ]
+ },
+ {
+  "q": "What can run but never walks, has a mouth but never talks, has a head but never weeps, and has a bed but never sleeps?",
+  "a": [
+   "river",
+   "a river"
+  ]
+ },
+ {
+  "q": "I speak without a mouth and hear without ears. I have no body, yet I come alive with the wind. What am I?",
+  "a": [
+   "echo",
+   "an echo"
+  ]
+ },
+ {
+  "q": "What has keys but no locks, space but no room, and lets you enter but never go outside?",
+  "a": [
+   "keyboard",
+   "a keyboard",
+   "computer keyboard"
+  ]
+ },
+ {
+  "q": "The person who makes it sells it. The person who buys it never uses it. The person who uses it never knows they are using it. What is it?",
+  "a": [
+   "coffin",
+   "casket",
+   "a coffin"
+  ]
+ },
+ {
+  "q": "What gets wetter the more it dries?",
+  "a": [
+   "towel",
+   "a towel"
+  ]
+ },
+ {
+  "q": "I am light as a feather, yet the strongest person cannot hold me for more than a few minutes. What am I?",
+  "a": [
+   "breath",
+   "your breath",
+   "breathing",
+   "a breath"
+  ]
+ },
+ {
+  "q": "What five-letter word becomes shorter when you add two letters to it?",
+  "a": [
+   "short"
+  ]
+ },
+ {
+  "q": "A man looks at a portrait and says: \"Brothers and sisters I have none, but that man's father is my father's son.\" Who is in the portrait?",
+  "a": [
+   "his son",
+   "son",
+   "my son",
+   "the mans son",
+   "the man's son"
+  ]
+ },
+ {
+  "q": "What begins with T, ends with T, and has T in it?",
+  "a": [
+   "teapot",
+   "a teapot"
+  ]
+ },
+ {
+  "q": "Forward I am heavy, but backward I am not. What am I?",
+  "a": [
+   "ton",
+   "a ton"
+  ]
+ },
+ {
+  "q": "What is seen once in a minute, twice in a moment, and never in a thousand years?",
+  "a": [
+   "m",
+   "the letter m",
+   "letter m"
+  ]
+ },
+ {
+  "q": "What is seen in the middle of March and April that cannot be seen at the beginning or end of either month?",
+  "a": [
+   "r",
+   "the letter r",
+   "letter r"
+  ]
+ },
+ {
+  "q": "What four-letter word can be written forward, backward or upside down, and can still be read from left to right?",
+  "a": [
+   "noon"
+  ]
+ },
+ {
+  "q": "I am taken from a mine and shut up in a wooden case, from which I am never released, and yet I am used by almost everybody. What am I?",
+  "a": [
+   "pencil lead",
+   "lead",
+   "graphite",
+   "pencil",
+   "pencil graphite"
+  ]
+ },
+ {
+  "q": "What goes up but never comes down?",
+  "a": [
+   "age",
+   "your age",
+   "my age"
+  ]
+ },
+ {
+  "q": "Mary's father has five daughters: Nana, Nene, Nini and Nono. What is the name of the fifth daughter?",
+  "a": [
+   "mary"
+  ]
+ },
+ {
+  "q": "What building has the most stories?",
+  "a": [
+   "library",
+   "a library",
+   "the library"
+  ]
+ },
+ {
+  "q": "The more of this there is, the less you see. What is it?",
+  "a": [
+   "darkness",
+   "dark",
+   "fog",
+   "smoke"
+  ]
+ },
+ {
+  "q": "I have a neck but no head, and I wear a cap. What am I?",
+  "a": [
+   "bottle",
+   "a bottle"
+  ]
+ },
+ {
+  "q": "Which weighs more: a kilogram of feathers or a kilogram of steel?",
+  "a": [
+   "neither",
+   "same",
+   "the same",
+   "they weigh the same",
+   "they are the same",
+   "equal",
+   "they are equal"
+  ]
+ },
+ {
+  "q": "What has a thumb and four fingers but is not alive?",
+  "a": [
+   "glove",
+   "a glove",
+   "mitten"
+  ]
+ },
+ {
+  "q": "What can you catch but never throw?",
+  "a": [
+   "cold",
+   "a cold",
+   "illness"
+  ]
+ },
+ {
+  "q": "A farmer has 17 sheep. All but 9 die. How many are left?",
+  "a": [
+   "9",
+   "nine"
+  ]
+ },
+ {
+  "q": "If you have me, you want to share me. If you share me, you no longer have me. What am I?",
+  "a": [
+   "secret",
+   "a secret"
+  ]
+ },
+ {
+  "q": "What has many teeth but cannot bite?",
+  "a": [
+   "comb",
+   "a comb",
+   "zipper",
+   "a zipper",
+   "saw",
+   "a saw",
+   "gear",
+   "a gear",
+   "cog"
+  ]
+ },
+ {
+  "q": "What is always in front of you but cannot be seen?",
+  "a": [
+   "future",
+   "the future"
+  ]
+ },
+ {
+  "q": "What can travel around the world while staying in one corner?",
+  "a": [
+   "stamp",
+   "a stamp",
+   "postage stamp"
+  ]
+ },
+ {
+  "q": "I am an odd number. Take away one letter and I become even. What number am I?",
+  "a": [
+   "seven",
+   "7"
+  ]
+ },
+ {
+  "q": "What letter comes next in this sequence: O, T, T, F, F, S, S, ...?",
+  "a": [
+   "e",
+   "the letter e"
+  ]
+ },
+ {
+  "q": "What letter comes next in this sequence: J, F, M, A, M, J, J, ...?",
+  "a": [
+   "a",
+   "the letter a"
+  ]
+ },
+ {
+  "q": "What number comes next: 2, 3, 5, 7, 11, 13, ...?",
+  "a": [
+   "17",
+   "seventeen"
+  ]
+ },
+ {
+  "q": "How many months of the year have at least 28 days?",
+  "a": [
+   "12",
+   "twelve",
+   "all",
+   "all of them"
+  ]
+ },
+ {
+  "q": "I am tall when I am young and short when I am old. What am I?",
+  "a": [
+   "candle",
+   "a candle"
+  ]
+ },
+ {
+  "q": "What disappears as soon as you say its name?",
+  "a": [
+   "silence"
+  ]
+ },
+ {
+  "q": "What has a head, a tail, is brown, and has no legs?",
+  "a": [
+   "penny",
+   "a penny",
+   "coin"
+  ]
+ },
+ {
+  "q": "What can you hold in your right hand but never in your left hand?",
+  "a": [
+   "left hand",
+   "your left hand",
+   "my left hand",
+   "your left elbow",
+   "left elbow",
+   "left hand"
+  ]
+ },
+ {
+  "q": "A man pushes his car to a hotel and immediately tells the owner he is bankrupt. Why?",
+  "a": [
+   "monopoly",
+   "playing monopoly",
+   "a game of monopoly",
+   "he is playing monopoly"
+  ]
+ },
+ {
+  "q": "What is full of holes but still holds water?",
+  "a": [
+   "sponge",
+   "a sponge"
+  ]
+ },
+ {
+  "q": "A plane crashes exactly on the border between two countries. Where do they bury the survivors?",
+  "a": [
+   "nowhere",
+   "you dont bury survivors",
+   "you do not bury survivors",
+   "survivors are not buried",
+   "you dont",
+   "they dont",
+   "you do not"
+  ]
+ },
+ {
+  "q": "What has 13 hearts but no other organs?",
+  "a": [
+   "deck of cards",
+   "a deck of cards",
+   "deck",
+   "cards",
+   "playing cards",
+   "pack of cards",
+   "a pack of cards",
+   "a deck"
+  ]
+ },
+ {
+  "q": "What goes through cities and fields but never moves?",
+  "a": [
+   "road",
+   "a road",
+   "highway",
+   "a highway",
+   "street"
+  ]
+ },
+ {
+  "q": "Rearrange the letters of \"new door\" to make one word.",
+  "a": [
+   "one word"
+  ]
+ },
+ {
+  "q": "Rearrange the letters of \"dormitory\" into a two-word phrase for a messy place to sleep.",
+  "a": [
+   "dirty room",
+   "dirtyroom"
+  ]
+ },
+ {
+  "q": "I am the beginning of the end, the end of time and space, the beginning of every end, and the end of every place. What am I?",
+  "a": [
+   "e",
+   "the letter e",
+   "letter e"
+  ]
+ },
+ {
+  "q": "What eight-letter word has one letter in it?",
+  "a": [
+   "envelope",
+   "an envelope"
+  ]
+ },
+ {
+  "q": "What comes down but never goes up?",
+  "a": [
+   "rain"
+  ]
+ },
+ {
+  "q": "What has its bottom at the top?",
+  "a": [
+   "legs",
+   "your legs",
+   "leg",
+   "a leg"
+  ]
+ },
+ {
+  "q": "What can be cracked, made, told and played?",
+  "a": [
+   "joke",
+   "a joke"
+  ]
+ },
+ {
+  "q": "A is B's sister. C is B's mother. D is C's father. E is D's mother. How is A related to D?",
+  "a": [
+   "granddaughter",
+   "his granddaughter",
+   "ds granddaughter",
+   "grand daughter"
+  ]
+ },
+ {
+  "q": "What is 3/7 chicken, 2/3 cat and 2/4 goat?",
+  "a": [
+   "chicago"
+  ]
+ },
+ {
+  "q": "What is the only word that is always spelled wrong in the dictionary?",
+  "a": [
+   "wrong",
+   "the word wrong"
+  ]
+ },
+ {
+  "q": "If you take two apples from three apples, how many apples do you have?",
+  "a": [
+   "2",
+   "two",
+   "two apples",
+   "2 apples"
+  ]
+ },
+ {
+  "q": "What has a ring but no finger?",
+  "a": [
+   "telephone",
+   "phone",
+   "a phone",
+   "a telephone",
+   "bell",
+   "a bell",
+   "doorbell",
+   "a doorbell"
+  ]
+ },
+ {
+  "q": "What belongs to you, but other people use it more than you do?",
+  "a": [
+   "name",
+   "your name",
+   "my name"
+  ]
+ },
+ {
+  "q": "A woman shoots her husband, holds him underwater for five minutes, then hangs him. Right after, they enjoy a lovely dinner together. How?",
+  "a": [
+   "photograph",
+   "photography",
+   "photographer",
+   "a photograph",
+   "she is a photographer",
+   "she took a photo",
+   "photo",
+   "she developed a photo",
+   "she took a photograph"
+  ]
+ },
+ {
+  "q": "What word has 26 letters but only three syllables?",
+  "a": [
+   "alphabet",
+   "the alphabet"
+  ]
+ },
+ {
+  "q": "What is always coming but never arrives?",
+  "a": [
+   "tomorrow"
+  ]
+ },
+ {
+  "q": "What can you break without ever picking it up or touching it?",
+  "a": [
+   "promise",
+   "a promise",
+   "silence",
+   "the silence",
+   "a record"
+  ]
+ },
+ {
+  "q": "What has a face and two hands but no arms or legs?",
+  "a": [
+   "clock",
+   "a clock",
+   "watch",
+   "a watch"
+  ]
+ },
+ {
+  "q": "What flies without wings, cries without eyes and is chased by the wind?",
+  "a": [
+   "cloud",
+   "a cloud",
+   "clouds"
+  ]
+ },
+ {
+  "q": "I have branches but no fruit, trunk or leaves. What am I?",
+  "a": [
+   "bank",
+   "a bank"
+  ]
+ },
+ {
+  "q": "What is the next number: 1, 1, 2, 3, 5, 8, 13, ...?",
+  "a": [
+   "21",
+   "twentyone",
+   "twenty-one",
+   "twenty one"
+  ]
+ }
+]
