@@ -2060,6 +2060,25 @@
     f.contentType.disabled = me.role !== 'admin';
     var contentHtml = a.content || '';
 
+    function registerSparkNewsAdBlot() {
+      if (window.__sparkNewsAdBlot) return;
+      var BlockEmbed = window.Quill.import('blots/block/embed');
+      class SparkNewsAdBlot extends BlockEmbed {
+        static create() {
+          var node = super.create();
+          node.textContent = 'Google AdSense · In-article ad';
+          node.setAttribute('contenteditable', 'false');
+          return node;
+        }
+        static value() { return true; }
+      }
+      SparkNewsAdBlot.blotName = 'sparknewsAd';
+      SparkNewsAdBlot.tagName = 'div';
+      SparkNewsAdBlot.className = 'sn-ad-editor';
+      window.Quill.register(SparkNewsAdBlot, true);
+      window.__sparkNewsAdBlot = true;
+    }
+
     function insertAdPlacement() {
       if (!quill) return toast('Ad placements are available in normal articles only.', true);
       var savedRange = quill.getSelection();
@@ -2075,23 +2094,7 @@
       }});
       var insert = h('button', { class: 'btn primary', type: 'button', text: 'Insert ad at cursor', onclick: function () {
         try {
-          var BlockEmbed = window.Quill.import('blots/block/embed');
-          if (!window.__sparkNewsAdBlot) {
-            class SparkNewsAdBlot extends BlockEmbed {
-              static create() {
-                var node = super.create();
-                node.textContent = 'Google AdSense · In-article ad';
-                node.setAttribute('contenteditable', 'false');
-                return node;
-              }
-              static value() { return true; }
-            }
-            SparkNewsAdBlot.blotName = 'sparknewsAd';
-            SparkNewsAdBlot.tagName = 'div';
-            SparkNewsAdBlot.className = 'sn-ad-editor';
-            window.Quill.register(SparkNewsAdBlot, true);
-            window.__sparkNewsAdBlot = true;
-          }
+          registerSparkNewsAdBlot();
           quill.insertEmbed(savedRange.index, 'sparknewsAd', true, 'user');
           quill.setSelection(savedRange.index + 1, 0, 'silent');
           quill.focus();
@@ -2119,6 +2122,7 @@
       quill = null; f.rawHtml = null;
       var type = f.contentType.value;
       if (type === 'rich') {
+        registerSparkNewsAdBlot();
         var adBtn = h('button', { class: 'btn', type: 'button', text: '+ Insert ad here', title: 'Place an AdSense ad at the current cursor position', onclick: insertAdPlacement });
         var wrap = h('div', { id: 'quill-wrap' }, h('div', { id: 'quill-box' }));
         bodyBox.replaceChildren(h('div', { class: 'btnrow', style: 'margin-bottom:10px' }, adBtn), wrap);
