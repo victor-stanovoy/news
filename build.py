@@ -1010,13 +1010,13 @@ def load_articles(cfg, now):
         a.body_html = "" if a.is_embed else sanitize(content)
         if not a.is_embed:
             ad_slot = ('<div class="sn-ad-placement" aria-label="Advertisement">'
-                       '<ins class="adsbygoogle" style="display:block" '
+                       '<ins class="adsbygoogle" style="display:block; text-align:center;" '
+                       'data-ad-layout="in-article" data-ad-format="fluid" '
                        'data-ad-client="ca-pub-9268583283616443" '
-                       'data-ad-slot="YOUR_AD_SLOT_ID" data-ad-format="auto" '
-                       'data-full-width-responsive="true"></ins>'
+                       'data-ad-slot="4232552063"></ins>'
                        '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>'
                        '</div>')
-            a.body_html = re.sub(r"<p>\\s*\\[\\[SPARKNEWS_AD\\]\\]\\s*</p>", ad_slot, a.body_html, flags=re.I)
+            a.body_html = re.sub(r"<p>\s*\[\[SPARKNEWS_AD\]\]\s*</p>", ad_slot, a.body_html, flags=re.I)
         text = strip_tags(content) if not a.is_embed else strip_tags(re.sub(r"(?is)<head.*?</head>", "", content))
         a.words = len(text.split())
         a.read_min = max(1, round(a.words / 220))
