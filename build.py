@@ -1405,7 +1405,8 @@ class Site:
                 f'<meta name="color-scheme" content="light dark">'
                 f'<script>try{{var th=localStorage.getItem("spark-theme")||{dtheme};if(th)document.documentElement.dataset.theme=th;var sz=localStorage.getItem("spark-size");if(sz)document.documentElement.dataset.size=sz}}catch(e){{}}</script>{self.geo_gate()}'
                 f'<title>{esc(full)}</title><meta name="description" content="{esc(desc)}">{og}{alt}{icon}'
-                f'<link rel="stylesheet" href="{root}assets/style.css?v={asset_ver("style.css")}">{self.accent_css()}</head>')
+                f'<link rel="stylesheet" href="{root}assets/style.css?v={asset_ver("style.css")}">{self.accent_css()}'
+                f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9268583283616443" crossorigin="anonymous"></script></head>')
 
     def geo_gate(self):
         """Country restriction. It runs in the visitor's browser (a static site has no server to refuse anyone), so it keeps out ordinary visitors
