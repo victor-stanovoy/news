@@ -2062,6 +2062,8 @@
 
     function insertAdPlacement() {
       if (!quill) return toast('Ad placements are available in normal articles only.', true);
+      var savedRange = quill.getSelection();
+      if (!savedRange) savedRange = { index: Math.max(0, quill.getLength() - 1), length: 0 };
       var snippet = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9268583283616443"\n     crossorigin="anonymous"></script>\n<ins class="adsbygoogle"\n     style="display:block; text-align:center;"\n     data-ad-layout="in-article"\n     data-ad-format="fluid"\n     data-ad-client="ca-pub-9268583283616443"\n     data-ad-slot="4232552063"></ins>\n<script>\n     (adsbygoogle = window.adsbygoogle || []).push({});\n</script>';
       var code = h('textarea', { class: 'input', rows: '12', readonly: true, spellcheck: 'false', style: 'width:100%;font-family:monospace;white-space:pre;resize:vertical' });
       code.value = snippet;
@@ -2072,20 +2074,39 @@
         done.then(function () { toast('Ad code copied.'); }).catch(function () { code.focus(); code.select(); toast('Select and copy the code manually.'); });
       }});
       var insert = h('button', { class: 'btn primary', type: 'button', text: 'Insert ad at cursor', onclick: function () {
-        var range = quill.getSelection(true) || { index: Math.max(0, quill.getLength() - 1) };
-        var marker = '[[SPARKNEWS_AD]]';
-        quill.insertText(range.index, '\\n' + marker + '\\n', 'user');
-        quill.setSelection(range.index + marker.length + 2, 0, 'silent');
-        quill.focus();
-        mark();
-        close();
-        toast('Ad placement added to the article.');
+        try {
+          var BlockEmbed = window.Quill.import('blots/block/embed');
+          if (!window.__sparkNewsAdBlot) {
+            class SparkNewsAdBlot extends BlockEmbed {
+              static create() {
+                var node = super.create();
+                node.textContent = 'Google AdSense · In-article ad';
+                node.setAttribute('contenteditable', 'false');
+                return node;
+              }
+              static value() { return true; }
+            }
+            SparkNewsAdBlot.blotName = 'sparknewsAd';
+            SparkNewsAdBlot.tagName = 'div';
+            SparkNewsAdBlot.className = 'sn-ad-editor';
+            window.Quill.register(SparkNewsAdBlot, true);
+            window.__sparkNewsAdBlot = true;
+          }
+          quill.insertEmbed(savedRange.index, 'sparknewsAd', true, 'user');
+          quill.setSelection(savedRange.index + 1, 0, 'silent');
+          quill.focus();
+          mark();
+          close();
+          toast('Ad placement inserted.');
+        } catch (e) {
+          toast('Could not insert the ad block: ' + (e.message || e), true);
+        }
       }});
       dlg = h('dialog', { class: 'small' },
         h('header', {}, h('b', { text: 'Insert Google AdSense in-article ad' }),
           h('button', { class: 'btn', type: 'button', text: 'Close', onclick: close })),
         h('div', { class: 'pickerbody' },
-          h('p', { text: 'This is the AdSense code for your SparkNews in-article ad. Choose “Insert ad at cursor” to place it where your cursor is in the article.' }),
+          h('p', { text: 'Your configured in-article ad code is ready. Insert an ad block at the cursor, or copy the complete code.' }),
           code,
           h('div', { class: 'btnrow' }, copy, insert)));
       document.body.appendChild(dlg);
