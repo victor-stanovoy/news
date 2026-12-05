@@ -95,14 +95,22 @@
   /* ---------- Google AdSense, only with the visitor's permission ---------- */
   var slots = [].slice.call(document.querySelectorAll('.ad-adsense'));
   if (!slots.length) return;
-  var loaded = false;
+  var loaded = false, LIB = /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/;
+  function show() {                                      /* one request per unit, made only after the visitor allowed advertising */
+    slots.forEach(function (a) {
+      var ins = a.querySelector('ins.adsbygoogle'); if (!ins || ins.getAttribute('data-sn-pushed')) return;
+      ins.setAttribute('data-sn-pushed', '1'); a.hidden = false;
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { a.hidden = true; }
+    });
+  }
   function go() {
     var C = window.SparkConsent; if (loaded || !C || !C.allowed('ads')) return;
     var ins = slots[0].querySelector('ins.adsbygoogle'); if (!ins) return;
     loaded = true;
+    if ([].some.call(document.scripts, function (x) { return LIB.test(x.src || ''); })) return show();   /* the page already loads Google's script */
     var s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
     s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ins.getAttribute('data-ad-client'));
-    s.onload = function () { slots.forEach(function (a) { a.hidden = false; try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {} }); };
+    s.onload = show; s.onerror = function () { loaded = false; };
     document.head.appendChild(s);
   }
   function wire() { if (window.SparkConsent) { go(); window.SparkConsent.onChange(go); } else setTimeout(wire, 200); }

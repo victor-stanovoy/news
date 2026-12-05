@@ -63,7 +63,7 @@ DEFAULT_CONFIG = {
     "about_page": {"lead": "", "body": "", "image": ""},
     "official_languages": [],          # [{"name": "English", "native": "English"}]: the languages the organisation officially works in
     "school_access": {"enabled": False, "domains": [], "prefixes": []},   # who may open "School only" articles and the school archive (a code is emailed to the address)
-    "ads": {"enabled": False, "items": []},   # advertising banners (image, GIF/video, text, Google AdSense); off by default (editor, Settings > Advertising)
+    "ads": {"enabled": False, "items": [], "units": [], "auto": {"unit": "", "after": 3}},   # advertising banners (image, GIF/video, text, Google AdSense); off by default (editor, Settings > Advertising)
     "site_i18n": {},                   # {"English text": [ar, zh, fr, ru, es, de]}: texts translated from Settings > Translate everything
     "portfolio": {"enabled": False, "title": "", "tagline": "", "intro": "", "stats": [], "highlights": [], "milestones": [], "cta_text": "", "cta_link": ""},
     # Impressum (legal notice, required for Austrian/German websites). Fill in site.json; empty lines are left out.
@@ -246,7 +246,7 @@ _VOID = {"br", "hr", "img", "col"}
 _DROP_WITH_CONTENT = {"script", "style", "noscript", "template", "textarea", "object", "embed", "applet", "title", "head"}
 _OK_ATTRS = {"*": {"class", "title", "lang", "dir"}, "a": {"href", "target", "rel"},
              "img": {"src", "alt", "width", "height"}, "td": {"colspan", "rowspan", "align"}, "th": {"colspan", "rowspan", "align"},
-             "ol": {"start", "type"}, "iframe": {"src", "width", "height", "allowfullscreen", "title"}, "details": {"open"}}
+             "ol": {"start", "type"}, "div": {"data-unit"}, "iframe": {"src", "width", "height", "allowfullscreen", "title"}, "details": {"open"}}
 _OK_CSS = {"color", "background-color", "text-align", "font-weight", "font-style", "text-decoration"}
 _VIDEO_HOSTS = {"www.youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"}
 
@@ -310,6 +310,8 @@ class _Cleaner(HTMLParser):
                     keep.append(("style", v))
                 continue
             if k not in allowed:
+                continue
+            if k == "data-unit" and not re.fullmatch(r"[a-z0-9]{1,16}", v or ""):
                 continue
             if tag == "a" and k == "href":
                 v = _safe_url(v, "href")
@@ -738,7 +740,20 @@ def clean_settings(d):
             if kind == "text" and not it["headline"]: continue
             if kind == "adsense" and not (it["client"] and it["slot"]): continue
             items.append(it)
-        out["ads"] = {"enabled": bool(d["ads"].get("enabled")), "items": items}
+        units = []
+        for x in (d["ads"].get("units") if isinstance(d["ads"].get("units"), list) else [])[:20]:
+            if not isinstance(x, dict): continue
+            cl = str(x.get("client") or "").strip(); sl = str(x.get("slot") or "").strip()
+            if not re.fullmatch(r"\d{5,20}", sl): continue
+            units.append({"id": re.sub(r"[^a-z0-9]", "", str(x.get("id") or "").lower())[:16] or "u%d" % len(units),
+                          "name": _str(x.get("name") or "", 60), "slot": sl, "client": cl if re.fullmatch(r"ca-pub-\d{8,20}", cl) else "",
+                          "format": x.get("format") if x.get("format") in ("inarticle", "auto", "horizontal", "rectangle") else "inarticle"})
+        au = d["ads"].get("auto") if isinstance(d["ads"].get("auto"), dict) else {}
+        try: after = max(1, min(30, int(au.get("after") or 3)))
+        except (TypeError, ValueError): after = 3
+        out["ads"] = {"enabled": bool(d["ads"].get("enabled")), "items": items, "units": units,
+                      "client": d["ads"].get("client") if re.fullmatch(r"ca-pub-\d{8,20}", str(d["ads"].get("client") or "")) else "",
+                      "auto": {"unit": re.sub(r"[^a-z0-9]", "", str(au.get("unit") or "").lower())[:16], "after": after}}
     if isinstance(d.get("school_access"), dict):
         sa = d["school_access"]
         doms = [x.strip().lower().lstrip("@") for x in (sa.get("domains") or []) if isinstance(x, str)]
@@ -1009,14 +1024,11 @@ def load_articles(cfg, now):
             content = plain_to_html(content)
         a.body_html = "" if a.is_embed else sanitize(content)
         if not a.is_embed:
-            ad_slot = ('<div class="sn-ad-placement" aria-label="Advertisement">'
-                       '<ins class="adsbygoogle" style="display:block; text-align:center;" '
-                       'data-ad-layout="in-article" data-ad-format="fluid" '
-                       'data-ad-client="ca-pub-9268583283616443" '
-                       'data-ad-slot="4232552063"></ins>'
-                       '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>'
-                       '</div>')
-            a.body_html = re.sub(r"""<div\b[^>]*class=['"][^'"]*\bsn-ad-editor\b[^'"]*['"][^>]*>.*?</div>""", ad_slot, a.body_html, flags=re.I | re.S)
+            # the editor's "Insert ad" block becomes an empty marker here; the ad itself is built per page (it depends on the settings)
+            a.body_html = re.sub(r"""<div\b[^>]*class=['"][^'"]*\bsn-ad-editor\b[^'"]*['"][^>]*>.*?</div>""",
+                                 lambda m: '<div class="sn-ad-slot"' + (' data-unit="%s"' % u.group(1) if (u := re.search(r'data-unit=["\']([a-z0-9]{1,16})', m.group(0))) else "") + "></div>",
+                                 a.body_html, flags=re.I | re.S)
+        content = re.sub(r"""<div\b[^>]*class=['"][^'"]*\bsn-ad-editor\b[^'"]*['"][^>]*>.*?</div>""", "", content, flags=re.I | re.S) if not a.is_embed else content
         text = strip_tags(content) if not a.is_embed else strip_tags(re.sub(r"(?is)<head.*?</head>", "", content))
         a.words = len(text.split())
         a.read_min = max(1, round(a.words / 220))
@@ -1474,6 +1486,55 @@ class Site:
             return (f'<aside class="ad ad-{where} ad-{it["kind"]} ad-{it["size"]} ad-{it["look"]}" data-ad="{it["id"]}" aria-label="{lab}"{hidden}><div class="ad-in">'
                     f'<span class="ad-tag">{lab}</span><button type="button" class="ad-x" aria-label="Turn off ads">Turn off ads</button>{core}</div></aside>')
         return ""
+
+    LEGACY_UNIT = {"id": "legacy", "client": "ca-pub-9268583283616443", "slot": "4232552063", "format": "inarticle"}
+
+    def inart_mode(self):
+        """'on', 'off', or 'legacy' (ads never configured: keep the one in-article unit the site already used)."""
+        a = self.cfg.get("ads") or {}
+        if self.locked() or (self.cfg.get("maintenance") or {}).get("enabled"):
+            return "off"
+        if a.get("enabled"):
+            return "on"
+        return "legacy" if not (a.get("items") or a.get("units") or a.get("client")) else "off"
+
+    def unit_html(self, uid, mode):
+        a = self.cfg.get("ads") or {}
+        units = a.get("units") or []
+        u = next((x for x in units if x["id"] == uid), None) or (units[0] if units else self.LEGACY_UNIT)
+        client = u.get("client") or a.get("client") or self.LEGACY_UNIT["client"]
+        fmt = u.get("format", "inarticle")
+        attrs = ('data-ad-layout="in-article" data-ad-format="fluid"' if fmt == "inarticle" else
+                 'data-ad-format="horizontal"' if fmt == "horizontal" else 'data-ad-format="rectangle"' if fmt == "rectangle" else
+                 'data-ad-format="auto" data-full-width-responsive="true"')
+        return (f'<aside class="ad ad-inarticle ad-adsense ad-plain ad-wide" data-ad="{esc(u["id"])}" aria-label="Advertisement" hidden><div class="ad-in">'
+                f'<span class="ad-tag">Advertisement</span><button type="button" class="ad-x" aria-label="Turn off ads">Turn off ads</button>'
+                f'<div class="ad-media"><ins class="adsbygoogle" style="display:block;text-align:center" {attrs} data-ad-client="{esc(client)}" data-ad-slot="{esc(u["slot"])}"></ins></div></div></aside>')
+
+    def fill_ads(self, html, a=None):
+        """Turn the ad markers inside an article into AdSense units (or remove them), and place the automatic unit if one is set."""
+        mode = self.inart_mode()
+        pat = re.compile(r"""<div\b[^>]*class=['"][^'"]*\bsn-ad-(?:slot|editor)\b[^'"]*['"][^>]*>(?:(?!</div>).)*</div>""", re.I | re.S)
+        found = []
+
+        def one(m):
+            found.append(1)
+            if mode == "off":
+                return ""
+            u = re.search(r'data-unit=["\']([a-z0-9]{1,16})', m.group(0))
+            return self.unit_html(u.group(1) if u else "", mode)
+        html = pat.sub(one, html)
+        au = (self.cfg.get("ads") or {}).get("auto") or {}
+        if mode == "on" and not found and au.get("unit") and not (a is not None and a.is_embed):
+            n, pos = int(au.get("after") or 3), 0
+            for _ in range(n):
+                i = html.find("</p>", pos)
+                if i < 0:
+                    return html                      # a short article gets no automatic ad
+                pos = i + 4
+            if html.find("</p>", pos) >= 0:          # and never straight after the last paragraph
+                html = html[:pos] + self.unit_html(au["unit"], mode) + html[pos:]
+        return html
 
     def school_on(self):
         sa = self.cfg.get("school_access") or {}
@@ -2033,7 +2094,7 @@ class Site:
                 data["i18n"]["extra"] = extra
             if any(a.translations for a in self.arts):
                 data["i18n"]["tr"] = True
-        ads_tag = f'<script src="{root}assets/ads.js?v={asset_ver("ads.js")}" data-rev="{BUILD_REV}" defer></script>' if self.ads_on() else ""
+        ads_tag = f'<script src="{root}assets/ads.js?v={asset_ver("ads.js")}" data-rev="{BUILD_REV}" defer></script>' if (self.ads_on() or getattr(self, "_body_ads", False)) else ""
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
         fresh = ('<script>(function(){try{var r="%s";fetch("%srev.json?t="+Date.now(),{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){'
@@ -2065,6 +2126,7 @@ class Site:
         hd = hd.replace("</head>", m_head + "</head>", 1)
         top = top.replace("Skip to content</a>", "Skip to content</a>" + m_top + a_top, 1)
         isart, iscat = kw.get("kind") == "article", active in self.cats
+        self._body_ads = 'class="ad ' in body
         if self.ads_on() and (isart or title == "" or iscat):
             body = self.ads_html("top") + body
             if title == "":
@@ -2076,8 +2138,9 @@ class Site:
             if isart:
                 body += self.ads_html("article")
             body += self.ads_html("strip")
-            if any(x["kind"] == "adsense" and self.ad_visible(x) for x in self.cfg["ads"]["items"]):
-                hd = hd.replace("</head>", '<meta name="spark-adsense" content="1"></head>', 1)
+        self._body_ads = 'class="ad ' in body
+        if 'ad-adsense' in body:
+            hd = hd.replace("</head>", '<meta name="spark-adsense" content="1"></head>', 1)
         out = (hd + top + self.ticker(root)
                + f'<main id="main" data-page="{"article" if kw.get("kind") == "article" else "home" if title == "" else "other"}">{body}</main>' + self.footer(root))
         extra = m_tail + a_tail
@@ -2334,7 +2397,7 @@ class Site:
                          '<p>This story is only for members of our school. Enter your school email address: we send you a 6-digit code, and the story opens.</p>'
                          '<noscript><p>Please turn on JavaScript to sign in.</p></noscript></div>')
         else:
-            parts.append(f'<div class="body">{body_html}</div>')
+            parts.append(f'<div class="body">{self.fill_ads(body_html, a)}</div>')
 
         imgcred = ""
         if src:

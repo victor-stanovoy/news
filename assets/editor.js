@@ -2061,59 +2061,54 @@
     var contentHtml = a.content || '';
 
     function registerSparkNewsAdBlot() {
-      if (window.__sparkNewsAdBlot) return;
+      if (window.__sparkNewsAdBlot2) return;
       var BlockEmbed = window.Quill.import('blots/block/embed');
       class SparkNewsAdBlot extends BlockEmbed {
-        static create() {
+        static create(v) {
           var node = super.create();
-          node.textContent = 'Google AdSense · In-article ad';
+          var unit = typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v) ? v : '';
+          if (unit) node.setAttribute('data-unit', unit);
+          node.textContent = 'Google AdSense \u00b7 In-article ad' + (v && v.name ? ' \u00b7 ' + v.name : '');
           node.setAttribute('contenteditable', 'false');
           return node;
         }
-        static value() { return true; }
+        static value(node) { return node.getAttribute('data-unit') || true; }
       }
       SparkNewsAdBlot.blotName = 'sparknewsAd';
       SparkNewsAdBlot.tagName = 'div';
       SparkNewsAdBlot.className = 'sn-ad-editor';
       window.Quill.register(SparkNewsAdBlot, true);
-      window.__sparkNewsAdBlot = true;
+      window.__sparkNewsAdBlot2 = true;
     }
 
+    /* Insert a Google AdSense unit at the cursor. The units (name + slot ID) are set up in Settings > Advertising. */
     function insertAdPlacement() {
       if (!quill) return toast('Ad placements are available in normal articles only.', true);
       var savedRange = quill.getSelection();
       if (!savedRange) savedRange = { index: Math.max(0, quill.getLength() - 1), length: 0 };
-      var snippet = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9268583283616443"\n     crossorigin="anonymous"></script>\n<ins class="adsbygoogle"\n     style="display:block; text-align:center;"\n     data-ad-layout="in-article"\n     data-ad-format="fluid"\n     data-ad-client="ca-pub-9268583283616443"\n     data-ad-slot="4232552063"></ins>\n<script>\n     (adsbygoogle = window.adsbygoogle || []).push({});\n</script>';
-      var code = h('textarea', { class: 'input', rows: '12', readonly: true, spellcheck: 'false', style: 'width:100%;font-family:monospace;white-space:pre;resize:vertical' });
-      code.value = snippet;
-      var dlg;
-      var close = function () { if (dlg.open) dlg.close(); dlg.remove(); };
-      var copy = h('button', { class: 'btn', type: 'button', text: 'Copy code', onclick: function () {
-        var done = navigator.clipboard ? navigator.clipboard.writeText(snippet) : Promise.reject();
-        done.then(function () { toast('Ad code copied.'); }).catch(function () { code.focus(); code.select(); toast('Select and copy the code manually.'); });
-      }});
-      var insert = h('button', { class: 'btn primary', type: 'button', text: 'Insert ad at cursor', onclick: function () {
-        try {
-          registerSparkNewsAdBlot();
-          quill.insertEmbed(savedRange.index, 'sparknewsAd', true, 'user');
-          quill.setSelection(savedRange.index + 1, 0, 'silent');
-          quill.focus();
-          mark();
-          close();
-          toast('Ad placement inserted.');
-        } catch (e) {
-          toast('Could not insert the ad block: ' + (e.message || e), true);
-        }
-      }});
-      dlg = h('dialog', { class: 'small' },
-        h('header', {}, h('b', { text: 'Insert Google AdSense in-article ad' }),
-          h('button', { class: 'btn', type: 'button', text: 'Close', onclick: close })),
-        h('div', { class: 'pickerbody' },
-          h('p', { text: 'Your configured in-article ad code is ready. Insert an ad block at the cursor, or copy the complete code.' }),
-          code,
-          h('div', { class: 'btnrow' }, copy, insert)));
-      document.body.appendChild(dlg);
-      dlg.showModal();
+      sb.from('site_settings').select('data').eq('id', 1).maybeSingle().then(function (r) {
+        var ads = (r.data && r.data.data && r.data.data.ads) || (cfg.site && cfg.site.ads) || {};
+        var units = (ads.units || []).filter(function (u) { return u && u.id && u.slot; });
+        var dlg, close = function () { if (dlg.open) dlg.close(); dlg.remove(); };
+        var pick = h('select', {}, units.map(function (u) { return h('option', { value: u.id, text: (u.name || 'Unit') + '  (slot ' + u.slot + ')' }); }));
+        var insert = h('button', { class: 'btn primary', type: 'button', text: 'Insert ad at cursor', onclick: function () {
+          try {
+            registerSparkNewsAdBlot();
+            quill.insertEmbed(savedRange.index, 'sparknewsAd', units.length ? pick.value : true, 'user');
+            quill.setSelection(savedRange.index + 1, 0, 'silent');
+            quill.focus(); mark(); close(); toast('Ad placement inserted.');
+          } catch (e) { toast('Could not insert the ad block: ' + (e.message || e), true); }
+        } });
+        dlg = h('dialog', { class: 'small' },
+          h('header', {}, h('b', { text: 'Insert Google AdSense ad' }), h('button', { class: 'btn', type: 'button', text: 'Close', onclick: close })),
+          h('div', { class: 'pickerbody' },
+            units.length ? h('p', { text: 'Choose the ad unit to place at the cursor. Add or change units in Settings > Advertising.' })
+              : h('p', { text: 'No ad units are set up yet, so the site\u2019s standard in-article ad is used. To use your own units, add them in Settings > Advertising.' }),
+            units.length ? pick : null,
+            h('p', { class: 'hint', text: 'Ads show only when "Show ads" is switched on in Settings, only to visitors who allowed advertising, and not to readers who turned ads off. Takes effect after the website updates.' }),
+            h('div', { class: 'btnrow' }, insert)));
+        document.body.appendChild(dlg); dlg.showModal();
+      });
     }
 
     function buildBody() {

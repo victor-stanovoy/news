@@ -80,7 +80,38 @@
     var master = check('Show ads (nothing shows while this is off)', !!A.enabled, function () { A.enabled = master.input.checked; mark(); });
     box.appendChild(h('h3', { text: 'Advertising' }));
     box.appendChild(h('p', { class: 'hint', text: 'Banners are always labelled and sit in the flow of the page (no pop-ups). Visitors can turn ads off for the rest of the week by solving five riddles; the ads return next Monday. Takes effect after "Save settings" and "Update website". Only one ad per place on a page is shown: the first matching one in this list.' }));
-    box.appendChild(master.box); box.appendChild(list);
+    box.appendChild(master.box);
+    /* ---- AdSense units for inside articles ---- */
+    if (!Array.isArray(A.units)) A.units = [];
+    if (!A.auto || typeof A.auto !== 'object') A.auto = { unit: '', after: 3 };
+    var unitBox = h('div', { class: 'annlist' }), autoBox = h('div', {});
+    var FORMATS = [['inarticle', 'In-article (fluid, recommended inside text)'], ['auto', 'Responsive display'], ['horizontal', 'Horizontal banner'], ['rectangle', 'Rectangle']];
+    function drawUnits() {
+      unitBox.replaceChildren.apply(unitBox, A.units.map(function (u, i) {
+        return h('div', { class: 'annitem' },
+          h('div', { class: 'row2' }, field('Unit name (for you)', txt(u, 'name', 'e.g. In-article 1', 60)), field('Ad slot ID (digits from AdSense)', txt(u, 'slot', '4232552063', 20))),
+          h('div', { class: 'row2' }, field('Format', sel(u, 'format', FORMATS, 'inarticle')), field('Publisher ID (empty = the one above)', txt(u, 'client', 'ca-pub-\u2026', 40))),
+          h('div', { class: 'btnrow' }, h('button', { class: 'btn danger', type: 'button', text: 'Delete unit', onclick: function () { if (!window.confirm('Delete this unit? Articles using it will use the first remaining unit.')) return; A.units.splice(i, 1); mark(); drawUnits(); drawAuto(); } })));
+      }));
+      if (!A.units.length) unitBox.appendChild(h('p', { class: 'hint', text: 'No units yet. Until you add one, articles use the site\u2019s standard in-article unit.' }));
+    }
+    function drawAuto() {
+      var opts = [['', 'Off: only where I insert an ad in the article editor']].concat(A.units.filter(function (u) { return u.slot; }).map(function (u) { return [u.id, 'Automatically use: ' + (u.name || 'unit ' + u.slot)]; }));
+      var uSel = h('select', { onchange: function () { A.auto.unit = uSel.value; mark(); } }, opts.map(function (o) { return h('option', { value: o[0], text: o[1] }); })); uSel.value = A.auto.unit || '';
+      var n = h('input', { type: 'number', min: 1, max: 30, value: A.auto.after || 3, onchange: function () { A.auto.after = Math.max(1, Math.min(30, +n.value || 3)); mark(); } });
+      autoBox.replaceChildren(field('Automatic ad in every article (without one inserted by hand)', uSel), field('Place it after paragraph number', n, 'Articles with too few paragraphs get none.'));
+    }
+    drawUnits(); drawAuto();
+    var cl = txt(A, 'client', 'ca-pub-1234567890123456', 40);
+    box.appendChild(h('h3', { text: 'Google AdSense units inside articles' }));
+    box.appendChild(h('p', { class: 'hint', text: 'Create ad units in your AdSense account (Ads > By ad unit), then add each one here with its slot ID. In the article editor press "+ Insert ad here" and pick a unit, or let one be placed automatically.' }));
+    box.appendChild(field('Your AdSense publisher ID', cl, 'Starts with ca-pub-. Leave empty to keep the site\u2019s current one.'));
+    box.appendChild(unitBox);
+    box.appendChild(h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Add an AdSense unit', onclick: function () {
+      if (A.units.length >= 20) return; A.units.push({ id: Math.random().toString(36).slice(2, 10), name: '', slot: '', format: 'inarticle' }); mark(); drawUnits(); drawAuto(); } })));
+    box.appendChild(autoBox);
+    box.appendChild(h('h3', { text: 'Banners and other ads' }));
+    box.appendChild(list);
     box.appendChild(h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'New ad', onclick: function () {
       if (A.items.length >= 30) return;
       A.items.push({ id: Math.random().toString(36).slice(2, 10), kind: 'image', name: '', where: 'top', size: 'wide', look: 'bold', label: 'Advertisement', enabled: true, sites: ['main'] }); mark(); draw(); } })));
