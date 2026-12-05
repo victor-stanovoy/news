@@ -1536,6 +1536,46 @@ class Site:
                 html = html[:pos] + self.unit_html(au["unit"], mode) + html[pos:]
         return html
 
+    def egg_pages(self):
+        """Hidden pages for curious people (not linked, not in the sitemap, noindex): /teapot/, /coffee/, /xyzzy/."""
+        def hid(title, body):
+            return self.page(title, body, "../").replace("<head>", '<head><meta name="robots" content="noindex,nofollow,noarchive">', 1)
+
+        def js(name):
+            return f'<script src="../assets/{name}?v={asset_ver(name)}" defer></script>'
+        teapot = (
+            '<main class="wrap eggpage" id="main"><p class="egg-code" id="code" aria-hidden="true">418</p>'
+            '<h1>I&rsquo;m a teapot.</h1>'
+            '<p class="egg-lead">You asked this server for coffee. It refuses, politely and permanently, as is its right under RFC&nbsp;2324. Short and stout. Click the pot.</p>'
+            '<svg class="egg-svg" viewBox="0 0 380 250" role="img" aria-label="A square teapot beside a cup. The teapot can pour tea into the cup.">'
+            '<g class="steam" aria-hidden="true"><rect x="76" y="40" width="7" height="7"/><rect x="95" y="28" width="7" height="7"/><rect x="112" y="40" width="7" height="7"/></g>'
+            '<g id="pot"><rect class="pot-lid" x="70" y="86" width="72" height="16"/><rect class="pot-lid" x="97" y="70" width="18" height="16"/>'
+            '<rect class="pot-body" x="46" y="102" width="124" height="104"/><polygon class="pot-body" points="170,122 214,94 228,100 170,156"/>'
+            '<path class="pot-handle" d="M46 120 H16 V182 H46" fill="none"/><rect class="pot-lid" x="62" y="206" width="20" height="10"/><rect class="pot-lid" x="134" y="206" width="20" height="10"/></g>'
+            '<rect id="tea" class="tea" x="244" y="128" width="7" height="70"/>'
+            '<rect class="cup-wall" x="226" y="120" width="86" height="80" fill="none"/><path class="cup-wall" d="M312 134 H336 V172 H312" fill="none"/>'
+            '<rect id="cupfill" class="cup-fill" x="229" y="197" width="80" height="0"/><rect class="cup-wall" x="214" y="200" width="110" height="8"/>'
+            '<g id="stamp" hidden><rect class="stamp-box" x="217" y="143" width="104" height="34" transform="rotate(-8 269 160)"/><text class="stamp-txt" x="269" y="166" text-anchor="middle" transform="rotate(-8 269 160)">SPILLED</text></g></svg>'
+            '<div class="egg-btns"><button type="button" class="egg-btn primary" id="pour">Pour a cup</button><button type="button" class="egg-btn" id="order">Order a coffee instead</button>'
+            '<button type="button" class="egg-btn" id="mop" hidden>Mop</button></div>'
+            '<p class="egg-say" id="say" role="status">Press the button. The pot has been waiting since 1998.</p>'
+            '<p class="egg-meta">Cups served: <b id="cups">0</b> &middot; Status: <b>418</b> &middot; <a href="../index.html">Back to the news</a></p></main>' + js("egg-teapot.js"))
+        coffee = (
+            '<main class="wrap eggpage" id="main"><h1>Brewing your coffee&hellip;</h1><div class="egg-bar" aria-hidden="true"><i id="bar"></i></div>'
+            '<p class="egg-lead" id="cmsg" role="status">Grinding beans&hellip; heating water&hellip;</p>'
+            '<p class="egg-meta"><a href="../teapot/">Skip to the part where it fails</a></p></main>'
+            '<script>(function(){var b=document.getElementById("bar"),m=document.getElementById("cmsg"),n=0,t=["Grinding beans\u2026 heating water\u2026","Frothing the milk\u2026 judging your order\u2026","99%\u2026","418 I\u2019m a teapot. Redirecting you to the one who can help."];'
+            'var r=matchMedia("(prefers-reduced-motion: reduce)").matches;function step(){n++;b.style.width=Math.min(99,n*33)+"%";m.textContent=t[Math.min(n,3)];'
+            'if(n>=3){setTimeout(function(){location.href="../teapot/"},r?600:1500)}else setTimeout(step,r?400:1100)}setTimeout(step,500)})()</script>')
+        xyzzy = (
+            '<main class="wrap eggpage" id="main"><h1>xyzzy</h1><p class="egg-lead">A hollow voice says &ldquo;Fool.&rdquo; Then it hands you a very small adventure.</p>'
+            '<div class="egg-term" id="term" aria-live="polite"></div>'
+            '<form id="cmdform" class="egg-cmd" autocomplete="off"><label for="cmd">&gt;</label><input id="cmd" type="text" maxlength="60" autocapitalize="off" spellcheck="false" aria-label="Type a command"><button class="egg-btn primary" type="submit">Go</button></form>'
+            '<p class="egg-meta"><a href="../index.html">Back to the news</a></p></main>' + js("egg-xyzzy.js"))
+        humans = ("/* TEAM */\nChief Executive Beverage Officer: the teapot (see /teapot/)\nWriters, editors, stubborn people: the SparkNews newsroom\nLocation: Vienna, where the coffee is a lifestyle and the tram is a personality\n\n"
+                  "/* THANKS */\nEveryone who read the terms and conditions.\nThe pigeon, who denies everything.\n\n/* SITE */\nBuilt by hand, one tiny static page at a time.\nPowered by tea. Nothing here is tracked.\nTry: the Konami code, or typing \"extra\" anywhere. Or /xyzzy/.\n")
+        return {"teapot/index.html": hid("418 I'm a teapot", teapot), "coffee/index.html": hid("Brewing coffee", coffee), "xyzzy/index.html": hid("xyzzy", xyzzy), "humans.txt": humans}
+
     def school_on(self):
         sa = self.cfg.get("school_access") or {}
         return not self.locked() and bool(sa.get("enabled")) and bool(sa.get("domains")) and bool(db_settings(self.cfg)[0])
@@ -2095,13 +2135,14 @@ class Site:
             if any(a.translations for a in self.arts):
                 data["i18n"]["tr"] = True
         ads_tag = f'<script src="{root}assets/ads.js?v={asset_ver("ads.js")}" data-rev="{BUILD_REV}" defer></script>' if (self.ads_on() or getattr(self, "_body_ads", False)) else ""
+        eggs_tag = '' if self.embed else f'<script src="{root}assets/eggs.js?v={asset_ver("eggs.js")}" defer></script>'
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
         fresh = ('<script>(function(){try{var r="%s";fetch("%srev.json?t="+Date.now(),{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){'
                  'if(!j||!j.rev||j.rev===r)return;var k="sn-rev-"+j.rev;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");'
                  'fetch(location.href,{cache:"reload"}).then(function(){location.reload()},function(){})}).catch(function(){})}catch(e){}})()</script>') % (BUILD_REV, root)
         return (fresh + f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
-                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons + ads_tag
+                f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons + ads_tag + eggs_tag
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
 
@@ -2772,6 +2813,10 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
             lt = site.llms_txt(redirects)
             if lt: (out / "llms.txt").write_text(lt, encoding="utf-8")
     w("robots.txt", site.robots())
+    if not site.embed and not site.locked():
+        for pth, body in site.egg_pages().items():
+            (out / pth).parent.mkdir(parents=True, exist_ok=True)
+            w(pth, body)
     w("rev.json", json.dumps({"rev": BUILD_REV}))
     if not site.embed:
         # ads.txt tells ad networks which seller may sell this site's ad space (AdSense asks for it); only the main site, at the root

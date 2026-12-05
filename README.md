@@ -487,3 +487,12 @@ In-article units follow the same rules as all ads: they show only when "Show ads
 
 
 **ads.txt:** the main site publishes `/ads.txt` automatically (`google.com, pub-…, DIRECT, f08c47fec0942fa0`), using the publisher ID from Settings > Advertising, or the site's original one.
+
+## Easter eggs
+
+For curious readers (nothing stores or tracks anything; reduced-motion visitors get no animation):
+- **/teapot/**: HTTP 418 "I'm a teapot". Click to pour tea; the cup overflows eventually. **/coffee/** pretends to brew coffee and ends up at the teapot.
+- **/xyzzy/**: a tiny text adventure ("The Newsroom at 3 a.m."); the goal is to get the sleeping editor something hot.
+- **/humans.txt**: the credits, written in the usual "humans.txt" style.
+- **Konami code** on any page: a shower of accent-coloured squares. **Typing "extra"** shows a made-up headline; typing "spark", "tea", "coffee", "teapot", "xyzzy", "sudo" and a few others gives a small reply. **Five quick clicks on the logo**, **three clicks on the TM sign in the footer**, and a **late-night greeting** (once per tab, between midnight and 5) also do something. The browser console has a note too.
+- The hidden pages are not linked, not in the sitemap and marked noindex. Everything lives in `assets/eggs.js`, `assets/egg-teapot.js`, `assets/egg-xyzzy.js` and `Site.egg_pages()` in `build.py`; edit the headline list in `eggs.js` to add your own.
