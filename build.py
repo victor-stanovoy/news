@@ -2773,6 +2773,10 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
             if lt: (out / "llms.txt").write_text(lt, encoding="utf-8")
     w("robots.txt", site.robots())
     w("rev.json", json.dumps({"rev": BUILD_REV}))
+    if not site.embed:
+        # ads.txt tells ad networks which seller may sell this site's ad space (AdSense asks for it); only the main site, at the root
+        pub = ((cfg.get("ads") or {}).get("client") or Site.LEGACY_UNIT["client"]).replace("ca-", "", 1)
+        w("ads.txt", f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n")
     (out / "settings").mkdir()
     w("settings/index.html", site.settings_page())
     if not site.embed and not site.locked() and db_settings(cfg)[0]:

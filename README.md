@@ -484,3 +484,6 @@ Google AdSense loads only after the visitor allows "Advertising" in the privacy 
 **Settings > Advertising > Google AdSense units inside articles:** enter your publisher ID, then add each ad unit from your AdSense account (name, slot ID, format; a unit may have its own publisher ID). In the article editor press **+ Insert ad here**, choose a unit and it is placed at the cursor; use as many as you like. Optionally pick one unit to be placed **automatically** after paragraph N of every article that has no ad inserted by hand (short articles get none). Articles that already contain an ad block without a chosen unit keep working: they use the first unit, or the site's original in-article unit while advertising has never been configured.
 
 In-article units follow the same rules as all ads: they show only when "Show ads" is on, only after the visitor allowed "Advertising" (Google is asked for an ad only then), never to readers who turned ads off with the riddles, are hidden when Google has no ad to show, and appear labelled "Advertisement". The Google script tag in each page head (needed for AdSense to verify the site) is unchanged and requests no ads by itself.
+
+
+**ads.txt:** the main site publishes `/ads.txt` automatically (`google.com, pub-…, DIRECT, f08c47fec0942fa0`), using the publisher ID from Settings > Advertising, or the site's original one.
