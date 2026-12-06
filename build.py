@@ -63,6 +63,10 @@ DEFAULT_CONFIG = {
     "about_page": {"lead": "", "body": "", "image": ""},
     "official_languages": [],          # [{"name": "English", "native": "English"}]: the languages the organisation officially works in
     "school_access": {"enabled": False, "domains": [], "prefixes": []},   # who may open "School only" articles and the school archive (a code is emailed to the address)
+    "eggs": {"enabled": True, "humans": {"intro": "We are a small newsroom with a large teapot.", "thanks": ["Everyone who read the terms and conditions.", "The pigeon, who denies everything.", "Whoever keeps refilling the good tea."],
+                                          "team": [{"name": "The Teapot", "role": "Chief Executive Beverage Officer", "fun": "Has refused coffee since 1998."},
+                                                   {"name": "The Pigeon", "role": "Head of Denials", "fun": "Denies everything, on principle and on the record."}]},
+             "headlines": [], "words": []},   # easter eggs; the team list and your own secret words are edited in Settings > Easter eggs
     "ads": {"enabled": False, "items": [], "units": [], "auto": {"unit": "", "after": 3}},   # advertising banners (image, GIF/video, text, Google AdSense); off by default (editor, Settings > Advertising)
     "site_i18n": {},                   # {"English text": [ar, zh, fr, ru, es, de]}: texts translated from Settings > Translate everything
     "portfolio": {"enabled": False, "title": "", "tagline": "", "intro": "", "stats": [], "highlights": [], "milestones": [], "cta_text": "", "cta_link": ""},
@@ -713,6 +717,18 @@ def clean_settings(d):
     if isinstance(d.get("official_languages"), list):
         out["official_languages"] = [{"name": _str(x.get("name"), 40), "native": _str(x.get("native"), 40)}
                                      for x in d["official_languages"][:40] if isinstance(x, dict) and _str(x.get("name"), 40)]
+    if isinstance(d.get("eggs"), dict):
+        e = d["eggs"]; hm = e.get("humans") if isinstance(e.get("humans"), dict) else {}
+        team = [{"name": _str(x.get("name") or "", 60), "role": _str(x.get("role") or "", 80), "fun": _str(x.get("fun") or "", 200)}
+                for x in (hm.get("team") if isinstance(hm.get("team"), list) else [])[:40] if isinstance(x, dict) and (x.get("name") or "").strip()]
+        thanks = [_str(x, 160) for x in (hm.get("thanks") if isinstance(hm.get("thanks"), list) else [])[:40] if isinstance(x, str) and x.strip()]
+        words = []
+        for x in (e.get("words") if isinstance(e.get("words"), list) else [])[:40]:
+            if not isinstance(x, dict): continue
+            w = re.sub(r"[^a-z0-9]", "", str(x.get("word") or "").lower())[:16]; rp = _str(x.get("reply") or "", 220); lk = _str(x.get("link") or "", 200)
+            if len(w) >= 3 and rp: words.append({"word": w, "reply": rp, "link": lk if re.fullmatch(r"(https://[^\s\"'<>]+|[a-z0-9][a-z0-9/_-]*/?)", lk) else ""})
+        out["eggs"] = {"enabled": e.get("enabled") is not False, "humans": {"intro": _str(hm.get("intro") or "", 300), "team": team, "thanks": thanks},
+                       "headlines": [_str(x, 140) for x in (e.get("headlines") if isinstance(e.get("headlines"), list) else [])[:80] if isinstance(x, str) and x.strip()], "words": words}
     if isinstance(d.get("ads"), dict):
         items = []
         for x in (d["ads"].get("items") if isinstance(d["ads"].get("items"), list) else [])[:30]:
@@ -1572,9 +1588,46 @@ class Site:
             '<div class="egg-term" id="term" aria-live="polite"></div>'
             '<form id="cmdform" class="egg-cmd" autocomplete="off"><label for="cmd">&gt;</label><input id="cmd" type="text" maxlength="60" autocapitalize="off" spellcheck="false" aria-label="Type a command"><button class="egg-btn primary" type="submit">Go</button></form>'
             '<p class="egg-meta"><a href="../index.html">Back to the news</a></p></main>' + js("egg-xyzzy.js"))
-        humans = ("/* TEAM */\nChief Executive Beverage Officer: the teapot (see /teapot/)\nWriters, editors, stubborn people: the SparkNews newsroom\nLocation: Vienna, where the coffee is a lifestyle and the tram is a personality\n\n"
-                  "/* THANKS */\nEveryone who read the terms and conditions.\nThe pigeon, who denies everything.\n\n/* SITE */\nBuilt by hand, one tiny static page at a time.\nPowered by tea. Nothing here is tracked.\nTry: the Konami code, or typing \"extra\" anywhere. Or /xyzzy/.\n")
-        return {"teapot/index.html": hid("418 I'm a teapot", teapot), "coffee/index.html": hid("Brewing coffee", coffee), "xyzzy/index.html": hid("xyzzy", xyzzy), "humans.txt": humans}
+        typo = ('<main class="wrap eggpage" id="main"><h1>Typo Hunt</h1><p class="egg-lead">Every headline hides exactly one misspelled word. Click it before the presses roll. Ten headlines, nine seconds each.</p>'
+                '<div class="egg-btns"><button type="button" class="egg-btn primary" id="typo-go">Start the hunt</button></div><div id="typo" class="typo" aria-live="polite"></div>'
+                '<p class="egg-meta"><a href="../secrets/">All secrets</a> &middot; <a href="../index.html">Back to the news</a></p></main>' + js("egg-typo.js"))
+        slot = ('<main class="wrap eggpage" id="main"><h1>The Headline Machine</h1><p class="egg-lead">Pull the lever. Three reels write the news. Hold the reels you like, spin the rest, then print.</p>'
+                '<div class="slot"><div class="reel" id="reel0" aria-live="off"></div><div class="reel" id="reel1" aria-live="off"></div><div class="reel" id="reel2" aria-live="off"></div></div>'
+                '<div class="egg-btns"><button type="button" class="egg-btn" id="hold0" aria-pressed="false">Hold 1</button><button type="button" class="egg-btn" id="hold1" aria-pressed="false">Hold 2</button><button type="button" class="egg-btn" id="hold2" aria-pressed="false">Hold 3</button></div>'
+                '<p class="slot-out" id="slotout" aria-live="polite"></p>'
+                '<div class="egg-btns"><button type="button" class="egg-btn primary" id="spin">Spin</button><button type="button" class="egg-btn" id="print">Print and copy</button></div>'
+                '<p class="egg-say" id="slotmsg" role="status">Three of a kind wins. It almost never does.</p>'
+                '<p class="egg-meta"><a href="../secrets/">All secrets</a> &middot; <a href="../index.html">Back to the news</a></p></main>' + js("egg-slot.js"))
+        press = ('<main class="wrap eggpage" id="main"><h1>Stop the Presses</h1><p class="egg-lead">A marker slides across the page. Stop it inside the red deadline zone, with the button or the space bar. Six editions; the zone shrinks and the marker speeds up.</p>'
+                 '<div class="track" id="track" aria-hidden="true"><i class="zone" id="zone"></i><i class="mark" id="mark"></i></div>'
+                 '<p class="egg-meta" id="pinfo">Ready when you are.</p>'
+                 '<div class="egg-btns"><button type="button" class="egg-btn primary" id="stop">Start the first edition</button></div>'
+                 '<p class="egg-say" id="pmsg" role="status">Timing is everything. Also deadlines.</p>'
+                 '<p class="egg-meta"><a href="../secrets/">All secrets</a> &middot; <a href="../index.html">Back to the news</a></p></main>' + js("egg-presses.js"))
+        cards = [("teapot/", "The Teapot", "Error 418. Pour a cup. Mop up."), ("xyzzy/", "xyzzy", "A tiny text adventure in the newsroom at 3 a.m."),
+                 ("typo-hunt/", "Typo Hunt", "Find the misspelled word before the presses roll."), ("headline-machine/", "The Headline Machine", "A slot machine that writes the news."),
+                 ("stop-the-presses/", "Stop the Presses", "A timing game with ranks and a deadline."), ("coffee/", "Coffee", "Please wait while we brew. (We will fail.)"),
+                 ("humans.txt", "humans.txt", "The people behind the site, as a plain text file.")]
+        hub = ('<main class="wrap eggpage" id="main"><h1>The secrets page</h1><p class="egg-lead">You found it. There is no map, only this list. Other tricks exist: try the Konami code, five fast clicks on the logo, or typing certain words anywhere. Nothing here is tracked or stored.</p>'
+               '<ul class="egg-hub">' + "".join(f'<li><a href="../{u}"><b>{esc(t)}</b><span>{esc(d)}</span></a></li>' for u, t, d in cards) + '</ul>'
+               '<p class="egg-meta"><a href="../index.html">Back to the news</a></p></main>')
+        return {"teapot/index.html": hid("418 I'm a teapot", teapot), "coffee/index.html": hid("Brewing coffee", coffee), "xyzzy/index.html": hid("xyzzy", xyzzy),
+                "typo-hunt/index.html": hid("Typo Hunt", typo), "headline-machine/index.html": hid("The Headline Machine", slot), "stop-the-presses/index.html": hid("Stop the Presses", press),
+                "secrets/index.html": hid("Secrets", hub), "humans.txt": self.humans_txt(),
+                "assets/eggs-data.json": json.dumps({"headlines": self.cfg["eggs"]["headlines"], "words": self.cfg["eggs"]["words"]}, ensure_ascii=False)}
+
+    def humans_txt(self):
+        e = self.cfg["eggs"]; h = e["humans"]; name = self.cfg.get("site_name") or "SparkNews"
+        out = ["/* TEAM */"]
+        for m in h["team"]:
+            out.append(f'{m["role"] + ": " if m["role"] else ""}{m["name"]}')
+            if m["fun"]: out.append(f'Fun fact: {m["fun"]}')
+            out.append("")
+        if not h["team"]: out += [f"The {name} newsroom", ""]
+        if h["intro"]: out = [h["intro"], ""] + out
+        if h["thanks"]: out += ["/* THANKS */"] + h["thanks"] + [""]
+        out += ["/* SITE */", "Built by hand, one tiny static page at a time.", "Powered by tea. Nothing here is tracked.", "Secrets: /secrets/ (shh)"]
+        return "\n".join(out) + "\n"
 
     def school_on(self):
         sa = self.cfg.get("school_access") or {}
@@ -2135,7 +2188,7 @@ class Site:
             if any(a.translations for a in self.arts):
                 data["i18n"]["tr"] = True
         ads_tag = f'<script src="{root}assets/ads.js?v={asset_ver("ads.js")}" data-rev="{BUILD_REV}" defer></script>' if (self.ads_on() or getattr(self, "_body_ads", False)) else ""
-        eggs_tag = '' if self.embed else f'<script src="{root}assets/eggs.js?v={asset_ver("eggs.js")}" defer></script>'
+        eggs_tag = '' if self.embed or not self.cfg["eggs"]["enabled"] else f'<script src="{root}assets/eggs.js?v={asset_ver("eggs.js")}" defer></script>'
         blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
         cons = "" if self.locked() else f'<script src="{root}assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
         fresh = ('<script>(function(){try{var r="%s";fetch("%srev.json?t="+Date.now(),{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){'
@@ -2780,7 +2833,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
@@ -2813,7 +2866,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
             lt = site.llms_txt(redirects)
             if lt: (out / "llms.txt").write_text(lt, encoding="utf-8")
     w("robots.txt", site.robots())
-    if not site.embed and not site.locked():
+    if not site.embed and not site.locked() and cfg["eggs"]["enabled"]:
         for pth, body in site.egg_pages().items():
             (out / pth).parent.mkdir(parents=True, exist_ok=True)
             w(pth, body)

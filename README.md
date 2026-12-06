@@ -490,9 +490,10 @@ In-article units follow the same rules as all ads: they show only when "Show ads
 
 ## Easter eggs
 
-For curious readers (nothing stores or tracks anything; reduced-motion visitors get no animation):
-- **/teapot/**: HTTP 418 "I'm a teapot". Click to pour tea; the cup overflows eventually. **/coffee/** pretends to brew coffee and ends up at the teapot.
-- **/xyzzy/**: a tiny text adventure ("The Newsroom at 3 a.m."); the goal is to get the sleeping editor something hot.
-- **/humans.txt**: the credits, written in the usual "humans.txt" style.
-- **Konami code** on any page: a shower of accent-coloured squares. **Typing "extra"** shows a made-up headline; typing "spark", "tea", "coffee", "teapot", "xyzzy", "sudo" and a few others gives a small reply. **Five quick clicks on the logo**, **three clicks on the TM sign in the footer**, and a **late-night greeting** (once per tab, between midnight and 5) also do something. The browser console has a note too.
-- The hidden pages are not linked, not in the sitemap and marked noindex. Everything lives in `assets/eggs.js`, `assets/egg-teapot.js`, `assets/egg-xyzzy.js` and `Site.egg_pages()` in `build.py`; edit the headline list in `eggs.js` to add your own.
+For curious readers (nothing stores or tracks anything; reduced-motion visitors get no animation). **/secrets/** lists them all.
+- **/teapot/** (HTTP 418, pour tea, the cup overflows), **/coffee/** (brews, then fails to the teapot), **/xyzzy/** (a tiny text adventure; the goal is to get the sleeping editor something hot).
+- **/typo-hunt/**: ten headlines, one misspelled word each, nine seconds apiece, with a rank at the end. **/headline-machine/**: a three-reel slot machine that writes headlines (hold reels, print and copy, jackpot on three of a kind). **/stop-the-presses/**: a timing game; the deadline zone shrinks each edition.
+- **/humans.txt** is generated from **Settings > Easter eggs** (opening line, team members with role and fun fact, thanks). The same panel holds your own "extra" headlines and secret words (type a word anywhere, get your message, optionally a link). It also has the master switch: off removes every hidden page and script.
+- Konami code (secret edition shower), typing "extra", "secrets", "typos", "slots", "presses", "tea" and others, five quick clicks on the logo, three on the trademark sign, a changing tab title when you switch away, a pixel pigeon that walks by after 90 s of idling, a toast at the bottom of long pages.
+- Run `supabase/run-once-ads.sql` again once so the editor may save the `eggs` setting.
+- The hidden pages are not linked, not in the sitemap and noindex. Code: `assets/eggs.js`, `assets/egg-*.js`, `assets/eggs-editor.js`, `Site.egg_pages()` in `build.py`.

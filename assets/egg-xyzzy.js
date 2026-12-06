@@ -12,7 +12,7 @@
   var NAMES = { mug: 'a mug', pen: 'a red pen', kettle: 'a hot kettle', teabag: 'a tea bag', tea: 'a cup of tea' };
   var ALIAS = { 'tea bag': 'teabag', bag: 'teabag', 'red pen': 'pen', cup: 'mug', 'hot kettle': 'kettle', 'cup of tea': 'tea' };
   var here = 'news', inv = [], pigeon = false, won = false, moves = 0;
-  function p(t, cls) { var e = document.createElement('p'); if (cls) e.className = cls; e.textContent = t; out.appendChild(e); out.scrollTop = out.scrollHeight; window.scrollTo(0, document.body.scrollHeight); }
+  function p(t, cls) { var e = document.createElement('p'); if (cls) e.className = cls; e.textContent = t; out.appendChild(e); out.scrollTop = out.scrollHeight; }
   function look() { var r = R[here]; p(r.n.toUpperCase(), 'h'); p(r.d); var it = (r.items || []).map(function (i) { return NAMES[i]; }); if (here === 'archive' && !pigeon) it.push('a very suspicious pigeon'); if (it.length) p('You see: ' + it.join(', ') + '.'); }
   function id(w) { w = (w || '').trim(); return ALIAS[w] || w; }
   function take(w) {
@@ -79,5 +79,5 @@
     }
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); var v = inp.value; inp.value = ''; run(v); });
-  p('THE NEWSROOM AT 3 A.M.', 'h'); p('A tiny text adventure. Type “help” if you need it.'); look(); inp.focus();
+  p('THE NEWSROOM AT 3 A.M.', 'h'); p('A tiny text adventure. Type “help” if you need it.'); look(); inp.focus({ preventScroll: true });
 })();

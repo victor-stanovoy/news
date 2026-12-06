@@ -987,3 +987,23 @@ a.ad-media img,a.ad-media video{pointer-events:auto}
 .egg-cmd{display:flex;gap:8px;margin:10px 0}.egg-cmd label{display:flex;align-items:center;font:800 20px ui-monospace,monospace;padding:0 4px}
 .egg-cmd input{flex:1;min-width:0;font:16px ui-monospace,Menlo,monospace;padding:10px 12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
 @media (prefers-reduced-motion:reduce){.steam rect,.eggwobble,.shake{animation:none}.tea.flow,#pot,.cup-fill{transition:none}}
+/* easter eggs v2: games, hub, pigeon */
+.egg-hub{list-style:none;margin:26px auto;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;text-align:left}
+.egg-hub a{display:block;height:100%;padding:16px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none}
+.egg-hub a:hover,.egg-hub a:focus-visible{background:var(--soft);border-color:var(--accent)}
+.egg-hub b{display:block;font-size:18px;margin-bottom:4px}.egg-hub span{font-size:14px;color:var(--muted)}
+.typo{margin:22px 0}.typo-head{font-size:clamp(20px,4vw,28px);font-weight:800;line-height:1.4;letter-spacing:-.4px;margin:18px 0}
+.typo-w{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dotted transparent;padding:0 2px;cursor:pointer;border-radius:0}
+.typo-w:hover,.typo-w:focus-visible{border-bottom-color:var(--accent);outline:none;background:var(--soft)}
+.typo-w.ok{background:#1f8a4c;color:#fff}.typo-w.no{background:var(--accent);color:#fff}
+.slot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:22px 0 14px}
+.reel{border:2px solid var(--ink);min-height:96px;display:flex;align-items:center;justify-content:center;padding:10px;font-weight:800;font-size:clamp(14px,3.2vw,20px);background:var(--soft)}
+.egg-btn.on,.egg-btn[aria-pressed=true]{background:var(--ink);color:var(--bg,#fff)}
+.slot-out{font-size:clamp(18px,3.6vw,26px);font-weight:800;margin:20px 0;min-height:2.6em;letter-spacing:-.3px}.slot-out.jack{color:var(--accent)}
+.track{position:relative;height:56px;border:2px solid var(--ink);margin:26px 0 12px;background:var(--soft)}
+.track .zone{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.85}
+.track .mark{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;background:var(--ink)}
+.eggpigeon{position:fixed;bottom:0;left:-50px;z-index:60;background:transparent;border:0;padding:0;cursor:pointer;animation:eggwalk 16s linear forwards}
+.eggpigeon svg{display:block;animation:eggbob .4s steps(2) infinite}
+@keyframes eggwalk{to{left:calc(100% + 50px)}}@keyframes eggbob{50%{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.eggpigeon{display:none}}
