@@ -497,3 +497,5 @@ For curious readers (nothing stores or tracks anything; reduced-motion visitors 
 - Konami code (secret edition shower), typing "extra", "secrets", "typos", "slots", "presses", "tea" and others, five quick clicks on the logo, three on the trademark sign, a changing tab title when you switch away, a pixel pigeon that walks by after 90 s of idling, a toast at the bottom of long pages.
 - Run `supabase/run-once-ads.sql` again once so the editor may save the `eggs` setting.
 - The hidden pages are not linked, not in the sitemap and noindex. Code: `assets/eggs.js`, `assets/egg-*.js`, `assets/eggs-editor.js`, `Site.egg_pages()` in `build.py`.
+
+**Advertising in the cookie banner is required.** The Advertising row is always on and cannot be switched off (when the site has AdSense); "Required only" and "Save choices" keep it on. The consent version was raised to 2, so every visitor sees the banner again and must choose once more. Visitors can still pause ads for a week by solving the riddles.
