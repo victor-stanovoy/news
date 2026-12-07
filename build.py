@@ -1599,7 +1599,7 @@ class Site:
                 '<p class="egg-say" id="slotmsg" role="status">Three of a kind wins. It almost never does.</p>'
                 '<p class="egg-meta"><a href="../secrets/">All secrets</a> &middot; <a href="../index.html">Back to the news</a></p></main>' + js("egg-slot.js"))
         press = ('<main class="wrap eggpage" id="main"><h1>Stop the Presses</h1><p class="egg-lead">A marker slides across the page. Stop it inside the red deadline zone, with the button or the space bar. Six editions; the zone shrinks and the marker speeds up.</p>'
-                 '<div class="track" id="track" aria-hidden="true"><i class="zone" id="zone"></i><i class="mark" id="mark"></i></div>'
+                 '<div class="ptrack" id="track" aria-hidden="true"><i class="zone" id="zone"></i><i class="mark" id="mark"></i></div>'
                  '<p class="egg-meta" id="pinfo">Ready when you are.</p>'
                  '<div class="egg-btns"><button type="button" class="egg-btn primary" id="stop">Start the first edition</button></div>'
                  '<p class="egg-say" id="pmsg" role="status">Timing is everything. Also deadlines.</p>'
