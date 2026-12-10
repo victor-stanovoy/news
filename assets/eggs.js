@@ -28,24 +28,21 @@
     'Houseplant given three weeks of attention; survives out of spite'
   ];
   var QUIPS = {
-    spark: ['✦ Spark!', 'A spark, you say. We do like a good ignition.', 'You typed “spark”. The newsroom is now 3% more excited.'],
-    tea: ['Did someone say tea? Try /teapot/. It is the only honest server on the internet.'],
     teapot: ['Short and stout. See /teapot/.'],
     coffee: ['Coffee? We tried. The server said 418. See /coffee/.'],
     pigeon: ['The pigeon denies everything.'],
     sachertorte: ['With whipped cream, please. “Mit Schlag.”'],
     schnitzel: ['Veal, pork, or just very flat? The newsroom is divided.'],
-    sudo: ['You are not in the sudoers file. This incident will be reported to the editor.'],
-    hello: ['Hello! Please do not feed the headlines.'],
-    '42': ['The answer. Now someone find the question.']
+    spark: ['✦ Spark!']
   };
 
   function toast(msg, href, ms) {
     var t = document.querySelector('.eggtoast'); if (t) t.remove();
     t = document.createElement('div'); t.className = 'eggtoast'; t.setAttribute('role', 'status');
     if (href) { var a = document.createElement('a'); a.href = /^https:\/\//.test(href) ? href : ROOT + href.replace(/^\//, ''); a.textContent = msg; t.appendChild(a); } else t.textContent = msg;
+    t.addEventListener('click', function (e) { if (!e.target.closest('a')) t.classList.remove('on'); });
     document.body.appendChild(t); requestAnimationFrame(function () { t.classList.add('on'); });
-    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 400); }, ms || 4200);
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 400); }, ms || 3200);
   }
   /* the team's own headlines and secret words (Settings > Easter eggs), fetched once, only when someone types */
   var DATA = null, asked = false;
@@ -59,7 +56,7 @@
 
   /* squares of the site's accent colour rain down (no gradients, no libraries) */
   function shower(msg) {
-    toast(msg, '', 5200);
+    toast(msg, '', 3800);
     if (reduce) return;
     var c = document.createElement('canvas'); c.className = 'eggcanvas'; c.setAttribute('aria-hidden', 'true');
     var W = c.width = innerWidth, H = c.height = innerHeight; document.body.appendChild(c);
@@ -87,16 +84,16 @@
     if (e.key && e.key.length === 1) {
       load();
       typed = (typed + e.key.toLowerCase()).slice(-12);
-      if (/xyzzy$/.test(typed)) { typed = ''; toast('A hollow voice says “Fool.”… unless you try /xyzzy/.', 'xyzzy/', 5200); return; }
-      if (/extra$/.test(typed)) { typed = ''; toast('✦ Just in: ' + pick(HEAD), '', 6000); return; }
-      if (/(secrets|games|eggs)$/.test(typed)) { typed = ''; toast('✦ There is a list of every secret. Shh.', 'secrets/', 6000); return; }
-      if (/(typo|typos)$/.test(typed)) { typed = ''; toast('Typo Hunt: find the wrong word.', 'typo-hunt/', 5200); return; }
-      if (/(slots|jackpot)$/.test(typed)) { typed = ''; toast('The Headline Machine is open.', 'headline-machine/', 5200); return; }
-      if (/presses$/.test(typed)) { typed = ''; toast('STOP THE PRESSES!', 'stop-the-presses/', 5200); return; }
-      if (DATA && DATA.words) for (var j = 0; j < DATA.words.length; j++) { var cw = DATA.words[j]; if (typed.slice(-cw.word.length) === cw.word) { typed = ''; toast(cw.reply, cw.link || '', 6000); return; } }
-      if (/teapot$/.test(typed)) { typed = ''; toast(pick(QUIPS.teapot), 'teapot/', 5200); return; }
-      if (/coffee$/.test(typed)) { typed = ''; toast(pick(QUIPS.coffee), 'coffee/', 5200); return; }
-      for (var k in QUIPS) if (k !== 'teapot' && k !== 'coffee' && typed.slice(-k.length) === k) { typed = ''; toast(pick(QUIPS[k]), k === 'tea' ? 'teapot/' : '', 4600); return; }
+      if (/xyzzy$/.test(typed)) { typed = ''; toast('A hollow voice says “Fool.”… unless you try /xyzzy/.', 'xyzzy/', 3800); return; }
+      if (/extra$/.test(typed)) { typed = ''; toast('✦ Just in: ' + pick(HEAD), '', 4200); return; }
+      if (/(secrets|games|eggs)$/.test(typed)) { typed = ''; toast('✦ There is a list of every secret. Shh.', 'secrets/', 4200); return; }
+      if (/(typo|typos)$/.test(typed)) { typed = ''; toast('Typo Hunt: find the wrong word.', 'typo-hunt/', 3800); return; }
+      if (/(slots|jackpot)$/.test(typed)) { typed = ''; toast('The Headline Machine is open.', 'headline-machine/', 3800); return; }
+      if (/presses$/.test(typed)) { typed = ''; toast('STOP THE PRESSES!', 'stop-the-presses/', 3800); return; }
+      if (DATA && DATA.words) for (var j = 0; j < DATA.words.length; j++) { var cw = DATA.words[j]; if (typed.slice(-cw.word.length) === cw.word) { typed = ''; toast(cw.reply, cw.link || '', 4200); return; } }
+      if (/teapot$/.test(typed)) { typed = ''; toast(pick(QUIPS.teapot), 'teapot/', 3800); return; }
+      if (/coffee$/.test(typed)) { typed = ''; toast(pick(QUIPS.coffee), 'coffee/', 3800); return; }
+      for (var k in QUIPS) if (k !== 'teapot' && k !== 'coffee' && typed.slice(-k.length) === k) { typed = ''; toast(pick(QUIPS[k]), '', 3200); return; }
     }
   });
 
@@ -122,34 +119,6 @@
     var now = Date.now(); tc = now - tt < 1200 ? tc + 1 : 1; tt = now;
     if (tc >= 3) { tc = 0; toast('™: trademark pending in several imaginary countries.', '', 4800); }
   });
-
-  /* 5. late-night greeting, once per tab */
-  try {
-    var hr = new Date().getHours();
-    if (hr < 5 && !sessionStorage.getItem('sn-owl')) { sessionStorage.setItem('sn-owl', '1'); setTimeout(function () { toast('Still up? The news will keep. So will the tea.', 'teapot/', 6000); }, 2500); }
-  } catch (e) { /* storage blocked: no greeting */ }
-
-  /* 6. whimsy: the tab misses you, a pigeon wanders by when you are idle, and the bottom of the page is acknowledged */
-  var title = document.title, away = 0;
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { title = document.title; away = Date.now(); document.title = pick(['Come back! The headlines miss you ✦', 'Psst. The pigeon is reading your tab.', '✦ Breaking: you left']); }
-    else { document.title = title; if (away && Date.now() - away > 20000) toast('Welcome back. You missed nothing. (You missed a pigeon.)', '', 3600); away = 0; }
-  });
-  var bottomDone = false;
-  addEventListener('scroll', function () {
-    if (bottomDone || document.documentElement.scrollHeight < innerHeight * 2.2) return;
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { bottomDone = true; toast('You reached the bottom. There is nothing here but pride.', '', 4200); }
-  }, { passive: true });
-  var idle = 0, pig = null;
-  function pigeon() {
-    if (reduce || pig || document.hidden) return;
-    pig = document.createElement('button'); pig.type = 'button'; pig.className = 'eggpigeon'; pig.setAttribute('aria-label', 'A pigeon walks across the page. Click to ask it a question.');
-    pig.innerHTML = '<svg viewBox="0 0 16 14" width="36" height="32" aria-hidden="true" shape-rendering="crispEdges"><rect x="9" y="1" width="5" height="4" fill="#8a94a6"/><rect x="13" y="2" width="2" height="1" fill="#e0a020"/><rect x="11" y="2" width="1" height="1" fill="#111"/><rect x="2" y="4" width="9" height="6" fill="#8a94a6"/><rect x="0" y="5" width="3" height="3" fill="#6b7587"/><rect x="5" y="5" width="4" height="3" fill="#aab3c2"/><rect x="10" y="3" width="2" height="2" fill="#3c8d6e"/><rect class="l1" x="5" y="10" width="1" height="3" fill="#e0a020"/><rect class="l2" x="8" y="10" width="1" height="3" fill="#e0a020"/></svg>';
-    pig.onclick = function () { toast(pick(['I deny everything.', 'I was never here.', 'The crumbs? Not mine.', 'No comment. (Coo.)']), '', 3600); };
-    document.body.appendChild(pig); setTimeout(function () { if (pig) { pig.remove(); pig = null; } }, 16000);
-  }
-  function wake() { clearTimeout(idle); idle = setTimeout(pigeon, 90000); }
-  ['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(function (ev) { addEventListener(ev, wake, { passive: true }); }); wake();
 
   /* 7. a note for people who open the console */
   try {

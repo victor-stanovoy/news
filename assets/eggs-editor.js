@@ -52,7 +52,7 @@
     box.appendChild(h('h4', { text: 'Secret words' }));
     box.appendChild(words);
     box.appendChild(h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Add a secret word', onclick: function () { if (E.words.length >= 40) return; E.words.push({ word: '', reply: '', link: '' }); mark(); drawWords(); } })));
-    box.appendChild(h('p', { class: 'hint', text: 'Built in already: the Konami code, typing "extra", "secrets", "tea", "coffee", "teapot", "typos", "slots", five quick clicks on the logo, three on the trademark sign, a pigeon that visits idle readers, and a tab title that misses you.' }));
+    box.appendChild(h('p', { class: 'hint', text: 'Built in already (all started by the visitor, never by themselves): the Konami code, typing "extra", "secrets", "coffee", "teapot", "typos", "slots" or "presses", five quick clicks on the logo and three on the trademark sign.' }));
     drawTeam(); drawWords();
     return box;
   }

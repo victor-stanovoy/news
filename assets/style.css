@@ -956,7 +956,7 @@ a.ad-media img,a.ad-media video{pointer-events:auto}
 .ad-adsense ins.adsbygoogle{min-width:250px}
 
 /* ---- Easter eggs ---- */
-.eggtoast{position:fixed;left:16px;bottom:16px;z-index:2147482000;max-width:min(440px,calc(100vw - 32px));padding:13px 16px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;line-height:1.4;border-left:5px solid var(--accent);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s;border-radius:0}
+.eggtoast{position:fixed;left:16px;bottom:16px;cursor:default;z-index:2147482000;max-width:min(440px,calc(100vw - 32px));padding:13px 16px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:600;line-height:1.4;border-left:5px solid var(--accent);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s;border-radius:0}
 .eggtoast.on{opacity:1;transform:none}.eggtoast a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .eggcanvas{position:fixed;inset:0;z-index:2147481000;pointer-events:none}
 .eggwobble{animation:eggwob .8s ease-in-out}
@@ -1003,7 +1003,4 @@ a.ad-media img,a.ad-media video{pointer-events:auto}
 .ptrack{position:relative;height:56px;border:2px solid var(--ink);margin:26px 0 12px;background:var(--soft)}
 .ptrack .zone{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.85}
 .ptrack .mark{position:absolute;top:-8px;bottom:-8px;width:8px;margin-left:-4px;background:var(--ink)}
-.eggpigeon{position:fixed;bottom:0;left:-50px;z-index:60;background:transparent;border:0;padding:0;cursor:pointer;animation:eggwalk 16s linear forwards}
-.eggpigeon svg{display:block;animation:eggbob .4s steps(2) infinite}
-@keyframes eggwalk{to{left:calc(100% + 50px)}}@keyframes eggbob{50%{transform:translateY(-2px)}}
-@media (prefers-reduced-motion:reduce){.eggpigeon{display:none}}
+@media (prefers-reduced-motion:reduce){
