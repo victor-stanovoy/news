@@ -28,6 +28,7 @@
     }
   },
   "live": {"enabled": true},
+  "community": {"enabled": true},
   "supabase": {
     "url": "https://szxyyvxnhecquulzorqo.supabase.co",
     "anon_key": "sb_publishable_2LTRSdkQBnAUJ-gN70qAbQ_7Q_7bd9h"

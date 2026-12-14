@@ -157,6 +157,21 @@ Good to know:
 - Only add people who agreed to receive email (the Add box asks you to confirm this). Keep a real postal address in the footer; many countries require it.
 - The keys are stored where the website and the editor pages cannot read them; only the function can.
 
+## Community (reader posts and stories)
+
+The **Community** page lets readers write posts and 24-hour stories, like, comment, reply, follow, save and report. Admins can put a post on the main website, but only if its author ticked the permission box. Editors and admins moderate under **Community > Moderation**.
+
+One-time setup:
+
+1. Supabase > SQL Editor: run `supabase/community.sql` (after `schema.sql` and `settings.sql`; safe to run again).
+2. Supabase > Authentication > URL Configuration: add `https://www.sparknews.cc/community/index.html` to **Redirect URLs**, so sign-in links return to the community.
+3. Supabase > Authentication > Emails > SMTP Settings: use your own mail service (for example Resend). The built-in one only sends a few emails an hour.
+4. Have the text in `community_rules_page()` in `build.py` (rules and privacy notice) checked before you invite people. Change `COMMUNITY_TERMS` when you change it.
+
+To switch the community off, set `"community": {"enabled": false}` in `site.json`.
+
+Posts on the main website follow **Settings > Privacy**: while author names are hidden, the writer's name is not shown there. A post that its author edits later keeps the old text on the website until an admin presses **Update on website**.
+
 ## Adding articles with CSV files
 
 1. Put a `.csv` file in `articles/` (any file name; one file can hold many articles, one per row).
