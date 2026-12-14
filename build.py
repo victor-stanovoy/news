@@ -852,7 +852,7 @@ def clean_settings(d):
         out["ui_language"] = v if v in UI_LANGS or v in ("auto", "off") else "auto"
     if isinstance(d.get("theme"), str):
         out["theme"] = d["theme"].strip().lower() if d["theme"].strip().lower() in THEMES else "auto"
-    if isinstance(d.get("listen"), dict):
+    if isinstance(d.get("listen", "announcements", "custom_pages"), dict):
         o = d["listen"]
         out["listen"] = {"enabled": o.get("enabled") is not False, "position": o.get("position") if o.get("position") in ("left", "right") else "left"}
     if isinstance(d.get("security"), dict):
@@ -876,6 +876,38 @@ def clean_settings(d):
                 if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\dT", v): a[k] = v[:30]
             al.append(a)
         out["announcements"] = al
+    if isinstance(d.get("custom_pages"), list):
+        pages, seen_slugs = [], set()
+        allowed_tags = {"p","br","h1","h2","h3","h4","ul","ol","li","blockquote","strong","b","em","i","u","s","a","hr","pre","code"}
+        def safe_page_html(raw):
+            raw = _str(raw, 100000)
+            raw = re.sub(r"(?is)<(script|style|iframe|object|embed|form|input|button|textarea|svg|math)\\b[^>]*>.*?</\\1\\s*>", "", raw)
+            raw = re.sub(r"(?is)<!--.*?-->", "", raw)
+            def tag(m):
+                closing, name, attrs = m.group(1), m.group(2).lower(), m.group(3) or ""
+                if name not in allowed_tags: return ""
+                if closing: return f"</{name}>"
+                if name == "a":
+                    href = re.search(r"""href\\s*=\\s*["']([^"']+)["']""", attrs, re.I)
+                    url = href.group(1).strip() if href else ""
+                    if not (url.startswith("https://") or url.startswith("http://") or url.startswith("/") or url.startswith("#") or re.match(r"^[A-Za-z0-9._/-]+$", url)): url = ""
+                    return f'<a href="{esc(url)}" rel="noopener noreferrer">'
+                return "<br>" if name == "br" else f"<{name}>"
+            return re.sub(r"<(/?)([a-zA-Z0-9]+)([^>]*)>", tag, raw)
+        for x in d["custom_pages"][:100]:
+            if not isinstance(x, dict): continue
+            slug = re.sub(r"[^a-z0-9-]+", "-", str(x.get("slug") or "").lower()).strip("-")[:70]
+            title = _str(x.get("title"), 120)
+            if not slug or slug in seen_slugs or not title: continue
+            seen_slugs.add(slug)
+            row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
+                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "status": "published" if x.get("status") == "published" else "draft"}
+            for k in ("start", "end"):
+                v = x.get(k)
+                if isinstance(v, str) and re.match(r"^\\d{4}-\\d\\d-\\d\\dT", v): row[k] = v[:30]
+            pages.append(row)
+        out["custom_pages"] = pages
     if isinstance(d.get("partners"), list):
         ps, seen = [], set()
         for x in d["partners"][:30]:
@@ -2878,7 +2910,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
