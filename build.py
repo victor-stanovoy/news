@@ -882,14 +882,14 @@ def clean_settings(d):
         allowed_tags = {"p","br","h1","h2","h3","h4","ul","ol","li","blockquote","strong","b","em","i","u","s","a","hr","pre","code"}
         def safe_page_html(raw):
             raw = _str(raw, 100000)
-            raw = re.sub(r"(?is)<(script|style|iframe|object|embed|form|input|button|textarea|svg|math)\\b[^>]*>.*?</\\1\\s*>", "", raw)
+            raw = re.sub(r"(?is)<(script|style|iframe|object|embed|form|input|button|textarea|svg|math)\b[^>]*>.*?</\1\s*>", "", raw)
             raw = re.sub(r"(?is)<!--.*?-->", "", raw)
             def tag(m):
                 closing, name, attrs = m.group(1), m.group(2).lower(), m.group(3) or ""
                 if name not in allowed_tags: return ""
                 if closing: return f"</{name}>"
                 if name == "a":
-                    href = re.search(r"""href\\s*=\\s*["']([^"']+)["']""", attrs, re.I)
+                    href = re.search(r"""href\s*=\s*["']([^"']+)["']""", attrs, re.I)
                     url = href.group(1).strip() if href else ""
                     if not (url.startswith("https://") or url.startswith("http://") or url.startswith("/") or url.startswith("#") or re.match(r"^[A-Za-z0-9._/-]+$", url)): url = ""
                     return f'<a href="{esc(url)}" rel="noopener noreferrer">'
@@ -906,7 +906,7 @@ def clean_settings(d):
                    "status": "published" if x.get("status") == "published" else "draft"}
             for k in ("start", "end"):
                 v = x.get(k)
-                if isinstance(v, str) and re.match(r"^\\d{4}-\\d\\d-\\d\\dT", v): row[k] = v[:30]
+                if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT", v): row[k] = v[:30]
             pages.append(row)
         out["custom_pages"] = pages
     if isinstance(d.get("partners"), list):
@@ -2344,9 +2344,16 @@ class Site:
     def announce_parts(self, root, home):
         items = []
         now = self.now.isoformat()
+        page_map = {p.get("slug"): p for p in (self.cfg.get("custom_pages") or []) if isinstance(p, dict)}
         for a in self.cfg.get("announcements") or []:
             if not a.get("enabled", True):
                 continue
+            linked = re.match(r"^/pages/([a-z0-9-]+)/?$", a.get("link") or "")
+            if linked:
+                cp = page_map.get(linked.group(1))
+                if not cp or cp.get("status") != "published": continue
+                ps, pe = parse_dt(cp.get("start")), parse_dt(cp.get("end"))
+                if (ps and ps > self.now) or (pe and pe <= self.now): continue
             if a.get("end") and a["end"] < now[:19]:   # already over: leave it out of the page
                 continue
             items.append(a)
@@ -2464,7 +2471,7 @@ class Site:
  const out=document.getElementById('results'), st=document.getElementById('status');
  if(!q){st.textContent='Type something to search.';return;}
  const data=await (await fetch('search.json')).json();
- const terms=q.toLowerCase().split(/\\s+/);
+ const terms=q.toLowerCase().split(/\s+/);
  const score=a=>{let s=0;const t=a.t.toLowerCase(),r=(a.s+' '+a.c+' '+a.x).toLowerCase();
   for(const w of terms){if(t.includes(w))s+=5;else if(r.includes(w))s+=1;else return 0;}return s;};
  const hits=data.map(a=>[score(a),a]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]||b[1].d.localeCompare(a[1].d)).map(x=>x[1]);
