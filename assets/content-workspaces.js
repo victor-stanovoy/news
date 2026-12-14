@@ -87,7 +87,7 @@
       function drawForm(){
         form.replaceChildren(h('h3',{text:selected?'Edit page':'Select a page'}));
         if(!selected){form.appendChild(h('p',{class:'hint',text:'Choose a page or create a new one.'}));return;}
-        var titleInput=h('input',{type:'text',maxlength:'120',value:selected.title||'',placeholder:'Page title',oninput:function(){selected.title=titleInput.value;if(!selected.slug||selected.slug===slugify(selected._oldTitle||''))slug.value=slugify(titleInput.value);selected._oldTitle=titleInput.value;mark();}});
+        var titleInput=h('input',{type:'text',maxlength:'120',value:selected.title||'',placeholder:'Page title',oninput:function(){selected.title=titleInput.value;if(!selected.slug||selected.slug===slugify(selected._oldTitle||'')){selected.slug=slugify(titleInput.value);slug.value=selected.slug;}selected._oldTitle=titleInput.value;mark();}});
         var slug=h('input',{type:'text',maxlength:'70',value:selected.slug||'',oninput:function(){selected.slug=slugify(slug.value);slug.value=selected.slug;mark();}});
         var summary=h('textarea',{rows:2,maxlength:'300',placeholder:'Short description for search and sharing',oninput:function(){selected.summary=summary.value;mark();}});summary.value=selected.summary||'';
         var st=h('input',{type:'datetime-local',value:localDate(selected.start),onchange:function(){selected.start=iso(st.value);mark();}});
