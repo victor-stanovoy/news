@@ -20,7 +20,7 @@ create or replace function public.guest_invite_create(p_kind text, p_label text,
 returns text language plpgsql security definer set search_path = public as $$
 declare c text;
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can invite guests'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can invite guests'; end if;
   if p_kind !~ '^[a-z0-9][a-z0-9-]{1,30}$' then raise exception 'Unknown channel'; end if;
   c := replace(gen_random_uuid()::text, '-', '');
   insert into public.guest_invites (code, kind, label, max_devices, expires_at)
@@ -32,7 +32,7 @@ create or replace function public.guest_invite_list(p_kind text)
 returns table (code text, label text, max_devices integer, expires_at timestamptz, revoked boolean)
 language plpgsql security definer stable set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can see invites'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can see invites'; end if;
   return query select g.code, g.label, g.max_devices, g.expires_at, g.revoked from public.guest_invites g
     where g.kind = p_kind and g.expires_at > now() - interval '1 day' order by g.created_at desc limit 20;
 end $$;
@@ -40,7 +40,7 @@ end $$;
 create or replace function public.guest_invite_revoke(p_code text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can change invites'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can change invites'; end if;
   update public.guest_invites set revoked = true where code = p_code;
 end $$;
 

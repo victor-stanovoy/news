@@ -49,6 +49,7 @@ UI_LANGS = ("en", "ar", "zh", "fr", "ru", "es", "de")
 THEMES = ("auto", "light", "dark", "sepia", "midnight", "contrast", "forest")
 SPARK_PATH = "M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z"
 
+COMMUNITY_TERMS = "2026-12"   # version of the community rules; stored with each member's consent
 DEFAULT_CONFIG = {
     "site_name": "SparkNews™",
     "logo_left": "Spark",           # logo is drawn as  <spark icon> Spark News ™
@@ -2007,6 +2008,8 @@ class Site:
                 if self.cfg["live"].get("banner"):
                     li.append("<li><b>Live banner.</b> While you read, your browser asks our database every 30 seconds whether a broadcast is on air, so we can show a &ldquo;We are live&rdquo; banner. The database sees your IP address; nothing is stored about you.</li>")
             li.append("<li><b>Articles.</b> Embedded videos (YouTube, privacy-enhanced mode) load only on pages that include one; the provider then sees your IP address. Share buttons contact the social network only when you click them.</li>")
+        if self.community_on():
+            li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
@@ -2071,6 +2074,47 @@ class Site:
                 f'<script src="../assets/live.js?v={asset_ver("live.js")}" defer></script></div>')
         return self.page("Live", body, "../", active="live")
 
+    def community_on(self):
+        """The member community (posts, stories, likes, comments). Never on partner copies or in lockdown."""
+        url, key = db_settings(self.cfg)
+        return bool((self.cfg.get("community") or {}).get("enabled")) and bool(url and key) and not self.embed and not self.locked()
+
+    def community_page(self):
+        url, key = db_settings(self.cfg)
+        data = json.dumps({"url": url, "key": key, "version": COMMUNITY_TERMS, "contact": self.cfg["privacy"].get("contact", "")}, ensure_ascii=False).replace("</", "<\\/")
+        body = (f'<link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}">'
+                f'<div class="cm" id="community-app"><p class="cm-empty">Loading the community…</p></div>'
+                f'<noscript><p class="cm cm-empty">The community needs JavaScript.</p></noscript>'
+                f'<script type="application/json" id="community-data">{data}</script>'
+                f'<script src="../assets/vendor/supabase.js" defer></script>'
+                f'<script src="../assets/community.js?v={asset_ver("community.js")}" defer></script>')
+        return self.page("Community", body, "../", active="community", desc=f"Posts and stories by readers of {self.cfg['site_name']}.", path="community/index.html")
+
+    def community_rules_page(self):
+        name = esc(self.cfg["site_name"])
+        contact = self.cfg["privacy"].get("contact", "")
+        mail = f'<a href="mailto:{esc(contact)}">{esc(contact)}</a>' if contact else 'the address in our <a href="../impressum/index.html">Impressum</a>'
+        body = (f'<link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}"><div class="cm-rules">'
+                f'<p><a href="index.html">&lsaquo; Community</a></p><h1>Community rules and privacy</h1><p>Version {COMMUNITY_TERMS}</p>'
+                '<h2>Rules</h2><ul>'
+                '<li>You must be at least 14 years old.</li>'
+                '<li>Be respectful. No harassment, hate, threats, sexual content involving anyone, or incitement to violence.</li>'
+                '<li>Post nothing illegal, and only text and pictures you have the right to share. Credit your sources.</li>'
+                '<li>Do not share private information or pictures of other people without their permission.</li>'
+                '<li>No spam or hidden advertising.</li></ul>'
+                f'<p>You keep the rights to what you write. You allow {name} to show it in the community while it is there. It appears on the main website only if you tick the permission on that post, and you can withdraw that at any time.</p>'
+                f'<h2>Moderation</h2><p>Anyone who has joined can report content; you can also write to {mail}. Editors and admins may hide content or block accounts that break these rules or the law. The author is shown the reason on hidden posts and can object by writing to {mail}.</p>'
+                '<h2 id="privacy">Privacy notice (GDPR)</h2>'
+                f'<p>The controller is the media owner named in our <a href="../impressum/index.html">Impressum</a>. Questions and requests: {mail}.</p><ul>'
+                '<li><b>What we store:</b> your email address (sign-in only), your name, username, picture and description, your posts, stories, comments, likes, saved posts, follows and reports, and when you gave your consent.</li>'
+                '<li><b>Why and on what basis:</b> to run your account and the community (Art. 6(1)(b) GDPR, and your consent, Art. 6(1)(a)); publishing on the main website only with your consent; moderation and security (Art. 6(1)(c) and (f)).</li>'
+                '<li><b>Who can see it:</b> posts, stories, comments and your profile are public. Who liked, saved or followed is not shown to others, only totals. Your email address is never shown. Editors and admins see reports, and published content.</li>'
+                '<li><b>Where it is kept:</b> with Supabase, our database and file host, on servers in the EU (Stockholm). Sign-in emails are sent through its email service. No advertising or analytics profiles are built from your community data.</li>'
+                '<li><b>How long:</b> until you delete it or your account. Stories are hidden after 24 hours; they are erased, with their pictures, the next time you visit. Backups expire on the host&rsquo;s normal schedule.</li>'
+                '<li><b>Your rights:</b> access, correction, erasure, restriction, portability, objection and withdrawing consent at any time. Under <i>Profile and privacy</i> you can download your data and delete your account yourself. You may also complain to the Austrian Data Protection Authority (Datenschutzbeh&ouml;rde, dsb.gv.at).</li>'
+                '<li><b>On this device:</b> when you sign in, your browser keeps a sign-in token until you sign out. It is needed for the community to work.</li></ul></div>')
+        return self.page("Community rules and privacy", body, "../", active="community", path="community/rules.html")
+
     def header(self, root, active=""):
         cfg = self.cfg
         links = [
@@ -2098,6 +2142,7 @@ class Site:
         main_base = self.cfg.get("_main_base", "")
         netbar = (f'<div class="netbar"><div class="wrap"><a href="{esc(main_base or "https://www.sparknews.cc")}/">&lsaquo; {esc(MAIN_NAME)}</a>'
                   f'<span>Student media, powered by {esc(MAIN_NAME)}</span></div></div>') if self.embed else ""
+        commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}community/index.html">Community</a>' if self.community_on() else ""
         qn_ = self.cfg.get("quick_name") or "Sparks"
         sparklink = (f'<a class="sparklink{" on" if active == "sparks" else ""}" href="{root}sparks/index.html">{esc(qn_)}</a>'
                      if any(a.quick and not a.is_embed for a in self.arts) else "")
@@ -2107,7 +2152,7 @@ class Site:
 {logo}
 <div class="tools"><form class="search" action="{root}search.html" role="search"><input type="search" name="q" placeholder="Search" aria-label="Search"><button aria-label="Search">&#9906;</button></form><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
 </div>
-</header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{sparklink}{nav}</nav></div>'''
+</header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{commlink}{sparklink}{nav}</nav></div>'''
 
     def footer(self, root):
         cfg = self.cfg
@@ -2839,6 +2884,10 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("editor/index.html", page)
     w("index.html", site.home())
     w("search.html", site.search_page())
+    if site.community_on():
+        (out / "community").mkdir()
+        w("community/index.html", site.community_page())
+        w("community/rules.html", site.community_rules_page())
     (out / "privacy").mkdir()
     w("privacy/index.html", site.privacy_page())
     (out / "impressum").mkdir()

@@ -29,7 +29,7 @@ grant select on public.live_channel_list to anon, authenticated;
 create or replace function public.channel_save(p_slug text, p_type text, p_name text, p_topic text, p_description text, p_listed boolean default true, p_position int default 0)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() <> 'admin' then raise exception 'Only admins can change channels'; end if;
+  if coalesce(public.editor_role(), '') <> 'admin' then raise exception 'Only admins can change channels'; end if;
   if p_type not in ('radio', 'tv') then raise exception 'A channel is either radio or tv'; end if;
   if char_length(trim(coalesce(p_name, ''))) = 0 then raise exception 'Please give the channel a name'; end if;
   insert into public.live_channels (kind, type, name, topic, description, listed, position)
@@ -41,7 +41,7 @@ end $$;
 create or replace function public.channel_delete(p_slug text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() <> 'admin' then raise exception 'Only admins can change channels'; end if;
+  if coalesce(public.editor_role(), '') <> 'admin' then raise exception 'Only admins can change channels'; end if;
   if p_slug in ('tv', 'radio') then raise exception 'The two first channels cannot be deleted. Hide them instead.'; end if;
   delete from public.live_channels where kind = p_slug and not on_air;
 end $$;

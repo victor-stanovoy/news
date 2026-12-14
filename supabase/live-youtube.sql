@@ -20,7 +20,7 @@ grant select on public.live_now to anon, authenticated;
 create or replace function public.live_set(p_kind text, p_title text, p_on boolean, p_label text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
   if not exists (select 1 from public.live_channels where kind = p_kind) then raise exception 'Unknown channel'; end if;
   update public.live_channels set
     on_air = p_on, title = case when p_on then nullif(trim(p_title), '') else title end,
@@ -38,7 +38,7 @@ grant execute on function public.live_set(text, text, boolean, text) to authenti
 create or replace function public.live_youtube(p_kind text, p_id text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
   if coalesce(p_id, '') <> '' and p_id !~ '^[A-Za-z0-9_-]{11}$' then raise exception 'That is not a YouTube video code'; end if;
   update public.live_channels set
     yt_id = nullif(p_id, ''),

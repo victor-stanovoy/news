@@ -26,7 +26,7 @@ drop function if exists public.live_set(text, text, boolean);
 create or replace function public.live_set(p_kind text, p_title text, p_on boolean, p_label text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
   if not exists (select 1 from public.live_channels where kind = p_kind) then raise exception 'Unknown channel'; end if;
   update public.live_channels set
     on_air = p_on, title = case when p_on then nullif(trim(p_title), '') else title end,
@@ -40,7 +40,7 @@ end $$;
 create or replace function public.live_beat(p_kind text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
   update public.live_channels set heartbeat = now() where kind = p_kind and on_air and started_by = auth.uid();
 end $$;
 
@@ -58,7 +58,7 @@ grant select on public.live_now to anon, authenticated;
 create or replace function public.live_playing(p_kind text, p_text text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.editor_role() not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
+  if coalesce(public.editor_role(), '') not in ('admin', 'editor') then raise exception 'Only editors and admins can go live'; end if;
   update public.live_channels set now_playing = nullif(left(trim(coalesce(p_text, '')), 200), '')
    where kind = p_kind and on_air and started_by = auth.uid();
 end $$;
