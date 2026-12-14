@@ -461,7 +461,7 @@
       h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
       h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
 
-    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['settings', 'Settings', '#/settings']] : []);
+    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
     tabsEl = h('nav', { class: 'tabs', 'aria-label': 'Workspaces' }, windows.map(function (w) {
       return h('button', { class: 'tab', type: 'button', 'data-v': w[0], onclick: function () { guard(function () { if (location.hash === w[2] || (w[0] === 'articles' && !location.hash)) route(); else location.hash = w[2]; }); } },
         w[1], w[0] === 'radio' || w[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null);
@@ -613,6 +613,21 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'settings';
       stage.replaceChildren(showSettings()); paintTabs(); return;
+    }
+    if (location.hash === '#/pages' || location.hash === '#/announcements') {
+      if (me.role !== 'admin') { location.hash = ''; return; }
+      if (dashCleanup) { dashCleanup(); dashCleanup = null; }
+      current = null; dirty = false;
+      view = location.hash === '#/pages' ? 'pages' : 'announcements';
+      stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
+      loadScript('../assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
+        if (view !== 'pages' && view !== 'announcements') return;
+        var mount = view === 'pages' ? window.SparkContent.pages : window.SparkContent.announcements;
+        return mount({ h: h, field: field, check: check, sb: sb, toast: toast, errText: errText, cfg: cfg, mark: function () { dirty = true; }, clearDirty: function () { dirty = false; } }).then(function (el) {
+          if (view === 'pages' || view === 'announcements') stage.replaceChildren(el);
+        });
+      }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
+      return;
     }
     if (location.hash === '#/badges') {
       if (me.role !== 'admin') { location.hash = ''; return; }
@@ -1686,34 +1701,6 @@
 
       function toLocalDT(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
       function fromLocalDT(v) { if (!v) return ''; var d = new Date(v); return isNaN(d) ? '' : d.toISOString(); }
-      function annPanel() {
-        var list = h('div', { class: 'annlist' }), box = h('section', { class: 'panel annpanel' }, h('h3', { text: 'Announcements' }),
-          h('p', { class: 'hint', text: 'A short notice for every visitor: a coloured bar above the header or a pop-up. Set when it starts and ends and it appears and disappears by itself (after "Update website").' }), list);
-        function draw() {
-          list.replaceChildren.apply(list, V.announcements.map(function (a, i) {
-            var text = h('input', { type: 'text', maxlength: '300', value: a.text || '', placeholder: 'e.g. School is closed on Monday', oninput: function () { a.text = text.value; mark(); } });
-            var style = h('select', { onchange: function () { a.style = style.value; mark(); } }, [['info', 'Information (blue)'], ['good', 'Good news (green)'], ['warn', 'Warning (yellow)'], ['urgent', 'Urgent (red)']].map(function (o) { return h('option', { value: o[0], text: o[1] }); })); style.value = a.style || 'info';
-            var mode = h('select', { onchange: function () { a.mode = mode.value; mark(); } }, [['bar', 'Bar above the header'], ['popup', 'Pop-up window']].map(function (o) { return h('option', { value: o[0], text: o[1] }); })); mode.value = a.mode || 'bar';
-            var where = h('select', { onchange: function () { a.where = where.value; mark(); } }, [['all', 'On every page'], ['home', 'Only on the home page']].map(function (o) { return h('option', { value: o[0], text: o[1] }); })); where.value = a.where || 'all';
-            var link = h('input', { type: 'text', maxlength: '300', value: a.link || '', placeholder: 'https://… or a/some-article.html (optional)', oninput: function () { a.link = link.value; mark(); } });
-            var label = h('input', { type: 'text', maxlength: '40', value: a.link_label || '', placeholder: 'Read more', oninput: function () { a.link_label = label.value; mark(); } });
-            var st = h('input', { type: 'datetime-local', value: toLocalDT(a.start), onchange: function () { a.start = fromLocalDT(st.value); mark(); } });
-            var en = h('input', { type: 'datetime-local', value: toLocalDT(a.end), onchange: function () { a.end = fromLocalDT(en.value); mark(); } });
-            var on = check('Switched on', a.enabled !== false, function () { a.enabled = on.input.checked; mark(); });
-            var dis = check('Visitors can close it', a.dismissible !== false, function () { a.dismissible = dis.input.checked; mark(); });
-            return h('div', { class: 'annitem' }, field('Message', text),
-              h('div', { class: 'row2' }, field('Look', style), field('Shown as', mode)), field('Where', where),
-              h('div', { class: 'row2' }, field('Link (optional)', link), field('Link text', label)),
-              h('div', { class: 'row2' }, field('Starts (empty = right away)', st), field('Ends (empty = until you remove it)', en)),
-              on.box, dis.box, h('div', { class: 'btnrow' }, h('button', { class: 'btn danger', type: 'button', text: 'Delete announcement', onclick: function () { V.announcements.splice(i, 1); mark(); draw(); } })));
-          }));
-          if (!V.announcements.length) list.appendChild(h('p', { class: 'hint', text: 'No announcements yet.' }));
-        }
-        draw();
-        box.appendChild(h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'New announcement', onclick: function () {
-          V.announcements.push({ id: Math.random().toString(36).slice(2, 10), text: '', style: 'info', mode: 'bar', where: 'all', enabled: true, dismissible: true }); mark(); draw(); } })));
-        return box;
-      }
       function pbkdf(pw, saltHex, iter) {
         var salt = new Uint8Array((saltHex.match(/../g) || []).map(function (x) { return parseInt(x, 16); }));
         return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']).then(function (k) {
@@ -1897,7 +1884,7 @@
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
           lookPanel(), securityPanel(), schoolPanel(), adsBox, eggsBox, pagesBox, transBox,
-          annPanel(), maintPanel(),
+          maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),
             h('div', { class: 'row2' }, field('Tag text', bind(V.ticker, 'label', 'text', { maxlength: 30 })), field('Headlines shown', bind(V.ticker, 'count', 'number', { min: 1, max: 30 }))),

@@ -107,7 +107,8 @@ DEFAULT_CONFIG = {
     },
     "partners": [],                 # white-label embeds: [{"slug","name","url","main":"redirect|hide","accent"}] (set up in the editor, Settings)
     "editorial": {"min_words": 0, "show_wordcount": False, "admin_override": True},   # minimum article length (enforced in the editor) and word count on articles
-    "announcements": [],            # notices for visitors: bar or pop-up, with start and end (editor, Settings)
+    "announcements": [],            # notices for visitors: bar or pop-up, with start and end (editor, Announcements)
+    "custom_pages": [],             # administrator-created standalone pages
     "maintenance": {"enabled": False, "title": "", "message": "", "eta": "", "salt": "", "hash": "", "iter": 150000},   # "be right back" page with a password bypass
     "ui_language": "auto",          # language of the buttons and labels: auto = the visitor's browser language, or ar, zh, en, fr, ru, es, de; "off" = no translation
     "theme": "auto",                # first look for new visitors: auto (their device), light, dark, sepia, midnight, contrast, forest
@@ -852,7 +853,7 @@ def clean_settings(d):
         out["ui_language"] = v if v in UI_LANGS or v in ("auto", "off") else "auto"
     if isinstance(d.get("theme"), str):
         out["theme"] = d["theme"].strip().lower() if d["theme"].strip().lower() in THEMES else "auto"
-    if isinstance(d.get("listen"), dict):
+    if isinstance(d.get("listen", "announcements", "custom_pages"), dict):
         o = d["listen"]
         out["listen"] = {"enabled": o.get("enabled") is not False, "position": o.get("position") if o.get("position") in ("left", "right") else "left"}
     if isinstance(d.get("security"), dict):
@@ -876,6 +877,38 @@ def clean_settings(d):
                 if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\dT", v): a[k] = v[:30]
             al.append(a)
         out["announcements"] = al
+    if isinstance(d.get("custom_pages"), list):
+        pages, seen_slugs = [], set()
+        allowed_tags = {"p","br","h1","h2","h3","h4","ul","ol","li","blockquote","strong","b","em","i","u","s","a","hr","pre","code"}
+        def safe_page_html(raw):
+            raw = _str(raw, 100000)
+            raw = re.sub(r"(?is)<(script|style|iframe|object|embed|form|input|button|textarea|svg|math)\b[^>]*>.*?</\1\s*>", "", raw)
+            raw = re.sub(r"(?is)<!--.*?-->", "", raw)
+            def tag(m):
+                closing, name, attrs = m.group(1), m.group(2).lower(), m.group(3) or ""
+                if name not in allowed_tags: return ""
+                if closing: return f"</{name}>"
+                if name == "a":
+                    href = re.search(r"""href\s*=\s*["']([^"']+)["']""", attrs, re.I)
+                    url = href.group(1).strip() if href else ""
+                    if not (url.startswith("https://") or url.startswith("http://") or url.startswith("/") or url.startswith("#") or re.match(r"^[A-Za-z0-9._/-]+$", url)): url = ""
+                    return f'<a href="{esc(url)}" rel="noopener noreferrer">'
+                return "<br>" if name == "br" else f"<{name}>"
+            return re.sub(r"<(/?)([a-zA-Z0-9]+)([^>]*)>", tag, raw)
+        for x in d["custom_pages"][:100]:
+            if not isinstance(x, dict): continue
+            slug = re.sub(r"[^a-z0-9-]+", "-", str(x.get("slug") or "").lower()).strip("-")[:70]
+            title = _str(x.get("title"), 120)
+            if not slug or slug in seen_slugs or not title: continue
+            seen_slugs.add(slug)
+            row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
+                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "status": "published" if x.get("status") == "published" else "draft"}
+            for k in ("start", "end"):
+                v = x.get(k)
+                if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT", v): row[k] = v[:30]
+            pages.append(row)
+        out["custom_pages"] = pages
     if isinstance(d.get("partners"), list):
         ps, seen = [], set()
         for x in d["partners"][:30]:
@@ -2311,9 +2344,16 @@ class Site:
     def announce_parts(self, root, home):
         items = []
         now = self.now.isoformat()
+        page_map = {p.get("slug"): p for p in (self.cfg.get("custom_pages") or []) if isinstance(p, dict)}
         for a in self.cfg.get("announcements") or []:
             if not a.get("enabled", True):
                 continue
+            linked = re.match(r"^/pages/([a-z0-9-]+)/?$", a.get("link") or "")
+            if linked:
+                cp = page_map.get(linked.group(1))
+                if not cp or cp.get("status") != "published": continue
+                ps, pe = parse_dt(cp.get("start")), parse_dt(cp.get("end"))
+                if (ps and ps > self.now) or (pe and pe <= self.now): continue
             if a.get("end") and a["end"] < now[:19]:   # already over: leave it out of the page
                 continue
             items.append(a)
@@ -2431,7 +2471,7 @@ class Site:
  const out=document.getElementById('results'), st=document.getElementById('status');
  if(!q){st.textContent='Type something to search.';return;}
  const data=await (await fetch('search.json')).json();
- const terms=q.toLowerCase().split(/\\s+/);
+ const terms=q.toLowerCase().split(/\s+/);
  const score=a=>{let s=0;const t=a.t.toLowerCase(),r=(a.s+' '+a.c+' '+a.x).toLowerCase();
   for(const w of terms){if(t.includes(w))s+=5;else if(r.includes(w))s+=1;else return 0;}return s;};
  const hits=data.map(a=>[score(a),a]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]||b[1].d.localeCompare(a[1].d)).map(x=>x[1]);
@@ -2876,9 +2916,9 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "editor").mkdir()
         url, key = db_settings(cfg)
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
-                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
+                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
@@ -2899,6 +2939,29 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("portfolio/index.html", site.portfolio_page())
     (out / "about").mkdir()
     w("about/index.html", site.about_page())
+    # Administrator-created standalone pages. Drafts and not-yet-started/expired pages are never published.
+    for cp in cfg.get("custom_pages") or []:
+        if not isinstance(cp, dict) or cp.get("status") != "published" or not cp.get("slug") or not cp.get("title"):
+            continue
+        start_at, end_at = parse_dt(cp.get("start")), parse_dt(cp.get("end"))
+        if start_at and start_at > now: continue
+        if end_at and end_at <= now: continue
+        slug = slugify(cp["slug"])
+        summary_html = '<p class="lead">' + esc(cp.get("summary", "")) + '</p>' if cp.get("summary") else ""
+        page_body = (f'<article class="wrap article-body custom-page" id="custom-page-content">'
+                     f'<header><h1>{esc(cp["title"])}</h1>{summary_html}</header>'
+                     f'<div class="prose">{cp.get("content", "")}</div></article>')
+        page_html = site.page(cp["title"], page_body, "../../", desc=cp.get("summary", ""), path=f"/pages/{slug}/")
+        if end_at:
+            expiry = end_at.isoformat()
+            guard = ('<script>(function(){var e=Date.parse(' + json.dumps(expiry) + ');if(Date.now()>=e){'
+                     'var m=document.getElementById("custom-page-content");if(m)m.innerHTML="<h1>Page unavailable</h1><p>This temporary page has expired.</p>";'
+                     '}})();</script>')
+            page_html = page_html.replace("</body>", guard + "</body>")
+        target = out / "pages" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        w(f"pages/{slug}/index.html", page_html)
+
     _tr_save()
     if not site.embed:
         (out / "archive").mkdir()

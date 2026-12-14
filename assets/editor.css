@@ -330,3 +330,15 @@ body.focusing{overflow:hidden}
 .arcmain{min-width:0}.arcmain a,.arcmain b{font-size:16px;font-weight:600}.arcmain small{display:block;color:var(--muted)}.arcmain p{margin:3px 0 0}
 .arcbtn{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end}
 @media(max-width:700px){.arclist li{flex-direction:column}}
+
+/* Temporary Pages and Announcements workspaces */
+.settings-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.6fr);gap:16px;align-items:start}
+.settings-grid>.panel{min-width:0}
+.page-quill{min-height:320px;background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:8px}
+.page-quill .ql-editor{min-height:280px;font-size:15px;line-height:1.6}
+.page-quill .ql-toolbar{border:0;border-bottom:1px solid var(--line,#ddd)}
+.page-quill .ql-container{border:0}
+.annlist{display:grid;gap:14px}
+.annitem{display:grid;gap:12px}
+.annitem .field{min-width:0}
+@media(max-width:760px){.settings-grid{grid-template-columns:1fr}}
