@@ -49,7 +49,7 @@
     return ctx.sb.rpc('settings_save',{p_data:V}).then(function(r){
       button.disabled=false;
       if(r.error)throw r.error;
-      ctx.toast('Saved. Press “Update website” to publish the changes.');
+      ctx.toast('Saved. Press “Update website” to publish the changes.');if(ctx.clearDirty)ctx.clearDirty();
     }).catch(function(e){button.disabled=false;ctx.toast(ctx.errText(e),true);});
   }
   function toolbar() {
@@ -68,7 +68,7 @@
       var list=h('div',{class:'panel'}), form=h('div',{class:'panel'});
       var title=h('h2',{text:'Pages'}), hint=h('p',{class:'hint',text:'Create standalone pages for instructions, extra information, notices, resources or any other purpose. Published pages are available at /pages/your-page/.'});
       var status=h('span',{class:'dirty'});
-      function mark(){dirty=true;status.textContent='Unsaved changes';}
+      function mark(){dirty=true;status.textContent='Unsaved changes';if(ctx.mark)ctx.mark();}
       function pageUrl(p){return (ctx.cfg.site&&ctx.cfg.site.base_url||'https://www.sparknews.cc').replace(/\/$/,'')+'/pages/'+p.slug+'/';}
       function drawList(){
         list.replaceChildren(h('h3',{text:'All pages'}),h('p',{class:'hint',text:'Drafts are private. Pages past their end date are automatically omitted from the public build and remain here for reference.'}));
@@ -124,7 +124,7 @@
   function announcements(ctx) {
     return load(ctx).then(function(V){
       var root=h('div',{class:'dash settings'}),list=h('div',{class:'annlist'}),dirty=h('span',{class:'dirty'});
-      function mark(){dirty.textContent='Unsaved changes';}
+      function mark(){dirty.textContent='Unsaved changes';if(ctx.mark)ctx.mark();}
       function draw(){
         list.replaceChildren();
         V.announcements.forEach(function(a,i){
@@ -132,7 +132,7 @@
           var style=h('select',{onchange:function(){a.style=style.value;mark();}},[['info','Information'],['good','Good news'],['warn','Warning'],['urgent','Urgent']].map(function(x){return h('option',{value:x[0],text:x[1]});}));style.value=a.style||'info';
           var mode=h('select',{onchange:function(){a.mode=mode.value;mark();}},[['bar','Bar above header'],['popup','Pop-up']].map(function(x){return h('option',{value:x[0],text:x[1]});}));mode.value=a.mode||'bar';
           var where=h('select',{onchange:function(){a.where=where.value;mark();}},[['all','Every page'],['home','Homepage only']].map(function(x){return h('option',{value:x[0],text:x[1]});}));where.value=a.where||'all';
-          var page=h('select',{onchange:function(){a.link=page.value;mark();}},h('option',{value:'',text:'No linked page'}),V.custom_pages.filter(function(p){return p.status==='published';}).map(function(p){return h('option',{value:'/pages/'+p.slug+'/',text:p.title+' (/pages/'+p.slug+'/)' });}));
+          var page=h('select',{onchange:function(){a.link=page.value;mark();}},h('option',{value:'',text:'No linked page'}),V.custom_pages.filter(function(p){var now=Date.now();return p.status==='published'&&(!p.start||Date.parse(p.start)<=now)&&(!p.end||Date.parse(p.end)>now);}).map(function(p){return h('option',{value:'/pages/'+p.slug+'/',text:p.title+' (/pages/'+p.slug+'/)' });}));
           page.value=(a.link||'').indexOf('/pages/')===0?a.link:'';
           var link=h('input',{type:'text',maxlength:'300',value:a.link||'',placeholder:'External URL or relative link',oninput:function(){a.link=link.value;page.value='';mark();}});
           var label=h('input',{type:'text',maxlength:'40',value:a.link_label||'Read more',placeholder:'Read more',oninput:function(){a.link_label=label.value;mark();}});
