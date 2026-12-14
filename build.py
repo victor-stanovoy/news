@@ -107,7 +107,8 @@ DEFAULT_CONFIG = {
     },
     "partners": [],                 # white-label embeds: [{"slug","name","url","main":"redirect|hide","accent"}] (set up in the editor, Settings)
     "editorial": {"min_words": 0, "show_wordcount": False, "admin_override": True},   # minimum article length (enforced in the editor) and word count on articles
-    "announcements": [],            # notices for visitors: bar or pop-up, with start and end (editor, Settings)
+    "announcements": [],            # notices for visitors: bar or pop-up, with start and end (editor, Announcements)
+    "custom_pages": [],             # administrator-created standalone pages
     "maintenance": {"enabled": False, "title": "", "message": "", "eta": "", "salt": "", "hash": "", "iter": 150000},   # "be right back" page with a password bypass
     "ui_language": "auto",          # language of the buttons and labels: auto = the visitor's browser language, or ar, zh, en, fr, ru, es, de; "off" = no translation
     "theme": "auto",                # first look for new visitors: auto (their device), light, dark, sepia, midnight, contrast, forest
@@ -2931,6 +2932,29 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("portfolio/index.html", site.portfolio_page())
     (out / "about").mkdir()
     w("about/index.html", site.about_page())
+    # Administrator-created standalone pages. Drafts and not-yet-started/expired pages are never published.
+    for cp in cfg.get("custom_pages") or []:
+        if not isinstance(cp, dict) or cp.get("status") != "published" or not cp.get("slug") or not cp.get("title"):
+            continue
+        start_at, end_at = parse_dt(cp.get("start")), parse_dt(cp.get("end"))
+        if start_at and start_at > now: continue
+        if end_at and end_at <= now: continue
+        slug = slugify(cp["slug"])
+        summary_html = '<p class="lead">' + esc(cp.get("summary", "")) + '</p>' if cp.get("summary") else ""
+        page_body = (f'<article class="wrap article-body custom-page" id="custom-page-content">'
+                     f'<header><h1>{esc(cp["title"])}</h1>{summary_html}</header>'
+                     f'<div class="prose">{cp.get("content", "")}</div></article>')
+        page_html = site.page(cp["title"], page_body, "../../", desc=cp.get("summary", ""), path=f"/pages/{slug}/")
+        if end_at:
+            expiry = end_at.isoformat()
+            guard = ('<script>(function(){var e=Date.parse(' + json.dumps(expiry) + ');if(Date.now()>=e){'
+                     'var m=document.getElementById("custom-page-content");if(m)m.innerHTML="<h1>Page unavailable</h1><p>This temporary page has expired.</p>";'
+                     '}})();</script>')
+            page_html = page_html.replace("</body>", guard + "</body>")
+        target = out / "pages" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        w(f"pages/{slug}/index.html", page_html)
+
     _tr_save()
     if not site.embed:
         (out / "archive").mkdir()
