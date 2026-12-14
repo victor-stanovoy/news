@@ -461,7 +461,7 @@
       h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
       h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
 
-    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['settings', 'Settings', '#/settings']] : []);
+    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
     tabsEl = h('nav', { class: 'tabs', 'aria-label': 'Workspaces' }, windows.map(function (w) {
       return h('button', { class: 'tab', type: 'button', 'data-v': w[0], onclick: function () { guard(function () { if (location.hash === w[2] || (w[0] === 'articles' && !location.hash)) route(); else location.hash = w[2]; }); } },
         w[1], w[0] === 'radio' || w[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null);
@@ -613,6 +613,21 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'settings';
       stage.replaceChildren(showSettings()); paintTabs(); return;
+    }
+    if (location.hash === '#/pages' || location.hash === '#/announcements') {
+      if (me.role !== 'admin') { location.hash = ''; return; }
+      if (dashCleanup) { dashCleanup(); dashCleanup = null; }
+      current = null; dirty = false;
+      view = location.hash === '#/pages' ? 'pages' : 'announcements';
+      stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
+      loadScript('../assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
+        if (view !== 'pages' && view !== 'announcements') return;
+        var mount = view === 'pages' ? window.SparkContent.pages : window.SparkContent.announcements;
+        return mount({ h: h, field: field, check: check, sb: sb, toast: toast, errText: errText, cfg: cfg }).then(function (el) {
+          if (view === 'pages' || view === 'announcements') stage.replaceChildren(el);
+        });
+      }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
+      return;
     }
     if (location.hash === '#/badges') {
       if (me.role !== 'admin') { location.hash = ''; return; }
@@ -1897,7 +1912,7 @@
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
           lookPanel(), securityPanel(), schoolPanel(), adsBox, eggsBox, pagesBox, transBox,
-          annPanel(), maintPanel(),
+          maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),
             h('div', { class: 'row2' }, field('Tag text', bind(V.ticker, 'label', 'text', { maxlength: 30 })), field('Headlines shown', bind(V.ticker, 'count', 'number', { min: 1, max: 30 }))),
