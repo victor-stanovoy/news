@@ -853,7 +853,7 @@ def clean_settings(d):
         out["ui_language"] = v if v in UI_LANGS or v in ("auto", "off") else "auto"
     if isinstance(d.get("theme"), str):
         out["theme"] = d["theme"].strip().lower() if d["theme"].strip().lower() in THEMES else "auto"
-    if isinstance(d.get("listen", "announcements", "custom_pages"), dict):
+    if isinstance(d.get("listen"), dict):
         o = d["listen"]
         out["listen"] = {"enabled": o.get("enabled") is not False, "position": o.get("position") if o.get("position") in ("left", "right") else "left"}
     if isinstance(d.get("security"), dict):
