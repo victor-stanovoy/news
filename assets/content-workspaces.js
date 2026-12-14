@@ -49,8 +49,8 @@
     return ctx.sb.rpc('settings_save',{p_data:V}).then(function(r){
       button.disabled=false;
       if(r.error)throw r.error;
-      ctx.toast('Saved. Press “Update website” to publish the changes.');if(ctx.clearDirty)ctx.clearDirty();
-    }).catch(function(e){button.disabled=false;ctx.toast(ctx.errText(e),true);});
+      ctx.toast('Saved. Press “Update website” to publish the changes.');if(ctx.clearDirty)ctx.clearDirty();return true;
+    }).catch(function(e){button.disabled=false;ctx.toast(ctx.errText(e),true);return false;});
   }
   function toolbar() {
     return [['bold','italic','underline','strike'],[{header:1},{header:2},{header:3}],['blockquote','code-block'],[{list:'ordered'},{list:'bullet'}],['link'],['clean']];
@@ -106,13 +106,13 @@
           if(!selected.title.trim()||!selected.slug){ctx.toast('Enter a title and URL slug.',true);return;}
           if(V.custom_pages.some(function(p){return p!==selected&&p.slug===selected.slug;})){ctx.toast('That URL slug is already in use.',true);return;}
           if(quill)selected.content=quill.root.innerHTML;
-          delete selected._oldTitle; save(ctx,V,saveBtn).then(function(){dirty=false;status.textContent='';drawList();});
+          delete selected._oldTitle; save(ctx,V,saveBtn).then(function(ok){if(ok){dirty=false;status.textContent='';drawList();}});
         }});
         actions.appendChild(saveBtn);
         if(selected.status==='published'&&selected.slug)actions.appendChild(h('a',{class:'btn',href:pageUrl(selected),target:'_blank',text:'Open page'}));
         actions.appendChild(h('button',{class:'btn danger',type:'button',text:'Delete page',onclick:function(){
           if(!confirm('Delete this page? Announcements linked to its URL will no longer have a destination.'))return;
-          V.custom_pages=V.custom_pages.filter(function(p){return p!==selected;});selected=null;dirty=true;save(ctx,V,saveBtn).then(function(){dirty=false;drawList();drawForm();});
+          V.custom_pages=V.custom_pages.filter(function(p){return p!==selected;});selected=null;dirty=true;save(ctx,V,saveBtn).then(function(ok){if(ok){dirty=false;drawList();drawForm();}});
         }}));
         form.appendChild(actions);form.appendChild(status);
       }
