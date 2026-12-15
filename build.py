@@ -50,6 +50,10 @@ THEMES = ("auto", "light", "dark", "sepia", "midnight", "contrast", "forest")
 SPARK_PATH = "M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z"
 
 COMMUNITY_TERMS = "2026-12"   # version of the community rules; stored with each member's consent
+COMMUNITY_PROMO_DEFAULT = {"enabled": False, "where": ["home", "article"], "style": "night", "phone": True, "badge": "New",
+    "headline": "Your story deserves more than a comment section.",
+    "text": "Write posts, share 24-hour stories, follow writers you like and join the conversation. The best posts are published right here on the main website.",
+    "button": "Open the community app"}
 DEFAULT_CONFIG = {
     "site_name": "SparkNews™",
     "logo_left": "Spark",           # logo is drawn as  <spark icon> Spark News ™
@@ -68,6 +72,7 @@ DEFAULT_CONFIG = {
                                           "team": [{"name": "The Teapot", "role": "Chief Executive Beverage Officer", "fun": "Has refused coffee since 1998."},
                                                    {"name": "The Pigeon", "role": "Head of Denials", "fun": "Denies everything, on principle and on the record."}]},
              "headlines": [], "words": []},   # easter eggs; the team list and your own secret words are edited in Settings > Easter eggs
+    "community_promo": COMMUNITY_PROMO_DEFAULT,
     "ads": {"enabled": False, "items": [], "units": [], "auto": {"unit": "", "after": 3}},   # advertising banners (image, GIF/video, text, Google AdSense); off by default (editor, Settings > Advertising)
     "site_i18n": {},                   # {"English text": [ar, zh, fr, ru, es, de]}: texts translated from Settings > Translate everything
     "portfolio": {"enabled": False, "title": "", "tagline": "", "intro": "", "stats": [], "highlights": [], "milestones": [], "cta_text": "", "cta_link": ""},
@@ -730,6 +735,15 @@ def clean_settings(d):
             if len(w) >= 3 and rp: words.append({"word": w, "reply": rp, "link": lk if re.fullmatch(r"(https://[^\s\"'<>]+|[a-z0-9][a-z0-9/_-]*/?)", lk) else ""})
         out["eggs"] = {"enabled": e.get("enabled") is not False, "humans": {"intro": _str(hm.get("intro") or "", 300), "team": team, "thanks": thanks},
                        "headlines": [_str(x, 140) for x in (e.get("headlines") if isinstance(e.get("headlines"), list) else [])[:80] if isinstance(x, str) and x.strip()], "words": words}
+    if isinstance(d.get("community_promo"), dict):
+        c = d["community_promo"]; o = {}
+        if "enabled" in c: o["enabled"] = bool(c["enabled"])
+        if isinstance(c.get("where"), list): o["where"] = [w for w in ("home", "article", "section") if w in c["where"]]
+        if c.get("style") in ("night", "spark", "paper"): o["style"] = c["style"]
+        if "phone" in c: o["phone"] = bool(c["phone"])
+        for k, n in (("badge", 24), ("headline", 90), ("text", 260), ("button", 40)):
+            if isinstance(c.get(k), str): o[k] = _str(c[k], n)
+        out["community_promo"] = o
     if isinstance(d.get("ads"), dict):
         items = []
         for x in (d["ads"].get("items") if isinstance(d["ads"].get("items"), list) else [])[:30]:
@@ -2079,16 +2093,50 @@ class Site:
         url, key = db_settings(self.cfg)
         return bool((self.cfg.get("community") or {}).get("enabled")) and bool(url and key) and not self.embed and not self.locked()
 
+    def community_promo(self, where, root):
+        """The advertisement for the community app on the main pages. Controlled in the editor under Settings > Community promotion."""
+        p = {**COMMUNITY_PROMO_DEFAULT, **(self.cfg.get("community_promo") or {})}
+        if not p["enabled"] or not self.community_on() or where not in (p.get("where") or []):
+            return ""
+        feats = "".join(f"<li>{t}</li>" for t in ("Posts and notes", "24-hour stories", "Likes and comments", "Featured on the main site"))
+        phone = ""
+        if p["phone"] and where != "article":
+            phone = ('<div class="cpphone" aria-hidden="true"><div class="cpscr"><div class="cpbar"><b>Community</b><i></i></div>'
+                     '<div class="cpst"><s></s><s></s><s></s><s></s><s></s></div>'
+                     '<div class="cpcard"><div class="cpwho"><span class="cpav"></span><span class="cpl w40"></span></div><span class="cpl w90 t"></span><span class="cpl w60"></span>'
+                     '<div class="cpimg"></div><div class="cpacts"><span>&#9829; 128</span><span>&#9998; 24</span><span>&#9733;</span></div></div>'
+                     '<div class="cpcard"><div class="cpwho"><span class="cpav"></span><span class="cpl w40"></span></div><span class="cpl w90 t"></span><span class="cpl w75"></span>'
+                     '<div class="cpacts"><span>&#9829; 56</span><span>&#9998; 9</span></div></div>'
+                     '<div class="cptab"><i class="on"></i><i></i><i class="plus"></i><i></i><i></i></div></div></div>')
+        badge = f'<span class="cpbadge">{esc(p["badge"])}</span>' if p["badge"] else ""
+        return (f'<section class="cpromo cp-{p["style"]} cp-{where}{" cp-nophone" if not phone else ""}" aria-label="{esc(self.cfg["site_name"])} Community">'
+                f'<div class="wrap cpin"><div class="cptext">{badge}<h2>{esc(p["headline"])}</h2><p>{esc(p["text"])}</p>'
+                f'<ul class="cpfeat">{feats}</ul>'
+                f'<a class="cpbtn" href="{root}community/index.html">{esc(p["button"])} <span aria-hidden="true">&rarr;</span></a>'
+                f'<small>Free &middot; Join in a minute &middot; You keep the rights to your work</small></div>{phone}</div></section>')
+
     def community_page(self):
+        """The community as its own app: no news header or footer, its own bar, and it can be added to a phone's home screen."""
         url, key = db_settings(self.cfg)
-        data = json.dumps({"url": url, "key": key, "version": COMMUNITY_TERMS, "contact": self.cfg["privacy"].get("contact", "")}, ensure_ascii=False).replace("</", "<\\/")
-        body = (f'<link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}">'
-                f'<div class="cm" id="community-app"><p class="cm-empty">Loading the community…</p></div>'
+        data = json.dumps({"url": url, "key": key, "version": COMMUNITY_TERMS, "contact": self.cfg["privacy"].get("contact", ""),
+                           "site": self.cfg["site_name"], "home": "../index.html"}, ensure_ascii=False).replace("</", "<\\/")
+        meta = ('<link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes">'
+                '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Community">')
+        hd = self.head("Community", "../", desc=f"The {self.cfg['site_name']} community: posts, stories and conversations by readers.", path="community/index.html", meta=meta)
+        cons = "" if self.locked() else f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
+        return (hd + f'<body class="cmapp"><link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}">'
+                f'<div class="cm" id="community-app"><p class="cm-empty">Loading the community&hellip;</p></div>'
                 f'<noscript><p class="cm cm-empty">The community needs JavaScript.</p></noscript>'
                 f'<script type="application/json" id="community-data">{data}</script>'
                 f'<script src="../assets/vendor/supabase.js" defer></script>'
-                f'<script src="../assets/community.js?v={asset_ver("community.js")}" defer></script>')
-        return self.page("Community", body, "../", active="community", desc=f"Posts and stories by readers of {self.cfg['site_name']}.", path="community/index.html")
+                f'<script src="../assets/community.js?v={asset_ver("community.js")}" defer></script>{cons}</body></html>')
+
+    def community_manifest(self):
+        name = self.cfg["site_name"] + " Community"
+        return json.dumps({"name": name, "short_name": "Community", "start_url": "./index.html", "scope": "./", "display": "standalone",
+                           "background_color": "#ffffff", "theme_color": "#110c4a",
+                           "icons": [{"src": "../assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                                     {"src": "../assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}, ensure_ascii=False)
 
     def community_rules_page(self):
         name = esc(self.cfg["site_name"])
@@ -2265,6 +2313,15 @@ class Site:
         hd = hd.replace("</head>", m_head + "</head>", 1)
         top = top.replace("Skip to content</a>", "Skip to content</a>" + m_top + a_top, 1)
         isart, iscat = kw.get("kind") == "article", active in self.cats
+        if title == "" and self.community_on():
+            pr = self.community_promo("home", root)
+            if pr:
+                k = min([x for x in (body.find('<section class="spotlight"'), body.find('<section class="catband"')) if x >= 0] or [len(body)])
+                body = body[:k] + pr + body[k:]
+        elif isart:
+            body += self.community_promo("article", root)
+        elif iscat:
+            body += self.community_promo("section", root)
         self._body_ads = 'class="ad ' in body
         if self.ads_on() and (isart or title == "" or iscat):
             body = self.ads_html("top") + body
@@ -2878,7 +2935,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
@@ -2888,6 +2945,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "community").mkdir()
         w("community/index.html", site.community_page())
         w("community/rules.html", site.community_rules_page())
+        w("community/manifest.webmanifest", site.community_manifest())
     (out / "privacy").mkdir()
     w("privacy/index.html", site.privacy_page())
     (out / "impressum").mkdir()
