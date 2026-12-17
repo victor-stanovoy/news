@@ -55,6 +55,7 @@ COMMUNITY_PROMO_DEFAULT = {"enabled": False, "where": ["home", "article"], "styl
     "text": "Write posts, share 24-hour stories, follow writers you like and join the conversation. The best posts are published right here on the main website.",
     "button": "Open the community app"}
 DEFAULT_CONFIG = {
+    "research": {"enabled": True, "email": ""},   # SparkSearch (research papers on the search page). email is optional: the free databases like polite apps to give a contact address
     "site_name": "SparkNews™",
     "logo_left": "Spark",           # logo is drawn as  <spark icon> Spark News ™
     "logo_right": "News",
@@ -2055,6 +2056,8 @@ class Site:
                 if self.cfg["live"].get("banner"):
                     li.append("<li><b>Live banner.</b> While you read, your browser asks our database every 30 seconds whether a broadcast is on air, so we can show a &ldquo;We are live&rdquo; banner. The database sees your IP address; nothing is stored about you.</li>")
             li.append("<li><b>Articles.</b> Embedded videos (YouTube, privacy-enhanced mode) load only on pages that include one; the provider then sees your IP address. Share buttons contact the social network only when you click them.</li>")
+        if self.research_on():
+            li.append("<li><b>Research search (SparkSearch).</b> When you choose &ldquo;Research papers&rdquo; and confirm, your browser sends your search words directly to OpenAlex, Crossref, Semantic Scholar and Europe PMC, which see your IP address. We never see or store your searches. Saved papers stay in your own browser.</li>")
         if self.community_on():
             li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
         if self.hide_names():
@@ -2516,16 +2519,35 @@ class Site:
                 f'<div class="grid3">{"".join(self.card(a, root) for a in items)}</div></div>')
         return self.page(c["name"], body, root, active=slug, desc=f"Latest {c['name']} stories", path=f"c/{slug}.html", keywords=[c["name"]])
 
+    def research_on(self):
+        r = self.cfg.get("research") or {}
+        return bool(r.get("enabled", True)) and not self.locked()     # lockdown mode makes no outside requests
+
     def search_page(self):
         root = ""
-        body = '''<div class="wrap"><h1 class="pagetitle">Search</h1>
-<form class="bigsearch" action="search.html"><input id="q" type="search" name="q" placeholder="Search articles" autofocus><button>Search</button></form>
-<p id="status" class="count"></p><div id="results" class="results"></div></div>
+        rs = self.research_on()
+        rcfg = json.dumps({"email": str((self.cfg.get("research") or {}).get("email") or "")[:120]})
+        tabs = ('<nav class="ss-tabs" aria-label="Search type"><a id="tab-news" href="search.html">SparkNews articles</a>'
+                '<a id="tab-res" href="search.html?in=research">Research papers</a></nav>') if rs else ""
+        extra = (f'<link rel="stylesheet" href="assets/research.css?v={asset_ver("research.css")}">'
+                 f'<div id="research" data-config="{esc(rcfg)}" hidden></div>'
+                 f'<script src="assets/research.js?v={asset_ver("research.js")}" defer></script>') if rs else ""
+        js = r"""
 <script>
 (async()=>{
- const q=(new URLSearchParams(location.search).get('q')||'').trim();
+ const RS=__RS__;
+ const P=new URLSearchParams(location.search);
+ const q=(P.get('q')||'').trim();
  const box=document.getElementById('q'); box.value=q;
+ const res=RS&&P.get('in')==='research';
+ if(RS){document.getElementById(res?'tab-res':'tab-news').className='on';}
+ if(res){
+  document.getElementById('inmode').disabled=false; box.placeholder='Search research papers';
+  document.getElementById('news-pane').hidden=true; document.getElementById('research').hidden=false;
+  document.getElementById('ss-lead').hidden=false; return;
+ }
  const out=document.getElementById('results'), st=document.getElementById('status');
+ if(RS&&q){const a=document.createElement('p');a.className='ss-hop';a.append('Looking for scientific papers? ');const l=document.createElement('a');l.href='search.html?in=research&q='+encodeURIComponent(q);l.textContent='Search research papers for “'+q+'”';a.append(l);out.parentNode.insertBefore(a,st);}
  if(!q){st.textContent='Type something to search.';return;}
  const data=await (await fetch('search.json')).json();
  const terms=q.toLowerCase().split(/\s+/);
@@ -2536,8 +2558,14 @@ class Site:
  const e=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  out.innerHTML=hits.map(a=>`<article class="rowc res"><a href="${a.u}"><div class="ct"><h3>${e(a.t)}</h3><p class="ex">${e(a.e)}</p><p class="meta"><span class="cat">${e(a.c)}</span> · ${e(a.df)}</p></div></a></article>`).join('');
 })();
-</script>'''
-        return self.page("Search", body, root, path="search.html")
+</script>""".replace("__RS__", "true" if rs else "false")
+        body = ('<div class="wrap"><h1 class="pagetitle">SparkSearch</h1>' + tabs +
+                '<form class="bigsearch" action="search.html"><input type="hidden" name="in" id="inmode" value="research" disabled>'
+                '<input id="q" type="search" name="q" placeholder="Search articles" autofocus><button>Search</button></form>'
+                '<p id="ss-lead" class="ss-lead" hidden>Find scientific papers, reviews and preprints from four open databases at once. '
+                'Duplicates are merged, free-to-read versions are marked, and you can copy a citation in one click.</p>'
+                '<div id="news-pane"><p id="status" class="count"></p><div id="results" class="results"></div></div>' + extra + '</div>' + js)
+        return self.page("SparkSearch", body, root, path="search.html")
 
     def article(self, a, lang=None):
         root = "../"
@@ -3002,8 +3030,8 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         if not isinstance(cp, dict) or cp.get("status") != "published" or not cp.get("slug") or not cp.get("title"):
             continue
         start_at, end_at = parse_dt(cp.get("start")), parse_dt(cp.get("end"))
-        if start_at and start_at > now: continue
-        if end_at and end_at <= now: continue
+        if start_at and start_at > site.now: continue
+        if end_at and end_at <= site.now: continue
         slug = slugify(cp["slug"])
         summary_html = '<p class="lead">' + esc(cp.get("summary", "")) + '</p>' if cp.get("summary") else ""
         page_body = (f'<article class="wrap article-body custom-page" id="custom-page-content">'
