@@ -170,6 +170,14 @@ One-time setup:
 
 To switch the community off, set `"community": {"enabled": false}` in `site.json`.
 
+### Community app and promotion
+
+The community is a standalone app (own top bar, bottom tabs on phones, installable via `community/manifest.webmanifest`). Posts come in five types: article, note, photo, link and question, plus 24-hour stories.
+
+1. Supabase > SQL Editor: run `supabase/community-app.sql` (after `community.sql`; safe to run again). It adds post types and lets Settings store the promotion.
+2. Editor > Settings > **Community promotion**: switch it on, pick where it shows (home, articles, sections) and a look, then **Save settings** and **Update website**.
+3. "Also add a bar announcement" in the same panel creates an announcement linking to the app. Announcements you edit show again for readers who closed the old one.
+
 Posts on the main website follow **Settings > Privacy**: while author names are hidden, the writer's name is not shown there. A post that its author edits later keeps the old text on the website until an admin presses **Update on website**.
 
 ## Adding articles with CSV files

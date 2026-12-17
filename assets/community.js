@@ -177,8 +177,8 @@
   function comments(column, item) {
     var box = h('section', { 'class': 'cm-comments' }), list = h('div');
     function form(parent, done) {
-      var t = h('textarea', { rows: 2, maxlength: 2000, placeholder: parent ? 'Write a reply…' : 'Write a comment…', 'aria-label': parent ? 'Reply' : 'Comment' });
-      var send = btn(parent ? 'Reply' : 'Comment', function () {
+      var t = h('textarea', { rows: 2, maxlength: 2000, placeholder: parent ? 'Write a reply…' : item.kind === 'question' ? 'Write an answer…' : 'Write a comment…', 'aria-label': parent ? 'Reply' : 'Comment' });
+      var send = btn(parent ? 'Reply' : item.kind === 'question' ? 'Answer' : 'Comment', function () {
         if (!member() || !t.value.trim()) return;
         var row = { author_id: user.id, body: t.value.trim(), parent_id: parent };
         row[column] = item.id; send.disabled = true;
@@ -211,7 +211,7 @@
         });
       }).catch(fail);
     }
-    box.appendChild(h('h2', { text: 'Comments' })); box.appendChild(form(null)); box.appendChild(list); load();
+    box.appendChild(h('h2', { text: item.kind === 'question' ? 'Answers' : 'Comments' })); box.appendChild(form(null)); box.appendChild(list); load();
     return box;
   }
 
@@ -288,14 +288,47 @@
     d.addEventListener('close', function () { if (!saved) removeFiles([image]); });
   }
 
+  /* ---------- post types ---------- */
+  var KINDS = {
+    article:  { label: 'Article',  plural: 'Articles',  icon: '✍️', blurb: 'A long read with a title, cover picture and headings, like an issue of a newsletter.' },
+    note:     { label: 'Note',     plural: 'Notes',     icon: '💬', blurb: 'A quick thought, up to 600 characters. No title needed.' },
+    photo:    { label: 'Photo',    plural: 'Photos',    icon: '📷', blurb: 'One or more pictures with a caption.' },
+    link:     { label: 'Link',     plural: 'Links',     icon: '🔗', blurb: 'Share something worth reading and say why.' },
+    question: { label: 'Question', plural: 'Questions', icon: '❓', blurb: 'Ask the community. The answers are the comments.' }
+  };
+  var KIND_ORDER = ['article', 'note', 'photo', 'link', 'question'];
+  var IMG_LINE = /^!\[([^\]\n]{0,150})\]\(([^ )\n]+)\)$/;
+  function kindOf(p) { return KINDS[p && p.kind] ? p.kind : 'article'; }
+  function splitPhoto(body) {      /* a photo post keeps its pictures as image lines, then the caption */
+    var pics = [], rest = [];
+    String(body || '').replace(/\r/g, '').split(/\n[ \t]*\n/).forEach(function (b) { b = b.trim(); var m = b.match(IMG_LINE); if (m && imageOk(m[2])) pics.push(m[2]); else if (b) rest.push(b); });
+    return { pics: pics, caption: rest.join('\n\n') };
+  }
+  function domain(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  function safeLink(u) { return typeof u === 'string' && /^https:\/\/[^\s<>"']+$/.test(u) && u.length <= 500; }
+  function kindTag(p) { var k = kindOf(p); return k === 'article' ? null : h('span', { 'class': 'cm-tag', text: KINDS[k].icon + ' ' + KINDS[k].label }); }
+
   /* ---------- lists ---------- */
   function postCard(p, liked) {
-    return h('article', { 'class': 'cm-post' }, who(p.author, p.published_at || p.updated_at),
-      h('a', { 'class': 'cm-plink', href: '#/p/' + p.id },
-        h('div', {}, h('h2', { text: p.title }), p.subtitle ? h('p', { text: p.subtitle }) : null),
-        p.cover_url && imageOk(p.cover_url) ? h('img', { src: p.cover_url, alt: '', loading: 'lazy' }) : null),
+    var k = kindOf(p), to = '#/p/' + p.id, main;
+    if (k === 'note') {
+      main = h('a', { 'class': 'cm-plink note', href: to }, h('div', {}, inline(p.body, h('p', { 'class': 'cm-notetext' }))));
+    } else if (k === 'photo') {
+      var ph = splitPhoto(p.body);
+      main = h('a', { 'class': 'cm-plink photo', href: to },
+        ph.pics.length ? h('div', { 'class': 'cm-pics n' + Math.min(ph.pics.length, 4) }, ph.pics.slice(0, 4).map(function (u) { return h('img', { src: u, alt: '', loading: 'lazy' }); })) : null,
+        h('div', {}, p.title && p.title !== ph.caption.slice(0, 80) ? h('h2', { text: p.title }) : null, ph.caption ? h('p', { text: ph.caption.slice(0, 160) }) : null));
+    } else if (k === 'link') {
+      main = h('a', { 'class': 'cm-plink', href: to }, h('div', {}, h('h2', { text: p.title }), p.body ? h('p', { text: p.body.slice(0, 160) }) : null, h('small', { 'class': 'cm-muted', text: '🔗 ' + domain(p.link_url) })));
+    } else {
+      main = h('a', { 'class': 'cm-plink', href: to },
+        h('div', {}, h('h2', { text: (k === 'question' ? '❓ ' : '') + p.title }), p.subtitle ? h('p', { text: p.subtitle }) : null),
+        p.cover_url && imageOk(p.cover_url) ? h('img', { src: p.cover_url, alt: '', loading: 'lazy' }) : null);
+    }
+    return h('article', { 'class': 'cm-post k-' + k }, who(p.author, p.published_at || p.updated_at), main,
       h('div', { 'class': 'cm-acts' }, likeButton('community_post_likes', p, liked[p.id]),
-        h('a', { 'class': 'cm-act', href: '#/p/' + p.id, text: '💬 ' + p.comment_count }),
+        h('a', { 'class': 'cm-act', href: to, text: '💬 ' + p.comment_count + (k === 'question' ? (p.comment_count === 1 ? ' answer' : ' answers') : '') }),
+        kindTag(p),
         p.status === 'draft' ? h('span', { 'class': 'cm-tag', text: 'Draft' }) : null,
         p.hidden ? h('span', { 'class': 'cm-tag', text: 'Hidden by a moderator' }) : null,
         p.site_published_at ? h('span', { 'class': 'cm-tag hot', text: 'On SparkNews' }) : null));
@@ -315,23 +348,38 @@
   }
 
   /* ---------- pages ---------- */
-  function feed(kind) {
+  function welcome() {
+    var gone = false; try { gone = localStorage.getItem('cm-welcome') === '1'; } catch (e) {}
+    if (gone) return null;
+    var card = h('section', { 'class': 'cm-welcome' },
+      h('button', { type: 'button', 'class': 'cm-x', 'aria-label': 'Close', text: '×', onclick: function () { try { localStorage.setItem('cm-welcome', '1'); } catch (e) {} card.remove(); } }),
+      h('h2', { text: 'Welcome to the ' + (conf.site || '') + ' Community' }),
+      h('p', { text: 'Share what you know. Pick a type to get started:' }),
+      h('div', { 'class': 'cm-kinds sm' }, KIND_ORDER.map(function (k) { return h('a', { href: '#/write/new/' + k }, h('b', { text: KINDS[k].icon + ' ' + KINDS[k].label }), h('small', { text: KINDS[k].blurb })); })),
+      h('p', { 'class': 'cm-muted', text: 'Stories are quick notes or pictures that vanish after 24 hours: tap “Your story” above. The best articles can be published on the main website.' }));
+    return card;
+  }
+  function feed(kind, type) {
     var list = h('div');
     var T = [['#/', 'Latest'], ['#/top', 'Top'], ['#/following', 'Following'], ['#/sparknews', 'On SparkNews']];
     var current = '#/' + (kind || '');
+    var chips = h('nav', { 'class': 'cm-chips', 'aria-label': 'Post types' }, [['#/', 'All']].concat(KIND_ORDER.map(function (k) { return ['#/k/' + k, KINDS[k].plural]; })).map(function (c) {
+      var on = c[0] === (type ? '#/k/' + type : '#/'); return h('a', { href: c[0], 'class': on ? 'on' : null, 'aria-current': on ? 'page' : null, text: c[1] });
+    }));
+    function narrow(query) { return KINDS[type] ? query.eq('kind', type) : query; }
     if (kind === 'following') {
       if (!member()) return;
       q(sb.from('community_follows').select('target')).then(function (rows) {
-        list.replaceChildren(rows.length ? postList(posts().in('author_id', rows.map(function (r) { return r.target; })).order('published_at', { ascending: false }).limit(50), 'Nothing new yet.') : empty('Follow writers to see their posts here.'));
+        list.replaceChildren(rows.length ? postList(narrow(posts()).in('author_id', rows.map(function (r) { return r.target; })).order('published_at', { ascending: false }).limit(50), 'Nothing new yet.') : empty('Follow writers to see their posts here.'));
       }).catch(fail);
     } else {
-      var query = posts();
+      var query = narrow(posts());
       if (kind === 'top') query = query.gt('published_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('like_count', { ascending: false });
       else if (kind === 'sparknews') query = query.not('site_published_at', 'is', null).order('site_published_at', { ascending: false });
       else query = query.order('published_at', { ascending: false });
-      list.appendChild(postList(query.limit(50), 'No posts yet. Write the first one.'));
+      list.appendChild(postList(query.limit(50), KINDS[type] ? 'No ' + KINDS[type].plural.toLowerCase() + ' yet. Be the first.' : 'No posts yet. Write the first one.'));
     }
-    return [storyBar(), tabs(T, current), list];
+    return [kind || type ? null : welcome(), storyBar(), tabs(T, current), chips, list];
   }
 
   function postPage(id) {
@@ -351,11 +399,12 @@
           else navigator.clipboard.writeText(url).then(function () { toast('Link copied.'); }, function () { toast(url); });
         } });
         fill(box, h('article', { 'class': 'cm-article' },
-          h('h1', { text: p.title }), p.subtitle ? h('p', { 'class': 'cm-sub', text: p.subtitle }) : null,
+          kindOf(p) === 'note' ? null : h('h1', { text: (kindOf(p) === 'question' ? '❓ ' : '') + p.title }), p.subtitle ? h('p', { 'class': 'cm-sub', text: p.subtitle }) : null,
           h('div', { 'class': 'cm-byline' }, who(p.author, p.published_at), own || !p.author ? null : followButton(p.author, m[2][p.author_id])),
           p.hidden ? h('p', { 'class': 'cm-note', text: 'Hidden by a moderator: ' + (p.hidden_reason || '') + (own && conf.contact ? ' If you disagree, write to ' + conf.contact + '.' : '') }) : null,
           p.cover_url && imageOk(p.cover_url) ? h('img', { 'class': 'cm-cover', src: p.cover_url, alt: '' }) : null,
-          renderBody(p.body),
+          kindOf(p) === 'link' && safeLink(p.link_url) ? h('a', { 'class': 'cm-linkcard', href: p.link_url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }, h('b', { text: '🔗 ' + domain(p.link_url) }), h('small', { text: 'Opens another website' }), h('span', { text: p.link_url.length > 70 ? p.link_url.slice(0, 70) + '…' : p.link_url })) : null,
+          kindOf(p) === 'note' ? inline(p.body, h('p', { 'class': 'cm-notebig' })) : renderBody(p.body),
           h('div', { 'class': 'cm-acts big' }, likeButton('community_post_likes', p, m[0][p.id]), save, share,
             own ? h('a', { 'class': 'cm-act', href: '#/write/' + p.id, text: 'Edit' }) : h('button', { type: 'button', 'class': 'cm-act', text: 'Report', onclick: function () { report('post', p.id); } }),
             isStaff() && !own ? h('button', { type: 'button', 'class': 'cm-act', text: p.hidden ? 'Unhide' : 'Hide', onclick: function () { moderate('post', p.id, !p.hidden, route); } }) : null)),
@@ -388,30 +437,65 @@
     return panel;
   }
 
-  function writePage(id) {
+  function chooser() {
     if (!member()) return;
+    return [h('h1', { 'class': 'cm-h', text: 'What do you want to share?' }),
+      h('div', { 'class': 'cm-kinds' }, KIND_ORDER.map(function (k) {
+        return h('a', { href: '#/write/new/' + k }, h('span', { 'class': 'cm-kicon', text: KINDS[k].icon }), h('b', { text: KINDS[k].label }), h('small', { text: KINDS[k].blurb }));
+      }).concat([h('button', { type: 'button', onclick: function () { newStory(); } }, h('span', { 'class': 'cm-kicon', text: '⏳' }), h('b', { text: 'Story' }), h('small', { text: 'A short text or picture that disappears after 24 hours.' }))])),
+      h('p', { 'class': 'cm-muted' }, 'Your drafts and published posts are under ', h('a', { href: '#/me', text: 'My posts' }), '. ', h('a', { href: 'rules.html', text: 'Community rules' }))];
+  }
+  var TIPS = {
+    article: 'Start with a clear title and a subtitle that says what the reader gets. Use headings for long texts, add a cover picture, and read the preview before you publish. Tick the box at the bottom if you would like the team to consider it for the main website.',
+    note: 'One idea per note. Short and clear works best. Notes stay in the community and cannot be published on the main website.',
+    photo: 'Add up to 6 pictures and tell the story in the caption: where, when, why it matters. Only share pictures you took or have the right to use, and no photos of people who did not agree.',
+    link: 'Say why the link is worth reading in your own words. Links open another website. Notes and links stay in the community.',
+    question: 'Ask one clear question. Explain what you already know in the details. Answers are comments, and you can reply to each.'
+  };
+  function writePage(a, b) {
+    if (!member()) return;
+    if (!a) return chooser();
+    if (a === 'new') return KINDS[b] ? composer({ status: 'draft', kind: b }) : chooser();
+    return composer(null, a);
+  }
+  function composer(fresh, id) {
     var box = h('div', {}, empty('Loading…'));
-    (id ? q(sb.from('community_posts').select('*').eq('id', id).eq('author_id', me.user_id).maybeSingle()) : Promise.resolve({ status: 'draft' })).then(function (p) {
+    (id ? q(sb.from('community_posts').select('*').eq('id', id).eq('author_id', me.user_id).maybeSingle()) : Promise.resolve(fresh)).then(function (p) {
       if (!p) { box.replaceChildren(empty('You can only edit your own posts.')); return; }
-      var cover = p.cover_url || null, dirty = false;
-      var title = h('input', { 'class': 'cm-title', maxlength: 140, placeholder: 'Title', 'aria-label': 'Title', value: p.title || '' });
+      var kind = kindOf(p), isArticle = kind === 'article', dirty = false;
+      var cover = p.cover_url || null, pics = [], saved = false;
+      var caption = p.body || '';
+      if (kind === 'photo') { var sp = splitPhoto(p.body); pics = sp.pics.slice(); caption = sp.caption; }
+      var title = h('input', { 'class': isArticle ? 'cm-title' : 'cm-input', maxlength: 140, 'aria-label': 'Title', value: p.title || '',
+        placeholder: kind === 'question' ? 'Your question' : kind === 'link' ? 'What is this link about?' : kind === 'photo' ? 'Title (optional)' : 'Title' });
       var sub = h('input', { 'class': 'cm-subin', maxlength: 200, placeholder: 'Add a subtitle…', 'aria-label': 'Subtitle', value: p.subtitle || '' });
-      var body = h('textarea', { 'class': 'cm-editor', rows: 18, maxlength: 40000, placeholder: 'Start writing…', 'aria-label': 'Text' });
-      body.value = p.body || '';
+      var url = h('input', { type: 'url', maxlength: 500, placeholder: 'https://…', 'aria-label': 'Link', value: p.link_url || '' });
+      var body = h('textarea', { 'class': isArticle ? 'cm-editor' : 'cm-short', rows: isArticle ? 18 : kind === 'note' ? 5 : 4, maxlength: isArticle || kind === 'question' ? 40000 : 600, 'aria-label': 'Text',
+        placeholder: kind === 'note' ? 'What is on your mind?' : kind === 'photo' ? 'Write a caption…' : kind === 'link' ? 'Why is it worth reading?' : kind === 'question' ? 'Add details (optional)…' : 'Start writing…' });
+      body.value = caption;
+      var count = h('small', { 'class': 'cm-muted' });
+      function paintCount() { if (!isArticle && kind !== 'question') count.textContent = body.value.length + ' / 600'; }
+      body.addEventListener('input', paintCount); paintCount();
       var preview = h('div', { 'class': 'cm-article', hidden: true });
       var allow = h('input', { type: 'checkbox' }); allow.checked = !!p.allow_main_site;
-      var coverBox = h('div', { 'class': 'cm-coverbox' });
+      var coverBox = h('div', { 'class': 'cm-coverbox' }), picBox = h('div', { 'class': 'cm-picbox' });
       function paintCover() {
         coverBox.replaceChildren(cover && imageOk(cover) ? h('img', { src: cover, alt: 'Cover picture' }) : '',
           btn(cover ? 'Change cover' : 'Add a cover picture', function () { pickImage(function (u) { cover = u; dirty = true; paintCover(); }); }, 'small'),
           cover ? btn('Remove', function () { cover = null; dirty = true; paintCover(); }, 'small') : '');
       }
-      paintCover();
+      function paintPics() {
+        fill.apply(null, [picBox].concat(pics.map(function (u, i) {
+          return h('figure', { 'class': 'cm-thumb' }, h('img', { src: u, alt: 'Picture ' + (i + 1) }), h('button', { type: 'button', 'aria-label': 'Remove picture ' + (i + 1), text: '×', onclick: function () { pics.splice(i, 1); if (!id) removeFiles([u]); dirty = true; paintPics(); } }));
+        }), pics.length < 6 ? [btn(pics.length ? 'Add another' : 'Add pictures', function () { pickImage(function (u) { pics.push(u); dirty = true; paintPics(); }); }, 'small')] : []));
+      }
+      if (isArticle) paintCover();
+      if (kind === 'photo') paintPics();
       function wrap(before, after, sample) {
         var a = body.selectionStart, b = body.selectionEnd, sel = body.value.slice(a, b) || sample;
         body.setRangeText(before + sel + after, a, b, 'end'); body.focus(); dirty = true;
       }
-      var tools = h('div', { 'class': 'cm-tools' },
+      var tools = !isArticle ? null : h('div', { 'class': 'cm-tools' },
         btn('Heading', function () { wrap('\n\n## ', '\n\n', 'Heading'); }, 'small'), btn('Bold', function () { wrap('**', '**', 'bold text'); }, 'small'),
         btn('Italic', function () { wrap('*', '*', 'italic text'); }, 'small'), btn('Quote', function () { wrap('\n\n> ', '\n\n', 'quote'); }, 'small'),
         btn('List', function () { wrap('\n\n- ', '\n\n', 'item'); }, 'small'),
@@ -422,13 +506,24 @@
           preview.replaceChildren(h('h1', { text: title.value }), h('p', { 'class': 'cm-sub', text: sub.value }), renderBody(body.value));
           preview.hidden = !on; body.hidden = on; e.target.textContent = on ? 'Back to writing' : 'Preview';
         }, 'small'));
-      [title, sub, body, allow].forEach(function (el) { el.addEventListener('input', function () { dirty = true; }); });
+      [title, sub, body, allow, url].forEach(function (el) { el.addEventListener('input', function () { dirty = true; }); });
+      function oneLine(t, n) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, n); }
       function save(status) {
-        if (!title.value.trim()) { toast('Please give your post a title.', true); title.focus(); return; }
-        var row = { title: title.value.trim(), subtitle: sub.value.trim() || null, body: body.value, cover_url: cover, status: status, allow_main_site: allow.checked };
-        var req = p.id ? sb.from('community_posts').update(row).eq('id', p.id) : sb.from('community_posts').insert(Object.assign({ author_id: user.id }, row));
+        var t = title.value.trim(), text = body.value.trim(), pbody = text;
+        if (kind === 'note') { if (!text) { toast('Write something first.', true); body.focus(); return; } t = oneLine(text, 80); }
+        else if (kind === 'photo') {
+          if (!pics.length && status === 'published') { toast('Add at least one picture.', true); return; }
+          t = t || oneLine(text, 80) || 'Photo';
+          pbody = pics.map(function (u) { return '![](' + u + ')'; }).concat(text ? [text] : []).join('\n\n');
+        } else if (kind === 'link') {
+          if (!safeLink(url.value.trim())) { toast('Please add a link that starts with https://', true); url.focus(); return; }
+          if (!t) { toast('Please say what the link is about.', true); title.focus(); return; }
+        } else if (!t) { toast('Please give your post a title.', true); title.focus(); return; }
+        var row = { title: t, subtitle: isArticle ? (sub.value.trim() || null) : null, body: pbody, cover_url: isArticle ? cover : null, status: status,
+          allow_main_site: kind === 'note' || kind === 'link' ? false : allow.checked, link_url: kind === 'link' ? url.value.trim() : null };
+        var req = p.id ? sb.from('community_posts').update(row).eq('id', p.id) : sb.from('community_posts').insert(Object.assign({ author_id: user.id, kind: kind }, row));
         q(req.select('id').single()).then(function (r) {
-          dirty = false;
+          dirty = false; saved = true;
           if (p.cover_url && p.cover_url !== cover && body.value.indexOf(p.cover_url) < 0) removeFiles([p.cover_url]);
           if (p.site_published_at && (status !== 'published' || !allow.checked)) sb.rpc('rebuild_site').then(function () {});
           toast(status === 'published' ? 'Published.' : 'Draft saved.'); go('#/p/' + r.id);
@@ -436,16 +531,26 @@
       }
       function remove() {
         if (!confirm('Delete this post for good? Its likes and comments go too, also on the main website.')) return;
-        var pics = (String(p.body || '').match(/https:\/\/[^ )\n]+/g) || []).concat([p.cover_url]);
-        q(sb.from('community_posts').delete().eq('id', p.id)).then(function () { dirty = false; removeFiles(pics); toast('Deleted.'); go('#/me'); }).catch(fail);
+        var found = (String(p.body || '').match(/https:\/\/[^ )\n]+/g) || []).concat([p.cover_url]);
+        q(sb.from('community_posts').delete().eq('id', p.id)).then(function () { dirty = false; removeFiles(found); toast('Deleted.'); go('#/me'); }).catch(fail);
       }
       function unload(e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }
       window.addEventListener('beforeunload', unload);
-      leave = function () { if (dirty && !confirm('Leave without saving your changes?')) return false; window.removeEventListener('beforeunload', unload); return true; };
-      box.replaceChildren(h('div', { 'class': 'cm-write' }, coverBox, title, sub, tools, body, preview,
-        check(allow, 'SparkNews admins may also publish this post on the main website. I can withdraw this at any time, which takes it down again.'),
+      leave = function () {
+        if (dirty && !confirm('Leave without saving your changes?')) return false;
+        window.removeEventListener('beforeunload', unload);
+        if (dirty && !saved && !id) removeFiles(pics.concat([cover]));          /* pictures uploaded for something never saved */
+        return true;
+      };
+      var canSite = kind === 'article' || kind === 'photo' || kind === 'question';
+      fill(box, h('div', { 'class': 'cm-write k-' + kind },
+        h('p', { 'class': 'cm-kindhead' }, h('a', { href: '#/write', text: '‹ Types' }), h('b', { text: ' ' + KINDS[kind].icon + ' ' + KINDS[kind].label })),
+        h('details', { 'class': 'cm-tips' }, h('summary', { text: 'Tips for a good ' + KINDS[kind].label.toLowerCase() }), h('p', { text: TIPS[kind] })),
+        isArticle ? coverBox : null, kind === 'photo' ? picBox : null,
+        kind === 'note' ? null : title, isArticle ? sub : null, kind === 'link' ? url : null, tools, body, count, preview,
+        canSite ? check(allow, 'SparkNews admins may also publish this on the main website. I can withdraw this at any time, which takes it down again.') : null,
         h('p', { 'class': 'cm-muted' }, 'Only post what you have the right to share, and no private information about other people. ', h('a', { href: 'rules.html', text: 'Community rules' })),
-        h('div', { 'class': 'cm-row' }, btn(p.status === 'published' ? 'Update' : 'Publish', function () { save('published'); }, 'main'),
+        h('div', { 'class': 'cm-row' }, btn(p.status === 'published' ? 'Update' : kind === 'note' ? 'Post note' : 'Publish', function () { save('published'); }, 'main'),
           btn(p.status === 'published' ? 'Move back to drafts' : 'Save draft', function () { save('draft'); }),
           p.id ? btn('Delete', remove, 'danger') : null)));
     }).catch(function (e) { box.replaceChildren(empty(errText(e))); });
@@ -588,12 +693,21 @@
 
   /* ---------- shell and routing ---------- */
   function topBar() {
-    return h('div', { 'class': 'cm-top' }, h('a', { 'class': 'cm-brand', href: '#/', text: 'Community' }),
+    return h('header', { 'class': 'cm-top' },
+      h('div', { 'class': 'cm-lead' }, h('a', { 'class': 'cm-back', href: conf.home || '../index.html', 'aria-label': 'Back to ' + (conf.site || 'the news site'), title: 'Back to ' + (conf.site || 'the news site'), text: '‹' }),
+        h('a', { 'class': 'cm-brand', href: '#/' }, h('span', { 'class': 'cm-logo', 'aria-hidden': 'true', text: '✦' }), h('span', {}, 'Community'))),
       h('div', { 'class': 'cm-row' },
         isStaff() ? h('a', { 'class': 'cm-btn small', href: '#/moderation', text: 'Moderation' }) : null,
-        h('a', { 'class': 'cm-btn small main', href: '#/write', text: 'Write' }),
+        h('a', { 'class': 'cm-btn small main cm-writebtn', href: '#/write', text: '+ Write' }),
         me ? h('a', { href: '#/me', 'aria-label': 'Your profile' }, avatar(me))
           : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
+  }
+  function bottomNav(hash) {
+    var items = [['#/', '⌂', 'Home'], ['#/following', '☆', 'Following'], ['#/write', '+', 'Write'], ['#/me/saved', '⚑', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', '☺', me ? 'Me' : 'Sign in']];
+    return h('nav', { 'class': 'cm-nav', 'aria-label': 'Community' }, items.map(function (it) {
+      var on = it[0] === '#/' ? (hash === '' || hash === '#/' || /^#\/(top|sparknews|k\/)/.test(hash)) : hash.indexOf(it[0]) === 0;
+      return h('a', { href: it[0], 'class': (on ? 'on ' : '') + (it[1] === '+' ? 'plus' : ''), 'aria-current': on ? 'page' : null }, h('span', { 'aria-hidden': 'true', text: it[1] }), h('small', { text: it[2] }));
+    }));
   }
   var shown = '';
   function route() {
@@ -603,11 +717,11 @@
     leave = null; shown = hash; turn++;
     [].forEach.call(document.querySelectorAll('dialog.cm-story, dialog.cm-dialog'), function (d) { d.close(); });
     var parts = hash.slice(2).split('/'), page = parts[0], arg = parts[1];
-    var view = page === 'p' ? postPage(arg) : page === 'u' ? profilePage(arg) : page === 'write' ? writePage(arg)
+    var view = page === 'p' ? postPage(arg) : page === 'u' ? profilePage(arg) : page === 'write' ? writePage(arg, parts[2])
       : page === 'me' ? mePage(arg) : page === 'login' ? loginPage() : page === 'join' ? joinPage()
-      : page === 'moderation' ? moderationPage() : feed(page);
+      : page === 'moderation' ? moderationPage() : page === 'k' ? feed('', arg) : feed(page);
     if (view == null) return;                                 /* that page sent us somewhere else */
-    root.replaceChildren.apply(root, [topBar()].concat(view));
+    fill.apply(null, [root, topBar(), h('main', { 'class': 'cm-main' }, [].concat(view).filter(Boolean)), bottomNav(hash)]);
     window.scrollTo(0, 0);
   }
   function refresh() {
