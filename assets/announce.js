@@ -5,9 +5,17 @@
   try { cfg = JSON.parse(el.textContent); } catch (e) { return; }
   if (!cfg || !cfg.items) return;
   var mem = {};
+  /* Remembering "closed": consent.js refuses to write spark-* keys until the visitor allows preferences, so fall back to
+     sessionStorage (gone when the tab closes) instead of showing the same bar again on every page. */
   function seen(id, v) {
     var k = 'spark-ann-' + id;
-    try { if (v === undefined) return (cfg.lock ? mem[k] : localStorage.getItem(k)) === '1'; if (cfg.lock) mem[k] = '1'; else localStorage.setItem(k, '1'); } catch (e) { if (v === undefined) return !!mem[k]; mem[k] = '1'; }
+    if (v === undefined) {
+      try { if (cfg.lock) return mem[k] === '1'; return localStorage.getItem(k) === '1' || sessionStorage.getItem(k) === '1'; } catch (e) { return !!mem[k]; }
+    }
+    mem[k] = '1';
+    if (cfg.lock) return false;
+    try { localStorage.setItem(k, '1'); } catch (e) {}
+    try { if (localStorage.getItem(k) !== '1') sessionStorage.setItem(k, '1'); } catch (e) {}
     return false;
   }
   function mk(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
