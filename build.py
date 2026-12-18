@@ -2389,7 +2389,7 @@ class Site:
             if (start_at and start_at > self.now) or (end_at and end_at <= self.now): continue
             active.append({"slug": slug, "title": d.get("title") or "SparkNews Doodle", "html": d.get("html") or ""})
         if not active: return ""
-        data = json.dumps(active, ensure_ascii=False).replace("</", "<\\/")
+        data = json.dumps(active, ensure_ascii=False).replace("<", "\\u003c")
         return (f'<script type="application/json" id="doodle-data">{data}</script>'
                 f'<script src="{root}assets/doodles.js?v={asset_ver("doodles.js")}" defer></script>')
 
