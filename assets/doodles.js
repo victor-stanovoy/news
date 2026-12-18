@@ -23,14 +23,26 @@
     dialog.classList.add('is-open');dialog.setAttribute('aria-hidden','false');document.body.classList.add('doodle-open');
     dialog.querySelector('button').focus();
   }
-  document.querySelectorAll('[data-doodle-banner]').forEach(function(banner){
+  function bannerDocument(html){
+    var fit='<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);parent.postMessage({type:"sparknews-doodle-size",height:h},"*")}window.addEventListener("load",report);window.addEventListener("resize",report);if(window.ResizeObserver){new ResizeObserver(report).observe(document.documentElement)}setTimeout(report,80);setTimeout(report,350);})();<\\/script>';
+    return /<\\/body\\s*>/i.test(html)?html.replace(/<\\/body\\s*>/i,fit+'</body>'):html+fit;
+  }
+  var banners=Array.prototype.slice.call(document.querySelectorAll('[data-doodle-banner]'));
+  banners.forEach(function(banner){
     var d=items.find(function(x){return x.slug===banner.getAttribute('data-doodle-banner');});
-    if(d&&d.banner_html)banner.srcdoc=d.banner_html;
+    if(d&&d.banner_html){banner.style.height='190px';banner.srcdoc=bannerDocument(d.banner_html);}
   });
   window.addEventListener('message',function(e){
-    if(!e.data||e.data.type!=='sparknews-open-doodle')return;
-    var banner=Array.prototype.find.call(document.querySelectorAll('[data-doodle-banner]'),function(x){return x.contentWindow===e.source;});
-    if(banner)open(banner.getAttribute('data-doodle-banner'));
+    if(!e.data)return;
+    var banner=banners.find(function(x){return x.contentWindow===e.source;});
+    if(!banner)return;
+    if(e.data.type==='sparknews-doodle-size'){
+      var max=Math.max(150,Math.min(420,Math.floor(window.innerHeight*.68)));
+      var h=Math.max(150,Math.min(max,Number(e.data.height)||190));
+      banner.style.height=h+'px';
+    }else if(e.data.type==='sparknews-open-doodle'){
+      open(banner.getAttribute('data-doodle-banner'));
+    }
   });
   document.addEventListener('click',function(e){
     var link=e.target.closest('[data-doodle-open]');if(!link)return;
