@@ -946,7 +946,8 @@ def clean_settings(d):
                    "banner_kicker": _str(x.get("banner_kicker"), 60) or "SPARKNEWS DOODLE",
                    "banner_title": _str(x.get("banner_title"), 120) or title,
                    "banner_text": _str(x.get("banner_text"), 240), "banner_button": _str(x.get("banner_button"), 40) or "Play now",
-                   "banner_image": image, "banner_bg": hex_colour(x.get("banner_bg"), "#17104a"),
+                   "banner_image": image, "banner_html": _str(x.get("banner_html"), 100000),
+                   "banner_bg": hex_colour(x.get("banner_bg"), "#17104a"),
                    "banner_fg": hex_colour(x.get("banner_fg"), "#ffffff")}
             for k in ("start", "end"):
                 v = x.get(k)
