@@ -373,3 +373,18 @@ body.focusing{overflow:hidden}
 .doodle-editor-top .field{margin-bottom:4px}
 @media(max-width:850px){.doodle-studio-grid{grid-template-columns:1fr}.doodle-list{position:static;max-height:none}.doodle-editor-top{grid-template-columns:1fr}}
 @media(max-width:600px){.settings-jump{position:static}.doodle-code-preview{height:320px}.doodle-form .doodle-html-editor{min-height:300px}}
+
+
+/* Admin-managed seasonal theme previews */
+.seasonal-admin-panel{grid-column:1/-1}
+.seasonal-admin-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.seasonal-admin-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.seasonal-admin-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:0 0 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;overflow:hidden}
+.seasonal-admin-card.selected{border:2px solid var(--accent);padding:0 0 9px}
+.seasonal-admin-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#f0eee8}
+.seasonal-admin-card-title,.seasonal-admin-card-mark{padding:0 10px}
+.seasonal-admin-card-title{font-weight:750;font-size:13px}
+.seasonal-admin-card-mark{font-size:10px;color:var(--muted)}
+.seasonal-admin-card.selected .seasonal-admin-card-mark{color:var(--accent);font-weight:800}
+@media(max-width:850px){.seasonal-admin-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.seasonal-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.seasonal-admin-dates{grid-template-columns:1fr}}
