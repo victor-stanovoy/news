@@ -34,49 +34,16 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
     }
   } catch (e) {}
 
-  /* ---- seasonal themes: local calendar, optional manual override ---- */
+  /* ---- seasonal themes: selected in Settings, stored locally ---- */
   (function () {
-    var trigger = document.querySelector('.season-trigger');
-    if (!trigger || document.querySelector('.seasonal-explorer')) return;
-    var themes = [
-      ['christmas','Christmas','10–26 December','A quiet winter-holiday palette: evergreen, cranberry and warm candlelight.'],
-      ['newyear','New Year','27 December–3 January','A midnight-blue and champagne palette for fresh starts and the turn of the year.'],
-      ['winter','Winter','December–February','Cool ink blues, pale frost and a calm, low-contrast winter atmosphere.'],
-      ['valentine','Valentine’s Day','10–15 February','Warm rose, berry and soft blush tones; romantic in colour, restrained in layout.'],
-      ['womensday','International Women’s Day','8 March','A rich violet and rose palette recognising women’s achievements and the ongoing work for equality.'],
-      ['stpatricks','St Patrick’s Day','17 March','A crisp emerald and clover-green palette for the Irish cultural celebration.'],
-      ['lunarnewyear','Lunar New Year','Date varies · January or February','Vermilion, lacquer red and gold, inspired by celebrations across East and Southeast Asia.'],
-      ['ramadan','Ramadan & Eid','Dates vary · lunar calendar','Deep twilight blue and lantern gold. Dates can vary by local moon-sighting.'],
-      ['spring','Spring','March–May','Fresh leaf green, clear sky and soft botanical tones as the days grow longer.'],
-      ['spring-equinox','Spring equinox','Around 20 March','A fresh, balanced palette for the astronomical start of spring in the Northern Hemisphere.'],
-      ['easter','Western Easter','March or April · date varies','A gentle palette of lilac, sage and butter yellow. Other Christian traditions may observe Easter on a different date.'],
-      ['earthday','Earth Day','22 April','An earth-minded mix of forest green, ocean blue and natural paper.'],
-      ['summer','Summer','June–August','Bright coastal blue and sun-warmed citrus, with a clean, airy feel.'],
-      ['summer-solstice','Summer solstice','Around 20–22 June','The longest-day palette: golden light, clear sky and a long evening glow.'],
-      ['pride','Pride','June','A confident, celebratory spectrum with accessible contrast and no change to article imagery.'],
-      ['autumn','Autumn','September–November','Burnt amber, russet and deep olive inspired by changing leaves.'],
-      ['autumn-equinox','Autumn equinox','Around 22–23 September','A balanced harvest palette marking the seasonal shift toward shorter days.'],
-      ['halloween','Halloween','25 October–1 November','Ink, pumpkin and muted violet: atmospheric rather than spooky or cluttered.'],
-      ['diwali','Diwali','Date varies · October or November','Rich plum, marigold and lamp-gold, inspired by the festival of lights.'],
-      ['hanukkah','Hanukkah','Date varies · November or December','Midnight blue and silver with a clear, luminous accent.'],
-      ['winter-solstice','Winter solstice','Around 20–22 December','The longest-night palette: deep blue, starlight and a small point of warmth.']
+    var descriptions = [
+      ['christmas','Christmas'],['newyear','New Year'],['winter','Winter'],['valentine','Valentine’s Day'],
+      ['womensday','International Women’s Day'],['stpatricks','St Patrick’s Day'],['lunarnewyear','Lunar New Year'],
+      ['ramadan','Ramadan & Eid'],['spring','Spring'],['spring-equinox','Spring equinox'],['easter','Western Easter'],
+      ['earthday','Earth Day'],['summer','Summer'],['summer-solstice','Summer solstice'],['pride','Pride'],
+      ['autumn','Autumn'],['autumn-equinox','Autumn equinox'],['halloween','Halloween'],['diwali','Diwali'],
+      ['hanukkah','Hanukkah'],['winter-solstice','Winter solstice']
     ];
-    var descriptions = {};
-    themes.forEach(function (t) { descriptions[t[0]] = t; });
-    var overlay = document.createElement('div');
-    overlay.className = 'seasonal-explorer'; overlay.hidden = true;
-    overlay.innerHTML = '<div class="seasonal-backdrop" data-season-close></div><section class="seasonal-panel" role="dialog" aria-modal="true" aria-labelledby="seasonal-title"><header class="seasonal-head"><div><p class="seasonal-kicker">SPARKNEWS / THEME STUDIO</p><h2 id="seasonal-title">A look for every time of year.</h2><p class="seasonal-intro">Choose a seasonal palette, or let the calendar bring one in automatically. Your choice stays on this device.</p></div><button class="seasonal-close" type="button" aria-label="Close themes" data-season-close>×</button></header><div class="seasonal-current" aria-live="polite"></div><div class="seasonal-grid"></div><footer class="seasonal-foot"><span>Dates for lunar and religious observances can vary by region and calendar.</span><button type="button" class="seasonal-reset" data-season-reset>Use automatic themes</button></footer></section>';
-    document.body.appendChild(overlay);
-    var grid = overlay.querySelector('.seasonal-grid'), current = overlay.querySelector('.seasonal-current');
-    var activeFocus = null;
-    var palette = {
-      christmas:['#b52e45','#174b3a','#f7f0e5'],newyear:['#d8b76a','#172744','#f4f0e7'],winter:['#8baec8','#20384e','#edf3f7'],
-      valentine:['#bd456b','#6d2747','#fff0f3'],womensday:['#8d4a83','#59365f','#f8edf6'],stpatricks:['#32845b','#20543d','#edf6ed'],lunarnewyear:['#d72e32','#84221e','#fff1d9'],ramadan:['#c5a45e','#23365c','#f4f0e5'],
-      spring:['#568d68','#315d4a','#f1f6ed'],'spring-equinox':['#76a878','#416b59','#f2f6e9'],easter:['#8b72a9','#647e65','#f7f2e8'],earthday:['#347d63','#225c70','#edf4ed'],
-      summer:['#2786a0','#145a78','#eef8f7'],'summer-solstice':['#c28a2e','#225d72','#fff5dc'],pride:['#a43d71','#543f91','#fff3ed'],
-      autumn:['#b76b35','#69452f','#f6eee2'],'autumn-equinox':['#b47a3e','#596044','#f6f0e4'],halloween:['#d87535','#38264d','#f3eee8'],
-      diwali:['#d18a28','#62304f','#fff1d8'],hanukkah:['#8eafd7','#243b69','#eff4fb'],'winter-solstice':['#9bb6d1','#1d2b48','#edf2f7']
-    };
     function parseKey(s) { var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
     function diffDays(a,b) { return Math.round((a-b)/86400000); }
     function easter(y) {
@@ -117,39 +84,23 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
       if(m>=9 && m<=11)return 'autumn';
       return 'winter';
     }
+    var form = document.getElementById('prefs');
+    var selected = 'auto';
+    try { selected = localStorage.getItem('spark-season') || 'auto'; } catch (e) {}
+    if (selected !== 'auto' && selected !== 'off' && !descriptions.some(function (t) { return t[0] === selected; })) selected = 'auto';
     function apply(value) {
-      var chosen=value==='auto'?autoTheme(new Date()):value;
-      if(value==='off')document.documentElement.removeAttribute('data-season');
-      else document.documentElement.dataset.season=chosen;
-      try { localStorage.setItem('spark-season',value); } catch(e) {}
-      updateCurrent(value,chosen);
-      Array.prototype.forEach.call(grid.querySelectorAll('[data-season-choice]'),function(b){b.setAttribute('aria-pressed',b.dataset.seasonChoice===value?'true':'false');});
+      var chosen = value === 'auto' ? autoTheme(new Date()) : value;
+      if (value === 'off') document.documentElement.removeAttribute('data-season');
+      else document.documentElement.dataset.season = chosen;
+      try { localStorage.setItem('spark-season', value); } catch (e) {}
     }
-    function updateCurrent(value,chosen) {
-      var t=descriptions[chosen], label=value==='auto'?'Automatic · '+t[1]:value==='off'?'Seasonal themes off':t[1];
-      current.innerHTML='<span class="seasonal-current-label">CURRENT LOOK</span><strong>'+label+'</strong><span>'+(value==='auto'?'Following the local calendar. ':value==='off'?'Your regular SparkNews appearance is active. ':'Manually selected. ')+(t?t[3]:'Choose a theme below.')+'</span>';
+    apply(selected);
+    if (form) {
+      Array.prototype.forEach.call(form.querySelectorAll('input[name=season]'), function (r) {
+        r.checked = r.value === selected;
+        r.addEventListener('change', function () { if (r.checked) { selected = r.value; apply(selected); } });
+      });
     }
-    function makeCard(t) {
-      var p=palette[t[0]], card=document.createElement('button'); card.type='button';card.className='seasonal-card';card.dataset.seasonChoice=t[0];card.setAttribute('aria-pressed','false');
-      card.innerHTML='<span class="seasonal-swatch" style="--sw1:'+p[0]+';--sw2:'+p[1]+';--sw3:'+p[2]+'"><i></i><i></i><i></i></span><span class="seasonal-card-copy"><strong>'+t[1]+'</strong><small>'+t[2]+'</small><span>'+t[3]+'</span></span><span class="seasonal-check" aria-hidden="true">✓</span>';
-      card.addEventListener('click',function(){apply(t[0]);});
-      return card;
-    }
-    var auto=document.createElement('button');auto.type='button';auto.className='seasonal-card seasonal-auto';auto.dataset.seasonChoice='auto';
-    auto.innerHTML='<span class="seasonal-auto-icon" aria-hidden="true">✳</span><span class="seasonal-card-copy"><strong>Follow the calendar</strong><small>Recommended</small><span>Automatically changes for seasons, solstices and selected holidays.</span></span><span class="seasonal-check" aria-hidden="true">✓</span>';
-    auto.addEventListener('click',function(){apply('auto');});
-    grid.appendChild(auto);
-    themes.forEach(function(t){grid.appendChild(makeCard(t));});
-    var off=document.createElement('button');off.type='button';off.className='seasonal-card seasonal-auto';off.dataset.seasonChoice='off';
-    off.innerHTML='<span class="seasonal-auto-icon" aria-hidden="true">◌</span><span class="seasonal-card-copy"><strong>Standard appearance</strong><small>No seasonal palette</small><span>Keep your regular light, dark or sepia theme.</span></span><span class="seasonal-check" aria-hidden="true">✓</span>';
-    off.addEventListener('click',function(){apply('off');});grid.appendChild(off);
-    var saved='auto';try{saved=localStorage.getItem('spark-season')||'auto';}catch(e){}
-    if(saved!=='auto'&&saved!=='off'&&!descriptions[saved])saved='auto';
-    apply(saved);
-    function close(){if(overlay.hidden)return;overlay.hidden=true;if(activeFocus&&activeFocus.focus)activeFocus.focus();}
-    trigger.addEventListener('click',function(){activeFocus=document.activeElement;overlay.hidden=false;});
-    overlay.addEventListener('click',function(e){if(e.target.closest('[data-season-close]'))close();if(e.target.closest('[data-season-reset]'))apply('auto');});
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)close();});
   })();
 
   /* ---- light / dark toggle (remembers the choice) ---- */
