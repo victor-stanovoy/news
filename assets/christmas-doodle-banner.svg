@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+<title id="title">SparkNews Christmas Doodle</title><desc id="desc">A winter night with a golden star, crescent moon, snowy trees and falling snow.</desc>
+<rect width="1200" height="420" fill="#111b35"/>
+<circle cx="1000" cy="82" r="44" fill="#f5d98c"/>
+<circle cx="1018" cy="64" r="42" fill="#111b35"/>
+<g fill="#f6e8c1"><circle cx="120" cy="68" r="3"/><circle cx="228" cy="132" r="2"/><circle cx="355" cy="52" r="3"/><circle cx="480" cy="105" r="2"/><circle cx="710" cy="52" r="3"/><circle cx="850" cy="145" r="2"/><circle cx="1110" cy="190" r="3"/><path d="M600 48l5 13 13 5-13 5-5 13-5-13-13-5 13-5z"/></g>
+<g fill="#e8bd68"><path d="M170 220l13 31 33 2-25 21 8 32-29-18-29 18 8-32-25-21 33-2z"/><path d="M780 240l8 19 20 1-15 13 5 20-18-11-18 11 5-20-15-13 20-1z"/></g>
+<path d="M0 335Q180 270 360 340T720 328T1200 320V420H0Z" fill="#263b54"/>
+<path d="M0 370Q230 310 450 370T900 350T1200 365V420H0Z" fill="#dce8e7"/>
+<g fill="#172b3e"><path d="M65 370l60-150 60 150zM115 370l48-115 48 115zM1010 366l75-185 75 185zM1080 366l55-130 55 130z"/></g>
+<g fill="#e8f0ed"><path d="M125 222l-13 33h26zM163 255l-12 29h24zM1084 188l-15 38h30zM1135 235l-12 30h24z"/></g>
+<g fill="#dce8e7"><circle cx="280" cy="180" r="5"/><circle cx="540" cy="245" r="4"/><circle cx="680" cy="150" r="5"/><circle cx="920" cy="270" r="4"/><circle cx="390" cy="310" r="3"/></g>
+<text x="78" y="115" fill="#f8f2e6" font-family="Georgia,serif" font-size="25" letter-spacing="7">A LITTLE SPARK OF WONDER</text>
+<text x="74" y="180" fill="#fffaf0" font-family="Georgia,serif" font-size="60" font-weight="bold">Christmas is almost here.</text>
+<text x="78" y="220" fill="#e8bd68" font-family="Arial,sans-serif" font-size="19" letter-spacing="3">COUNTING DOWN TO 25 DECEMBER</text>
+</svg>
