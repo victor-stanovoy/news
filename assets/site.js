@@ -34,73 +34,15 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
     }
   } catch (e) {}
 
-  /* ---- seasonal themes: selected in Settings, stored locally ---- */
+  /* ---- admin-controlled seasonal theme: published only inside its scheduled dates ---- */
   (function () {
-    var descriptions = [
-      ['christmas','Christmas'],['newyear','New Year'],['winter','Winter'],['valentine','Valentine’s Day'],
-      ['womensday','International Women’s Day'],['stpatricks','St Patrick’s Day'],['lunarnewyear','Lunar New Year'],
-      ['ramadan','Ramadan & Eid'],['spring','Spring'],['spring-equinox','Spring equinox'],['easter','Western Easter'],
-      ['earthday','Earth Day'],['summer','Summer'],['summer-solstice','Summer solstice'],['pride','Pride'],
-      ['autumn','Autumn'],['autumn-equinox','Autumn equinox'],['halloween','Halloween'],['diwali','Diwali'],
-      ['hanukkah','Hanukkah'],['winter-solstice','Winter solstice']
-    ];
-    function parseKey(s) { var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
-    function diffDays(a,b) { return Math.round((a-b)/86400000); }
-    function easter(y) {
-      var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
-      var h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
-      var month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
-      return new Date(y,month-1,day);
-    }
-    var lunar = {2025:'2025-01-29',2026:'2026-02-17',2027:'2027-02-06',2028:'2028-01-26',2029:'2029-02-13',2030:'2030-02-03',2031:'2031-01-23',2032:'2032-02-11',2033:'2033-01-31',2034:'2034-02-19',2035:'2035-02-08'};
-    var diwali = {2025:'2025-10-20',2026:'2026-11-08',2027:'2027-10-29',2028:'2028-10-17',2029:'2029-11-05',2030:'2030-10-26',2031:'2031-11-14',2032:'2032-11-02',2033:'2033-10-22',2034:'2034-11-10',2035:'2035-10-30'};
-    var hanukkah = {2025:'2025-12-14',2026:'2026-12-04',2027:'2027-12-24',2028:'2028-12-12',2029:'2029-12-01',2030:'2030-12-20',2031:'2031-12-10',2032:'2032-11-28',2033:'2033-12-17',2034:'2034-12-06',2035:'2035-11-25'};
-    var ramadan = {2026:'2026-02-18',2027:'2027-02-08',2028:'2028-01-28',2029:'2029-01-16',2030:'2030-01-06',2031:'2031-12-26',2032:'2032-12-15',2033:'2033-12-04',2034:'2034-11-24',2035:'2035-11-13'};
-    function nearTable(table, d, before, after) {
-      var key=String(d.getFullYear()), start=table[key]; if(!start)return false;
-      var delta=diffDays(d,parseKey(start)); return delta>=-before && delta<=after;
-    }
-    function autoTheme(d) {
-      var m=d.getMonth()+1, day=d.getDate(), y=d.getFullYear();
-      if(nearTable(hanukkah,d,0,7))return 'hanukkah';
-      if(nearTable(ramadan,d,0,32))return 'ramadan';
-      if(nearTable(lunar,d,0,7))return 'lunarnewyear';
-      if(nearTable(diwali,d,0,3))return 'diwali';
-      if(m===12 && day>=19 && day<=23)return 'winter-solstice';
-      if(m===12 && day>=10 && day<=26)return 'christmas';
-      if(m===12 && day>=27 || m===1 && day<=3)return 'newyear';
-      if(m===2 && day>=10 && day<=15)return 'valentine';
-      if(m===3 && day>=7 && day<=9)return 'womensday';
-      if(m===3 && day>=15 && day<=18)return 'stpatricks';
-      if(m===3 && day>=19 && day<=21)return 'spring-equinox';
-      var e=easter(y); if(Math.abs(diffDays(d,e))<=3)return 'easter';
-      if(m===4 && day>=21 && day<=23)return 'earthday';
-      if(m===6 && day>=19 && day<=23)return 'summer-solstice';
-      if(m===6 && day>=1 && day<=30)return 'pride';
-      if(m===9 && day>=20 && day<=24)return 'autumn-equinox';
-      if(m===10 && day>=25 || m===11 && day===1)return 'halloween';
-      if(m>=3 && m<=5)return 'spring';
-      if(m>=6 && m<=8)return 'summer';
-      if(m>=9 && m<=11)return 'autumn';
-      return 'winter';
-    }
-    var form = document.getElementById('prefs');
-    var selected = 'auto';
-    try { selected = localStorage.getItem('spark-season') || 'auto'; } catch (e) {}
-    if (selected !== 'auto' && selected !== 'off' && !descriptions.some(function (t) { return t[0] === selected; })) selected = 'auto';
-    function apply(value) {
-      var chosen = value === 'auto' ? autoTheme(new Date()) : value;
-      if (value === 'off') document.documentElement.removeAttribute('data-season');
-      else document.documentElement.dataset.season = chosen;
-      try { localStorage.setItem('spark-season', value); } catch (e) {}
-    }
-    apply(selected);
-    if (form) {
-      Array.prototype.forEach.call(form.querySelectorAll('input[name=season]'), function (r) {
-        r.checked = r.value === selected;
-        r.addEventListener('change', function () { if (r.checked) { selected = r.value; apply(selected); } });
-      });
-    }
+    var node = document.getElementById('spark-ticker-data'), data = null, cfg = null;
+    try { data = node && JSON.parse(node.textContent); cfg = data && data.seasonal; } catch (e) {}
+    if (!cfg || cfg.enabled !== true || !cfg.theme || cfg.theme === 'off' || !cfg.start || !cfg.end) return;
+    var today = new Date().toLocaleDateString('sv-SE');
+    if (today < cfg.start || today > cfg.end) return;
+    var allowed = ['christmas','newyear','lunarnewyear','ramadan','easter','diwali','hanukkah','halloween','pride','earthday','spring','summer','autumn','winter','valentine','womensday','stpatricks'];
+    if (allowed.indexOf(cfg.theme) >= 0) document.documentElement.dataset.season = cfg.theme;
   })();
 
   /* ---- light / dark toggle (remembers the choice) ---- */

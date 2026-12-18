@@ -119,6 +119,7 @@ DEFAULT_CONFIG = {
     "maintenance": {"enabled": False, "title": "", "message": "", "eta": "", "salt": "", "hash": "", "iter": 150000},   # "be right back" page with a password bypass
     "ui_language": "auto",          # language of the buttons and labels: auto = the visitor's browser language, or ar, zh, en, fr, ru, es, de; "off" = no translation
     "theme": "auto",                # first look for new visitors: auto (their device), light, dark, sepia, midnight, contrast, forest
+    "seasonal_theme": {"enabled": False, "theme": "off", "start": "", "end": ""},  # admin-selected, date-limited festive theme
     "listen": {"enabled": True, "position": "left"},     # the read-aloud button on articles: on/off and which side (left | right)
     "security": {"geo_mode": "off", "geo_countries": []},   # who may open the site by country: off | only (these) | except (these). A soft lock, see README
     "polls": {"enabled": True},     # visitor polls: card or full-screen banner (set up in the editor first, needs supabase/polls.sql)
@@ -869,6 +870,15 @@ def clean_settings(d):
         out["ui_language"] = v if v in UI_LANGS or v in ("auto", "off") else "auto"
     if isinstance(d.get("theme"), str):
         out["theme"] = d["theme"].strip().lower() if d["theme"].strip().lower() in THEMES else "auto"
+    if isinstance(d.get("seasonal_theme"), dict):
+        st = d["seasonal_theme"]
+        allowed_seasons = {"off", "christmas", "newyear", "lunarnewyear", "ramadan", "easter", "diwali", "hanukkah", "halloween", "pride", "earthday", "spring", "summer", "autumn", "winter", "valentine", "womensday", "stpatricks"}
+        season = str(st.get("theme") or "off").strip().lower()
+        start = str(st.get("start") or "").strip()
+        end = str(st.get("end") or "").strip()
+        valid_date = lambda v: bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", v))
+        out["seasonal_theme"] = {"enabled": bool(st.get("enabled")), "theme": season if season in allowed_seasons else "off",
+                                 "start": start if valid_date(start) else "", "end": end if valid_date(end) else ""}
     if isinstance(d.get("listen"), dict):
         o = d["listen"]
         out["listen"] = {"enabled": o.get("enabled") is not False, "position": o.get("position") if o.get("position") in ("left", "right") else "left"}
@@ -1752,7 +1762,7 @@ class Site:
                 '<p id="prefs-safari" class="small" hidden>Safari shows only about 20 characters of a tab title, and hides titles when there is just one tab open, so the ticker is shortened there.</p>'
                 '</fieldset>'
                 '<fieldset><legend>Appearance</legend><p class="small">Choose the base appearance for this browser.</p>' + radios("theme", [("auto", "Match my device"), ("light", "Light"), ("dark", "Dark"), ("sepia", "Sepia"), ("midnight", "Midnight"), ("contrast", "High contrast"), ("forest", "Forest")]) + '</fieldset>'
-                '<fieldset class="seasonal-settings"><legend>Seasonal themes</legend><p class="small">Choose a seasonal palette. Automatic follows the local calendar; your selection is saved on this device.</p>' + radios("season", [("auto", "Automatic · follow the calendar"), ("off", "Standard · no seasonal theme"), ("winter", "Winter"), ("christmas", "Christmas"), ("newyear", "New Year"), ("valentine", "Valentine’s Day"), ("womensday", "International Women’s Day"), ("stpatricks", "St Patrick’s Day"), ("lunarnewyear", "Lunar New Year"), ("ramadan", "Ramadan & Eid"), ("spring", "Spring"), ("spring-equinox", "Spring equinox"), ("easter", "Western Easter"), ("earthday", "Earth Day"), ("summer", "Summer"), ("summer-solstice", "Summer solstice"), ("pride", "Pride"), ("autumn", "Autumn"), ("autumn-equinox", "Autumn equinox"), ("halloween", "Halloween"), ("diwali", "Diwali"), ("hanukkah", "Hanukkah"), ("winter-solstice", "Winter solstice")]) + '</fieldset>' + '<fieldset><legend>Text size</legend>' + radios("size", [("small", "Smaller"), ("", "Standard"), ("large", "Larger")]) + '</fieldset>'
+                '<fieldset><legend>Text size</legend>' + radios("size", [("small", "Smaller"), ("", "Standard"), ("large", "Larger")]) + '</fieldset>'
                 '<fieldset><legend>Language</legend><p class="small">Buttons and labels. Articles stay in the language they were written in unless a translation is offered.</p><select id="ui-lang-pref" name="uilang" aria-label="Language"><option value="auto">Automatic (my browser)</option><option value="en">English</option><option value="ar">العربية</option><option value="zh">中文</option><option value="fr">Français</option><option value="ru">Русский</option><option value="es">Español</option><option value="de">Deutsch</option></select></fieldset>'
                 '<fieldset><legend>Read aloud</legend><label class="switch"><input type="checkbox" name="listen" id="listen-pref"><span>Show the read-aloud button on articles</span></label></fieldset>'
                 '<p id="prefs-msg" class="small" role="status"></p></form></div>')
@@ -2319,6 +2329,7 @@ class Site:
     def scripts(self, root):
         t = self.cfg["ticker"]
         data = {"items": [x for x, _ in self.ticker_entries(root)], "tab": t["tab"]}
+        data["seasonal"] = self.cfg.get("seasonal_theme") or {"enabled": False, "theme": "off", "start": "", "end": ""}
         if self.live_on():
             u, k = db_settings(self.cfg)
             data["live"] = {"url": u, "key": k, "banner": bool(self.cfg["live"].get("banner")), "embed": self.embed}
