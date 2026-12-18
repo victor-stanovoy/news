@@ -1101,6 +1101,8 @@ body.sn-search-open{overflow:hidden}
 :root[data-season=newyear]{--season-accent:#b99a50;--season-deep:#172744;--season-wash:#f2f0eb}
 :root[data-season=winter]{--season-accent:#648cae;--season-deep:#20384e;--season-wash:#edf3f7}
 :root[data-season=valentine]{--season-accent:#bd456b;--season-deep:#6d2747;--season-wash:#fff0f3}
+:root[data-season=womensday]{--season-accent:#8d4a83;--season-deep:#59365f;--season-wash:#f8edf6}
+:root[data-season=stpatricks]{--season-accent:#32845b;--season-deep:#20543d;--season-wash:#edf6ed}
 :root[data-season=lunarnewyear]{--season-accent:#d72e32;--season-deep:#84221e;--season-wash:#fff1d9}
 :root[data-season=ramadan]{--season-accent:#b9954d;--season-deep:#23365c;--season-wash:#f4f0e5}
 :root[data-season=spring]{--season-accent:#568d68;--season-deep:#315d4a;--season-wash:#f1f6ed}

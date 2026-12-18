@@ -43,11 +43,13 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
       ['newyear','New Year','27 December–3 January','A midnight-blue and champagne palette for fresh starts and the turn of the year.'],
       ['winter','Winter','December–February','Cool ink blues, pale frost and a calm, low-contrast winter atmosphere.'],
       ['valentine','Valentine’s Day','10–15 February','Warm rose, berry and soft blush tones; romantic in colour, restrained in layout.'],
+      ['womensday','International Women’s Day','8 March','A rich violet and rose palette recognising women’s achievements and the ongoing work for equality.'],
+      ['stpatricks','St Patrick’s Day','17 March','A crisp emerald and clover-green palette for the Irish cultural celebration.'],
       ['lunarnewyear','Lunar New Year','Date varies · January or February','Vermilion, lacquer red and gold, inspired by celebrations across East and Southeast Asia.'],
       ['ramadan','Ramadan & Eid','Dates vary · lunar calendar','Deep twilight blue and lantern gold. Dates can vary by local moon-sighting.'],
       ['spring','Spring','March–May','Fresh leaf green, clear sky and soft botanical tones as the days grow longer.'],
       ['spring-equinox','Spring equinox','Around 20 March','A fresh, balanced palette for the astronomical start of spring in the Northern Hemisphere.'],
-      ['easter','Easter','March or April · date varies','A gentle palette of lilac, sage and butter yellow for the spring holiday.'],
+      ['easter','Western Easter','March or April · date varies','A gentle palette of lilac, sage and butter yellow. Other Christian traditions may observe Easter on a different date.'],
       ['earthday','Earth Day','22 April','An earth-minded mix of forest green, ocean blue and natural paper.'],
       ['summer','Summer','June–August','Bright coastal blue and sun-warmed citrus, with a clean, airy feel.'],
       ['summer-solstice','Summer solstice','Around 20–22 June','The longest-day palette: golden light, clear sky and a long evening glow.'],
@@ -69,7 +71,7 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
     var activeFocus = null;
     var palette = {
       christmas:['#b52e45','#174b3a','#f7f0e5'],newyear:['#d8b76a','#172744','#f4f0e7'],winter:['#8baec8','#20384e','#edf3f7'],
-      valentine:['#bd456b','#6d2747','#fff0f3'],lunarnewyear:['#d72e32','#84221e','#fff1d9'],ramadan:['#c5a45e','#23365c','#f4f0e5'],
+      valentine:['#bd456b','#6d2747','#fff0f3'],womensday:['#8d4a83','#59365f','#f8edf6'],stpatricks:['#32845b','#20543d','#edf6ed'],lunarnewyear:['#d72e32','#84221e','#fff1d9'],ramadan:['#c5a45e','#23365c','#f4f0e5'],
       spring:['#568d68','#315d4a','#f1f6ed'],'spring-equinox':['#76a878','#416b59','#f2f6e9'],easter:['#8b72a9','#647e65','#f7f2e8'],earthday:['#347d63','#225c70','#edf4ed'],
       summer:['#2786a0','#145a78','#eef8f7'],'summer-solstice':['#c28a2e','#225d72','#fff5dc'],pride:['#a43d71','#543f91','#fff3ed'],
       autumn:['#b76b35','#69452f','#f6eee2'],'autumn-equinox':['#b47a3e','#596044','#f6f0e4'],halloween:['#d87535','#38264d','#f3eee8'],
@@ -86,7 +88,7 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
     var lunar = {2025:'2025-01-29',2026:'2026-02-17',2027:'2027-02-06',2028:'2028-01-26',2029:'2029-02-13',2030:'2030-02-03',2031:'2031-01-23',2032:'2032-02-11',2033:'2033-01-31',2034:'2034-02-19',2035:'2035-02-08'};
     var diwali = {2025:'2025-10-20',2026:'2026-11-08',2027:'2027-10-29',2028:'2028-10-17',2029:'2029-11-05',2030:'2030-10-26',2031:'2031-11-14',2032:'2032-11-02',2033:'2033-10-22',2034:'2034-11-10',2035:'2035-10-30'};
     var hanukkah = {2025:'2025-12-14',2026:'2026-12-04',2027:'2027-12-24',2028:'2028-12-12',2029:'2029-12-01',2030:'2030-12-20',2031:'2031-12-10',2032:'2032-11-28',2033:'2033-12-17',2034:'2034-12-06',2035:'2035-11-25'};
-    var ramadan = {2026:'2026-02-18',2027:'2027-02-08',2028:'2028-01-28',2029:'2029-01-16',2030:'2030-01-06',2031:'2030-12-26',2032:'2031-12-15',2033:'2032-12-04',2034:'2033-11-24',2035:'2034-11-13'};
+    var ramadan = {2026:'2026-02-18',2027:'2027-02-08',2028:'2028-01-28',2029:'2029-01-16',2030:'2030-01-06',2031:'2031-12-26',2032:'2032-12-15',2033:'2033-12-04',2034:'2034-11-24',2035:'2035-11-13'};
     function nearTable(table, d, before, after) {
       var key=String(d.getFullYear()), start=table[key]; if(!start)return false;
       var delta=diffDays(d,parseKey(start)); return delta>=-before && delta<=after;
@@ -101,6 +103,8 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
       if(m===12 && day>=10 && day<=26)return 'christmas';
       if(m===12 && day>=27 || m===1 && day<=3)return 'newyear';
       if(m===2 && day>=10 && day<=15)return 'valentine';
+      if(m===3 && day>=7 && day<=9)return 'womensday';
+      if(m===3 && day>=15 && day<=18)return 'stpatricks';
       if(m===3 && day>=19 && day<=21)return 'spring-equinox';
       var e=easter(y); if(Math.abs(diffDays(d,e))<=3)return 'easter';
       if(m===4 && day>=21 && day<=23)return 'earthday';
