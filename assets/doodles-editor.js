@@ -19,7 +19,7 @@
       var list=h('section',{class:'panel doodle-list'}),form=h('section',{class:'panel doodle-form'});
       var dirtyTag=h('span',{class:'dirty'});
       function mark(){dirty=true;dirtyTag.textContent='Unsaved changes';if(ctx.mark)ctx.mark();}
-      function save(){saveBtn.disabled=true;return ctx.sb.rpc('settings_save',{p_data:V}).then(function(x){saveBtn.disabled=false;if(x.error)throw x.error;dirty=false;dirtyTag.textContent='';if(ctx.clearDirty)ctx.clearDirty();ctx.toast('Doodles saved. Press “Update website” to publish.');return true;}).catch(function(e){saveBtn.disabled=false;ctx.toast(ctx.errText(e),true);return false;});}
+      function save(){if(V.doodles.some(function(d){return !d.title||!String(d.title).trim()||!d.slug;})){ctx.toast('Every Doodle needs a title and URL slug.',true);return Promise.resolve(false);}var seen={};for(var n=0;n<V.doodles.length;n++){var key=V.doodles[n].slug;if(seen[key]){ctx.toast('Each Doodle needs a unique slug.',true);return Promise.resolve(false);}seen[key]=1;}saveBtn.disabled=true;return ctx.sb.rpc('settings_save',{p_data:V}).then(function(x){saveBtn.disabled=false;if(x.error)throw x.error;dirty=false;dirtyTag.textContent='';if(ctx.clearDirty)ctx.clearDirty();ctx.toast('Doodles saved. Press “Update website” to publish.');return true;}).catch(function(e){saveBtn.disabled=false;ctx.toast(ctx.errText(e),true);return false;});}
       var updateBanner=function(){};
       function input(obj,key,label,hint,type){var el=h('input',{type:type||'text',value:type==='datetime-local'?localValue(obj[key]):(obj[key]||''),oninput:function(){obj[key]=type==='datetime-local'?isoValue(el.value):el.value;mark();updateBanner();}});return field(label,el,hint||'');}
       function area(obj,key,label,hint,rows){var el=h('textarea',{rows:rows||3,oninput:function(){obj[key]=el.value;mark();}});el.value=obj[key]||'';return field(label,el,hint||'');}
@@ -42,8 +42,8 @@
         form.appendChild(input(selected,'summary','Short description'));
         form.appendChild(h('div',{class:'row2'},input(selected,'start','Show from','Optional scheduled start.','datetime-local'),input(selected,'end','Hide after','Optional end date.','datetime-local')));
         form.appendChild(h('h4',{text:'The Doodle experience'}));
-        form.appendChild(h('p',{class:'hint',text:'Write a complete HTML experience below. CSS and JavaScript are supported. It runs inside a sandboxed popup, so it cannot access the SparkNews page or its data. You can build games, puzzles, animations and interactive experiments.'}));
-        var code=h('textarea',{class:'code doodle-html-editor',rows:22,spellcheck:'false',oninput:function(){selected.html=code.value;mark();}});
+        form.appendChild(h('p',{class:'hint',text:'Write a complete HTML experience below. CSS and JavaScript are supported (up to 100,000 characters). It runs inside a sandboxed popup, so it cannot access the SparkNews page or its data. You can build games, puzzles, animations and interactive experiments.'}));
+        var code=h('textarea',{class:'code doodle-html-editor',rows:22,spellcheck:'false',maxlength:'100000',oninput:function(){selected.html=code.value;mark();}});
         code.value=selected.html||starter;
         var codeTools=h('div',{class:'btnrow'},h('button',{class:'btn',type:'button',text:'Reset to sample game',onclick:function(){if(!confirm('Replace the current HTML with the sample game?'))return;code.value=starter;selected.html=starter;mark();drawPreview();}}),h('button',{class:'btn',type:'button',text:'Refresh preview',onclick:drawPreview}));
         form.appendChild(codeTools);form.appendChild(code);
