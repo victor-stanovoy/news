@@ -31,7 +31,7 @@ begin
   select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into clean from jsonb_each(p_data) as t(k, v)
    where k = any (array['site_name','logo_left','logo_right','tagline','language','base_url','footer_text','nav_max','nav_order',
                         'home_category_sections','most_read_count','breaking_max_age_days','ticker','live','newsletter','seo','privacy','polls','partners','editorial','announcements','maintenance','ui_language','theme','security','listen','about_page','official_languages','portfolio','site_i18n','school_access','ads','community_promo','eggs','custom_pages']);
-  update public.site_settings set data = clean, updated_at = now(), updated_by = auth.uid() where id = 1;
+  update public.site_settings set data = coalesce(data, '{}'::jsonb) || clean, updated_at = now(), updated_by = auth.uid() where id = 1;
   -- rebuild the website if instant updates are set up (ignored otherwise)
   begin
     if to_regprocedure('public.fire_rebuild()') is not null then execute 'select public.fire_rebuild()'; end if;
