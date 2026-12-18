@@ -1091,10 +1091,10 @@ body.sn-search-open{overflow:hidden}
 .season-trigger{width:36px;height:36px;display:inline-grid;place-items:center;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.09);color:#fff;font:700 20px/1 var(--font);cursor:pointer;transition:background .2s,transform .25s,border-color .2s}
 .season-trigger:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);transform:rotate(45deg)}
 :root[data-season]{--accent:var(--season-accent);--spark:var(--season-accent);--head:var(--season-deep)}
-:root[data-season] body{background:linear-gradient(180deg,var(--season-wash) 0, var(--bg) 460px)}
+:root[data-season] body{background:linear-gradient(180deg,color-mix(in srgb,var(--season-accent) 8%,var(--bg)) 0,var(--bg) 460px)}
 :root[data-season] .top{background:linear-gradient(112deg,var(--season-deep),var(--season-accent) 145%);border-bottom:3px solid var(--season-accent)}
 :root[data-season] .navbar{border-bottom-color:var(--season-accent)}
-:root[data-season] .breaking,.:root[data-season] .tag{border-color:var(--season-accent)}
+:root[data-season] .breaking,:root[data-season] .tag{border-color:var(--season-accent)}
 :root[data-season] .section-title:after,:root[data-season] .section-title:before{background:var(--season-accent)}
 :root[data-season] .season-trigger{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.15)}
 :root[data-season=christmas]{--season-accent:#b52e45;--season-deep:#174b3a;--season-wash:#f8efeb}
@@ -1104,6 +1104,7 @@ body.sn-search-open{overflow:hidden}
 :root[data-season=lunarnewyear]{--season-accent:#d72e32;--season-deep:#84221e;--season-wash:#fff1d9}
 :root[data-season=ramadan]{--season-accent:#b9954d;--season-deep:#23365c;--season-wash:#f4f0e5}
 :root[data-season=spring]{--season-accent:#568d68;--season-deep:#315d4a;--season-wash:#f1f6ed}
+:root[data-season=spring-equinox]{--season-accent:#76a878;--season-deep:#416b59;--season-wash:#f2f6e9}
 :root[data-season=easter]{--season-accent:#8b72a9;--season-deep:#647e65;--season-wash:#f7f2e8}
 :root[data-season=earthday]{--season-accent:#347d63;--season-deep:#225c70;--season-wash:#edf4ed}
 :root[data-season=summer]{--season-accent:#2786a0;--season-deep:#145a78;--season-wash:#eef8f7}
