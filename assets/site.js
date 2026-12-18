@@ -259,6 +259,7 @@ document.addEventListener('visibilitychange', function () { document.documentEle
   /* "/" jumps to search, like most news and code sites */
   document.addEventListener('keydown', function (e) {
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName) || (e.target && e.target.isContentEditable)) return;
+    var trigger = document.querySelector('.search-trigger'); if (trigger) { e.preventDefault(); trigger.click(); return; }
     var box = document.querySelector('input[type=search], #q'); if (box) { e.preventDefault(); box.focus(); return; }
     var link = document.querySelector('a[href$="search.html"]'); if (link) { e.preventDefault(); location.href = link.href; }
   });
@@ -367,4 +368,44 @@ document.addEventListener('visibilitychange', function () { document.documentEle
       box._from = document.activeElement; box.hidden = false; document.body.style.overflow = 'hidden'; show(); box.querySelector('.lb-x').focus(); document.addEventListener('keydown', key);
     }
   })();
+})();
+
+;
+/* ---- SparkNews command search ---- */
+(function () {
+  var trigger = document.querySelector('.search-trigger');
+  if (!trigger || document.querySelector('.sn-search')) return;
+  var rootLink = document.querySelector('a.logo');
+  var home = rootLink ? new URL(rootLink.getAttribute('href'), location.href) : new URL('./', location.href);
+  var root = new URL('.', home).href;
+  var overlay = document.createElement('div');
+  overlay.className = 'sn-search'; overlay.hidden = true;
+  overlay.innerHTML = '<div class="sn-search-backdrop" data-search-close></div><section class="sn-search-panel" role="dialog" aria-modal="true" aria-labelledby="sn-search-title"><header class="sn-search-head"><div><p class="sn-search-eyebrow">SPARKNEWS / EXPLORE</p><h2 id="sn-search-title">What are you curious about?</h2></div><button class="sn-search-close" type="button" aria-label="Close search" data-search-close>×</button></header><label class="sn-search-field"><i class="ico ico-search" aria-hidden="true"></i><input type="search" autocomplete="off" spellcheck="false" placeholder="Search articles, ideas, discoveries…" aria-label="Search SparkNews"><kbd>ESC</kbd></label><div class="sn-search-meta"><span class="sn-search-status">RECENT STORIES</span><span class="sn-search-hint">↑ ↓ to navigate · ↵ to open</span></div><div class="sn-search-results" role="listbox" aria-label="Search results"></div><footer class="sn-search-foot"><span>Independent journalism. Follow your curiosity.</span><a href="' + root + 'search.html">Advanced search <span aria-hidden="true">↗</span></a></footer></section>';
+  document.body.appendChild(overlay);
+  var input=overlay.querySelector('input'), results=overlay.querySelector('.sn-search-results'), status=overlay.querySelector('.sn-search-status');
+  var records=null, active=-1, lastFocus=null, timer=null;
+  function close(){if(overlay.hidden)return;overlay.hidden=true;document.body.classList.remove('sn-search-open');if(lastFocus&&lastFocus.focus)lastFocus.focus();}
+  function open(){lastFocus=document.activeElement;overlay.hidden=false;document.body.classList.add('sn-search-open');input.value='';active=-1;render('');input.focus();if(!records)fetch(root+'search.json').then(function(r){if(!r.ok)throw new Error('Search index unavailable');return r.json();}).then(function(data){records=Array.isArray(data)?data:[];render(input.value);}).catch(function(){status.textContent='SEARCH UNAVAILABLE';results.textContent='Please try the advanced search page.';});}
+  function norm(s){return String(s||'').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  function score(a,words){var title=norm(a.t),body=norm([a.s,a.c,a.x,a.e].join(' ')),n=0;for(var i=0;i<words.length;i++){var w=words[i];if(!w)continue;if(title.indexOf(w)===0)n+=9;else if(title.indexOf(w)>=0)n+=6;else if(body.indexOf(w)>=0)n+=1;else return 0;}return n;}
+  function render(query){
+    if(!records){status.textContent='LOADING THE ARCHIVE';results.textContent='Gathering stories…';return;}
+    var words=norm(query).trim().split(/\s+/).filter(Boolean);
+    var hits=records.map(function(a){return{a:a,s:words.length?score(a,words):1};}).filter(function(x){return x.s>0;}).sort(function(x,y){return y.s-x.s||String(y.a.d).localeCompare(String(x.a.d));}).slice(0,9);
+    status.textContent=words.length?(hits.length?hits.length+' MATCHING STORIES':'NO MATCHES YET'):'RECENT STORIES';results.textContent='';active=-1;
+    if(!hits.length){var empty=document.createElement('div');empty.className='sn-search-empty';empty.innerHTML='<span class="sn-search-empty-mark">✳</span><strong>No stories found.</strong><span>Try a broader phrase or a different keyword.</span>';results.appendChild(empty);return;}
+    hits.forEach(function(hit,i){var a=hit.a,link=document.createElement('a');link.className='sn-search-result';link.href=root+a.u;link.setAttribute('role','option');link.setAttribute('aria-selected','false');link.dataset.index=i;
+      var copy=document.createElement('span');copy.className='sn-search-copy';var cat=document.createElement('span');cat.className='sn-search-category';cat.textContent=a.c||'SPARKNEWS';
+      var title=document.createElement('strong');title.textContent=a.t||'Untitled story';var excerpt=document.createElement('span');excerpt.className='sn-search-excerpt';excerpt.textContent=a.e||a.s||'';
+      var date=document.createElement('span');date.className='sn-search-date';date.textContent=a.df||'';var arrow=document.createElement('span');arrow.className='sn-search-arrow';arrow.textContent='↗';
+      copy.appendChild(cat);copy.appendChild(title);copy.appendChild(excerpt);link.appendChild(copy);link.appendChild(date);link.appendChild(arrow);
+      link.addEventListener('mouseenter',function(){setActive(i);});results.appendChild(link);
+    });
+  }
+  function setActive(i){var links=results.querySelectorAll('.sn-search-result');if(!links.length)return;active=(i+links.length)%links.length;Array.prototype.forEach.call(links,function(el,n){el.setAttribute('aria-selected',n===active?'true':'false');});links[active].scrollIntoView({block:'nearest'});}
+  trigger.addEventListener('click',open);
+  overlay.addEventListener('click',function(e){if(e.target.closest('[data-search-close]'))close();});
+  input.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(function(){render(input.value);},90);});
+  input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();setActive(active+1);}else if(e.key==='ArrowUp'){e.preventDefault();setActive(active<0?0:active-1);}else if(e.key==='Enter'){var links=results.querySelectorAll('.sn-search-result');if(active>=0&&links[active]){e.preventDefault();links[active].click();}else if(input.value.trim())location.href=root+'search.html?q='+encodeURIComponent(input.value.trim());}});
+  document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(overlay.hidden)open();else close();}else if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName)&&!(e.target&&e.target.isContentEditable)){e.preventDefault();if(overlay.hidden)open();}else if(e.key==='Escape'&&!overlay.hidden)close();});
 })();
