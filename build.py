@@ -2103,8 +2103,8 @@ class Site:
                               "url": p["url"] or (f"{mb}/p/{p['slug']}/live/index.html" if mb else f"{up}p/{p['slug']}/live/index.html")}
                   for p in self.cfg.get("partners", [])}
         conf = json.dumps({"url": url, "anon_key": key, "labels": labels, "embed": self.embed}).replace("</", "<\\/")
-        ctl = ('<div class="ctl"><button class="lbtn" type="button" hidden aria-label="{verb}"><span class="ic">&#9654;</span><span class="tx">{verb}</span></button>'
-               '<button class="lmute" type="button" aria-label="Mute" aria-pressed="false" hidden>&#128266;</button>'
+        ctl = ('<div class="ctl"><button class="lbtn" type="button" hidden aria-label="{verb}"><span class="ic"><i class="ico ico-play" aria-hidden="true"></i></span><span class="tx">{verb}</span></button>'
+               '<button class="lmute" type="button" aria-label="Mute" aria-pressed="false" hidden><i class="ico ico-volume" aria-hidden="true"></i></button>'
                '<input class="lvol" type="range" min="0" max="100" value="80" aria-label="Volume" hidden>{extra}</div>')
         tv = ('<section class="livecard tvc" data-kind="tv" aria-label="Live TV"><div class="stage"><video class="lmedia" playsinline></video>'
               '<div class="poster"><span class="ps">Off air</span><span class="pm">Live TV is not broadcasting right now.</span></div>'
@@ -2140,9 +2140,9 @@ class Site:
             phone = ('<div class="cpphone" aria-hidden="true"><div class="cpscr"><div class="cpbar"><b>Community</b><i></i></div>'
                      '<div class="cpst"><s></s><s></s><s></s><s></s><s></s></div>'
                      '<div class="cpcard"><div class="cpwho"><span class="cpav"></span><span class="cpl w40"></span></div><span class="cpl w90 t"></span><span class="cpl w60"></span>'
-                     '<div class="cpimg"></div><div class="cpacts"><span>&#9829; 128</span><span>&#9998; 24</span><span>&#9733;</span></div></div>'
+                     '<div class="cpimg"></div><div class="cpacts"><span><i class="ico ico-heart" aria-hidden="true"></i> 128</span><span><i class="ico ico-comment" aria-hidden="true"></i> 24</span><span><i class="ico ico-bookmark" aria-hidden="true"></i></span></div></div>'
                      '<div class="cpcard"><div class="cpwho"><span class="cpav"></span><span class="cpl w40"></span></div><span class="cpl w90 t"></span><span class="cpl w75"></span>'
-                     '<div class="cpacts"><span>&#9829; 56</span><span>&#9998; 9</span></div></div>'
+                     '<div class="cpacts"><span><i class="ico ico-heart" aria-hidden="true"></i> 56</span><span><i class="ico ico-comment" aria-hidden="true"></i> 9</span></div></div>'
                      '<div class="cptab"><i class="on"></i><i></i><i class="plus"></i><i></i><i></i></div></div></div>')
         badge = f'<span class="cpbadge">{esc(p["badge"])}</span>' if p["badge"] else ""
         return (f'<section class="cpromo cp-{p["style"]} cp-{where}{" cp-nophone" if not phone else ""}" aria-label="{esc(self.cfg["site_name"])} Community">'
@@ -2234,7 +2234,7 @@ class Site:
 <header class="top"><div class="wrap bar">
 <span class="dateline">{self.now.strftime("%A, %B ") + str(self.now.day) + self.now.strftime(", %Y")}</span>
 {logo}
-<div class="tools"><form class="search" action="{root}search.html" role="search"><input type="search" name="q" placeholder="Search" aria-label="Search"><button aria-label="Search">&#9906;</button></form><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
+<div class="tools"><form class="search" action="{root}search.html" role="search"><input type="search" name="q" placeholder="Search" aria-label="Search"><button aria-label="Search"><i class="ico ico-search" aria-hidden="true"></i></button></form><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
 </div>
 </header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{commlink}{sparklink}{nav}</nav></div>'''
 
@@ -2271,7 +2271,7 @@ class Site:
                 f'<span class="lbl"><i></i>{esc(t["label"])}</span>'
                 f'<div class="tv"><div class="track" style="--dur:{dur}s">'
                 f'<div class="set">{one}</div><div class="set" aria-hidden="true">{one}</div></div></div>'
-                f'<button class="tpause" type="button" aria-label="Pause ticker" title="Pause / play">&#10074;&#10074;</button>'
+                f'<button class="tpause" type="button" aria-label="Pause ticker" title="Pause / play"><i class="ico ico-pause" aria-hidden="true"></i></button>'
                 f'</div></div>')
 
     def cat_i18n(self):
@@ -2606,7 +2606,7 @@ class Site:
             for l in a.translations:
                 pills += (f'<a href="{a.slug}.{l}.html" hreflang="{l}" lang="{l}"'
                           f'{" class=on" if l == lang else ""}>{esc(LANG_NAMES.get(l, l.upper()))}</a>')
-            parts.append(f'<nav class="langs" aria-label="Languages"><span>&#127760; Read in</span>{pills}</nav>')
+            parts.append(f'<nav class="langs" aria-label="Languages"><span><i class="ico ico-globe" aria-hidden="true"></i> Read in</span>{pills}</nav>')
             if lang:
                 kind = "automatic" if a.ai_translated else ""
                 parts.append(f'<p class="trnote">This is an {kind + " " if kind else ""}translation. '

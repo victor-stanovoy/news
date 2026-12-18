@@ -78,9 +78,9 @@
   main.title = L[0] + ' · ' + mins + ' ' + L[8]; main.setAttribute('aria-label', main.title);
   var gear = el('button', { type: 'button', 'class': 'lbtn lgear', 'aria-label': L[6] + ' / ' + L[7], 'aria-expanded': 'false', text: '⋯' });
   var panel = el('div', { 'class': 'listen-panel', hidden: '' });
-  var prev = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[4], text: '⏮' });
-  var next = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[5], text: '⏭' });
-  var stop = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[3], text: '■' });
+  var prev = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[4] }); prev.innerHTML = '<i class="ico ico-prev" aria-hidden="true"></i>';
+  var next = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[5] }); next.innerHTML = '<i class="ico ico-next" aria-hidden="true"></i>';
+  var stop = el('button', { type: 'button', 'class': 'lbtn', 'aria-label': L[3] }); stop.innerHTML = '<i class="ico ico-stop" aria-hidden="true"></i>';
   var bar = el('div', { 'class': 'listen-bar', 'aria-hidden': 'true' }, [el('i')]);
   var sel = el('select', { 'aria-label': L[6] });
   var spd = el('select', { 'aria-label': L[7] });

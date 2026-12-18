@@ -9,7 +9,7 @@ window.addEventListener('error', function (e) { window.__sparkErrors.push(e.mess
   if (bar && btn) {
     btn.addEventListener('click', function () {
       var paused = bar.classList.toggle('paused');
-      btn.innerHTML = paused ? '&#9654;' : '&#10074;&#10074;';
+      btn.innerHTML = paused ? '<i class="ico ico-play" aria-hidden="true"></i>' : '<i class="ico ico-pause" aria-hidden="true"></i>';
     });
   }
 

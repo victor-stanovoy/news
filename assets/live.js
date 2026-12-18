@@ -24,7 +24,7 @@
   function card(kind) { return document.querySelector('.livecard[data-kind="' + kind + '"]'); }
   function q(kind, sel) { return card(kind).querySelector(sel); }
   function setMsg(kind, t) { q(kind, '.lmsg').textContent = t || ''; }
-  function applyAudio(kind) { var m = q(kind, '.lmedia'); m.volume = vol / 100; m.muted = muted; var b = q(kind, '.lmute'); b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.setAttribute('aria-label', muted ? 'Unmute' : 'Mute'); b.textContent = muted || vol === 0 ? '🔇' : '🔊'; q(kind, '.lvol').value = vol; }
+  function applyAudio(kind) { var m = q(kind, '.lmedia'); m.volume = vol / 100; m.muted = muted; var b = q(kind, '.lmute'); b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.setAttribute('aria-label', muted ? 'Unmute' : 'Mute'); b.innerHTML = muted || vol === 0 ? '<i class="ico ico-mute" aria-hidden="true"></i>' : '<i class="ico ico-volume" aria-hidden="true"></i>'; q(kind, '.lvol').value = vol; }
 
   function isRadio(k) { return types[k] === 'radio'; }
   function fmtT(ms) { var d = new Date(ms), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
@@ -39,7 +39,7 @@
     c.classList.toggle('playing', active);
     btn.hidden = !row && !active && !cur;
     btn.classList.toggle('stop', active);
-    btn.querySelector('.ic').textContent = active ? '❚❚' : '▶';
+    btn.querySelector('.ic').innerHTML = active ? '<i class="ico ico-pause" aria-hidden="true"></i>' : '<i class="ico ico-play" aria-hidden="true"></i>';
     btn.querySelector('.tx').textContent = label;
     btn.setAttribute('aria-label', label);
     ['.lmute', '.lvol', '.lfs'].forEach(function (x) { var e = c.querySelector(x); if (e) e.hidden = !active || !!(sp && sp.yt); });
