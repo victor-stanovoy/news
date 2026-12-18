@@ -22,9 +22,9 @@
       function save(){if(V.doodles.some(function(d){return !d.title||!String(d.title).trim()||!d.slug;})){ctx.toast('Every Doodle needs a title and URL slug.',true);return Promise.resolve(false);}var seen={};for(var n=0;n<V.doodles.length;n++){var key=V.doodles[n].slug;if(seen[key]){ctx.toast('Each Doodle needs a unique slug.',true);return Promise.resolve(false);}seen[key]=1;}saveBtn.disabled=true;return ctx.sb.rpc('settings_save',{p_data:V}).then(function(x){saveBtn.disabled=false;if(x.error)throw x.error;dirty=false;dirtyTag.textContent='';if(ctx.clearDirty)ctx.clearDirty();ctx.toast('Doodles saved. Press “Update website” to publish.');return true;}).catch(function(e){saveBtn.disabled=false;ctx.toast(ctx.errText(e),true);return false;});}
       var updateBanner=function(){};
       function input(obj,key,label,hint,type){var el=h('input',{type:type||'text',value:type==='datetime-local'?localValue(obj[key]):(obj[key]||''),oninput:function(){obj[key]=type==='datetime-local'?isoValue(el.value):el.value;mark();updateBanner();}});return field(label,el,hint||'');}
-      function area(obj,key,label,hint,rows){var el=h('textarea',{rows:rows||3,oninput:function(){obj[key]=el.value;mark();}});el.value=obj[key]||'';return field(label,el,hint||'');}
+      function area(obj,key,label,hint,rows){var el=h('textarea',{rows:rows||3,oninput:function(){obj[key]=el.value;mark();updateBanner();}});el.value=obj[key]||'';return field(label,el,hint||'');}
       function colour(obj,key,label){var el=h('input',{type:'color',value:/^#[0-9a-f]{6}$/i.test(obj[key]||'')?obj[key]:'#17104a',oninput:function(){obj[key]=el.value;mark();drawPreview();updateBanner();}});return field(label,el,'Solid colour only.');}
-      function newDoodle(){return {id:'doodle-'+Date.now(),slug:'new-doodle',title:'New Doodle',summary:'A little moment of wonder.',html:starter,status:'draft',banner_kicker:'A SPARKNEWS DOODLE',banner_title:'A little moment of wonder',banner_text:'A tiny interactive experience awaits.',banner_button:'Play now',banner_bg:'#17104a',banner_fg:'#ffffff',banner_image:''};}
+      function newDoodle(){return {id:'doodle-'+Date.now(),slug:'new-doodle',title:'New Doodle',summary:'A little moment of wonder.',html:starter,status:'draft',banner_kicker:'A SPARKNEWS DOODLE',banner_title:'A little moment of wonder',banner_text:'A tiny interactive experience awaits.',banner_button:'Play now',banner_bg:'#17104a',banner_fg:'#ffffff',banner_image:'',banner_html:''};}
       var previewFrame=h('iframe',{class:'doodle-code-preview',title:'Interactive Doodle preview',sandbox:'allow-scripts'});
       function drawPreview(){if(!selected)return;previewFrame.srcdoc=selected.html||'<p style="font:16px system-ui;padding:24px">Your HTML preview will appear here.</p>';}
       function drawList(){
@@ -53,11 +53,12 @@
         form.appendChild(input(selected,'banner_title','Banner headline'));
         form.appendChild(input(selected,'banner_text','Supporting text'));
         form.appendChild(input(selected,'banner_button','Button label'));
-        form.appendChild(input(selected,'banner_image','Image URL','HTTPS image URL for SVG, PNG, JPG, WebP or GIF. Uploaded SparkNews assets work too.'));
+        form.appendChild(input(selected,'banner_image','Fallback image URL','Used only when no HTML banner is supplied. HTTPS SVG, PNG, JPG, WebP or GIF.'));
+        form.appendChild(area(selected,'banner_html','HTML banner','Optional full HTML/CSS/JavaScript banner. It appears directly on the page; use parent.postMessage({type:\'sparknews-open-doodle\'},\'*\') on a button to open the popup.',12));
         form.appendChild(h('div',{class:'row2'},colour(selected,'banner_bg','Banner background'),colour(selected,'banner_fg','Banner text')));
-        var banner=h('div',{class:'doodle-preview-banner'}); 
-        function bannerDraw(){banner.replaceChildren();banner.style.background=selected.banner_bg||'#17104a';banner.style.color=selected.banner_fg||'#fff';if(selected.banner_image)banner.appendChild(h('img',{src:selected.banner_image,alt:''}));banner.appendChild(h('small',{text:selected.banner_kicker||'DOODLE'}));banner.appendChild(h('strong',{text:selected.banner_title||selected.title}));banner.appendChild(h('span',{text:selected.banner_text||''}));}
-        updateBanner=bannerDraw;bannerDraw();form.appendChild(field('Banner preview',banner,'Clicking the live banner opens this Doodle as a popup.'));
+        var banner=h('div',{class:'doodle-preview-banner'});var bannerFrame=h('iframe',{class:'doodle-banner-preview-frame',title:'HTML banner preview',sandbox:'allow-scripts'});
+        function bannerDraw(){banner.replaceChildren();if(selected.banner_html){bannerFrame.srcdoc=selected.banner_html;banner.appendChild(bannerFrame);}else{banner.style.background=selected.banner_bg||'#17104a';banner.style.color=selected.banner_fg||'#fff';if(selected.banner_image)banner.appendChild(h('img',{src:selected.banner_image,alt:''}));banner.appendChild(h('small',{text:selected.banner_kicker||'DOODLE'}));banner.appendChild(h('strong',{text:selected.banner_title||selected.title}));banner.appendChild(h('span',{text:selected.banner_text||''}));}}
+        updateBanner=bannerDraw;bannerDraw();form.appendChild(field('Banner preview',banner,'This is the actual on-page banner. Its HTML can include its own live interactions.'));
         form.appendChild(h('div',{class:'btnrow'},h('button',{class:'btn primary',type:'button',text:'Save Doodles',onclick:save}),h('button',{class:'btn danger',type:'button',text:'Delete Doodle',onclick:function(){if(!confirm('Delete this Doodle?'))return;V.doodles=V.doodles.filter(function(x){return x!==selected;});selected=null;mark();drawList();drawForm();}}),dirtyTag));
         drawPreview();
       }
