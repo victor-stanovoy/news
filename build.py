@@ -2366,6 +2366,11 @@ class Site:
             slug = slugify(d.get("slug") or "")
             if not slug: continue
             bg, fg = d.get("banner_bg") or "#17104a", d.get("banner_fg") or "#ffffff"
+            banner_html = d.get("banner_html") or ""
+            if banner_html:
+                return (f'<section class="doodle-banner" style="--doodle-bg:{bg};--doodle-fg:{fg}" aria-label="Featured SparkNews Doodle">'
+                        f'<iframe class="doodle-banner-frame" title="{esc(d.get("banner_title") or d.get("title") or "SparkNews Doodle")}" '
+                        f'data-doodle-banner="{esc(slug)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></section>')
             image = d.get("banner_image") or ""
             art = f'<img class="doodle-art" src="{esc(image)}" alt="" loading="lazy">' if image else ""
             kicker = esc(d.get("banner_kicker") or "SPARKNEWS DOODLE")
@@ -2387,7 +2392,7 @@ class Site:
             if not slug: continue
             start_at, end_at = parse_dt(d.get("start")), parse_dt(d.get("end"))
             if (start_at and start_at > self.now) or (end_at and end_at <= self.now): continue
-            active.append({"slug": slug, "title": d.get("title") or "SparkNews Doodle", "html": d.get("html") or ""})
+            active.append({"slug": slug, "title": d.get("title") or "SparkNews Doodle", "html": d.get("html") or "", "banner_html": d.get("banner_html") or ""})
         if not active: return ""
         data = json.dumps(active, ensure_ascii=False).replace("<", "\\u003c")
         return (f'<script type="application/json" id="doodle-data">{data}</script>'
