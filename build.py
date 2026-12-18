@@ -2518,9 +2518,12 @@ class Site:
 
         chips = "".join(f'<a href="c/{s}.html">{esc(c["name"])}</a>' for s, c in list(self.cats.items())[:12])
         chipbar = f'<nav class="wrap chips" aria-label="Sections"><span>Explore</span>{chips}</nav>' if chips else ""
-        spark_rail_html = (f'<aside class="spark-rail"><h2><a href="sparks/index.html">{qn if "qn" in locals() else esc(cfg.get("quick_name") or "Sparks")}</a></h2>'
-                           f'<ol>{"".join(f"<li><span>{i:02d}</span><a href=\"{self.url(a, root)}\">{esc(a.title)}</a><small>{a.read_min} min</small></li>" for i, a in enumerate(spark_rail, 1))}</ol>'
-                           f'<a class="spark-rail-more" href="sparks/index.html">All {esc(cfg.get("quick_name") or "Sparks")} &rsaquo;</a></aside>' if spark_rail else "")
+        qn = esc(cfg.get("quick_name") or "Sparks")
+        spark_rows = "".join(f'<li><span>{i:02d}</span><a href="{self.url(a, root)}">{esc(a.title)}</a><small>{a.read_min} min</small></li>'
+                             for i, a in enumerate(spark_rail, 1))
+        spark_rail_html = (f'<aside class="spark-rail"><h2><a href="sparks/index.html">{qn}</a></h2>'
+                           f'<ol>{spark_rows}</ol>'
+                           f'<a class="spark-rail-more" href="sparks/index.html">All {qn} &rsaquo;</a></aside>' if spark_rail else "")
         top = (f'<section class="wrap top-grid{" has-sparks" if spark_rail else ""}">{spark_rail_html}'
                f'<article class="hero"><a href="{self.url(hero, root)}">'
                f'<div class="thumb">{self.picture(hero, root, lazy=False)}</div>'
