@@ -171,3 +171,31 @@ body.cmapp{background:var(--bg)}
 .cm-picbox{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;align-items:center}
 .cm-thumb{position:relative;margin:0;width:96px;height:96px}.cm-thumb img{width:100%;height:100%;object-fit:cover}
 .cm-thumb button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;cursor:pointer;line-height:1}
+
+/* ---- redesign: the community is the friendly half of SparkNews. Same type family, rounded shapes, ultraviolet instead of spark pink. ---- */
+.cmapp{--accent:#5b3df5;--spark:#7a5cff;--line:#e3dff6;--soft:#f2effd}
+:root[data-theme=dark] .cmapp{--accent:#a995ff;--spark:#8f78ff;--line:#2b2766}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cmapp{--accent:#a995ff;--spark:#8f78ff;--line:#2b2766}}
+.cm{--read:var(--serif)}
+.cm h1,.cm h2{letter-spacing:-.03em}
+.cm-btn.main{color:#fff}
+:root[data-theme=dark] .cmapp .cm-btn.main{color:#0b0833}
+.cm-back{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;padding:0;font-size:24px;color:var(--ink);background:var(--soft);margin-right:2px}
+.cm-brand{font-size:22px;letter-spacing:-.04em}
+.cm-logo{border-radius:11px;background:linear-gradient(135deg,#7a5cff,#3b22c9)}
+.cm-welcome{border-radius:22px;border-color:transparent;background:var(--soft);padding:22px 22px 14px}
+.cm-welcome h2{font-size:24px}
+.cm-article h1{font-size:clamp(34px,6vw,46px);line-height:1.05;font-weight:700;letter-spacing:-.03em}
+.cm-plink h2{font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
+.cm-body{font-size:20px;line-height:1.7}
+.cm-body blockquote{border-left:5px solid var(--accent)}
+.cm-body li::marker{color:var(--accent)}
+.cm .cm-write input.cm-title{font-weight:700;font-size:clamp(30px,6vw,40px);letter-spacing:-.03em}
+.cm .cm-write input.cm-input,.cm .cm-write textarea.cm-short{border-radius:14px}
+.cm-chip{border-radius:999px}
+.cm-kinds a,.cm-kinds button{border-radius:18px;background:var(--bg)}
+.cm-kinds a:hover,.cm-kinds button:hover{background:var(--soft)}
+.cm-pics{border-radius:16px;overflow:hidden}
+.cm-chips a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme=dark] .cmapp .cm-chips a.on{color:#0b0833}
+.cm-back{font-family:system-ui,sans-serif;font-weight:400;padding-bottom:3px}
