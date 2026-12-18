@@ -934,7 +934,7 @@ def clean_settings(d):
             if not slug or slug in seen_doodles or not title: continue
             seen_doodles.add(slug)
             image = str(x.get("banner_image") or "").strip()[:1000]
-            if image and not re.fullmatch(r"https://[^\\s<>]+", image, re.I): image = ""
+            if image and not re.fullmatch(r"https://[^\s<>]+", image, re.I): image = ""
             def hex_colour(value, fallback):
                 return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value or "")) else fallback
             row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
@@ -947,7 +947,7 @@ def clean_settings(d):
                    "banner_fg": hex_colour(x.get("banner_fg"), "#ffffff")}
             for k in ("start", "end"):
                 v = x.get(k)
-                if isinstance(v, str) and re.match(r"^\\d{4}-\\d\\d-\\d\\dT", v): row[k] = v[:30]
+                if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT", v): row[k] = v[:30]
             doodles.append(row)
         out["doodles"] = doodles
     if isinstance(d.get("partners"), list):
