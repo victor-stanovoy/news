@@ -918,7 +918,7 @@ def clean_settings(d):
             if not slug or slug in seen_slugs or not title: continue
             seen_slugs.add(slug)
             row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
-                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "summary": _str(x.get("summary"), 300), "content": (safe_page_html(x.get("content") or "") if "safe_page_html" in locals() else esc(_str(x.get("content") or "", 100000)).replace("\\n", "<br>")),
                    "status": "published" if x.get("status") == "published" else "draft"}
             for k in ("start", "end"):
                 v = x.get(k)
