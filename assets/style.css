@@ -1154,7 +1154,7 @@ body:has(.seasonal-explorer:not([hidden])){overflow:hidden}
 @media(prefers-reduced-motion:reduce){.season-trigger,.seasonal-backdrop,.seasonal-panel,.seasonal-card{animation:none!important;transition:none!important}}
 
 /* SparkNews Doodles: designed editorial banner and feature page */
-.doodle-banner{margin:0 auto 1.2rem;max-width:var(--site-width,1200px);padding:0 1rem}
+.doodle-banner{margin:1.6rem auto 1.8rem;max-width:var(--site-width,1200px);padding:0 clamp(1rem,3vw,2rem)}
 .doodle-banner-link{display:flex;align-items:center;gap:1.2rem;min-height:112px;padding:1rem 1.25rem;background:var(--doodle-bg);color:var(--doodle-fg);text-decoration:none;border-radius:12px;overflow:hidden}
 .doodle-banner-link:hover{filter:brightness(1.06)}
 .doodle-art{width:180px;height:92px;object-fit:cover;border-radius:7px;flex:0 0 auto}
@@ -1197,3 +1197,9 @@ body:has(.seasonal-explorer:not([hidden])){overflow:hidden}
 body.doodle-open{overflow:hidden}
 @media(max-width:640px){.doodle-modal{padding:0}.doodle-modal-shell{height:100dvh;min-height:0;width:100%;border:0}.doodle-modal-bar{height:48px;flex-basis:48px}}
 @media(prefers-reduced-motion:reduce){.doodle-modal,.doodle-modal-shell,.doodle-banner-link{transition:none!important}}
+
+/* HTML-powered Doodle banners sit inside a generous editorial frame. */
+.doodle-banner-frame{display:block;width:100%;height:clamp(170px,22vw,250px);border:0;border-radius:12px;overflow:hidden;background:var(--doodle-bg);box-shadow:0 12px 34px rgba(15,20,40,.12)}
+.doodle-preview-banner{overflow:hidden;border-radius:12px;min-height:150px}
+.doodle-banner-preview-frame{display:block;width:100%;height:220px;border:0;background:#111b35}
+@media(max-width:640px){.doodle-banner{margin:1.1rem auto 1.35rem;padding:0 1rem}.doodle-banner-frame{height:220px}}
