@@ -2499,10 +2499,13 @@ class Site:
                                   '<p>Add a CSV file to the <code>articles</code> folder and rebuild.</p></div>', root)
         main = [a for a in arts if not a.quick] or arts      # Sparks never lead or fill the main lists
         sparks = [a for a in arts if a.quick and not a.is_embed]
-        featured = [a for a in main if a.featured]
-        hero = featured[0] if featured else main[0]
+        # The newest main article always leads the front page. Editorial "featured" flags
+        # remain available elsewhere, but never push a newer story out of the lead position.
+        hero = main[0]
         rest = [a for a in main if a is not hero]
         side, latest = rest[:4], rest[4:13]
+        # Keep the left rail distinct from the main news list (and avoid repeating the lead).
+        spark_rail = [a for a in sparks if a is not hero][:5]
 
         banner = ""
         brk = [a for a in arts if a.breaking]
@@ -2515,7 +2518,14 @@ class Site:
 
         chips = "".join(f'<a href="c/{s}.html">{esc(c["name"])}</a>' for s, c in list(self.cats.items())[:12])
         chipbar = f'<nav class="wrap chips" aria-label="Sections"><span>Explore</span>{chips}</nav>' if chips else ""
-        top = (f'<section class="wrap top-grid"><article class="hero"><a href="{self.url(hero, root)}">'
+        qn = esc(cfg.get("quick_name") or "Sparks")
+        spark_rows = "".join(f'<li><span>{i:02d}</span><a href="{self.url(a, root)}">{esc(a.title)}</a><small>{a.read_min} min</small></li>'
+                             for i, a in enumerate(spark_rail, 1))
+        spark_rail_html = (f'<aside class="spark-rail"><h2><a href="sparks/index.html">{qn}</a></h2>'
+                           f'<ol>{spark_rows}</ol>'
+                           f'<a class="spark-rail-more" href="sparks/index.html">All {qn} &rsaquo;</a></aside>' if spark_rail else "")
+        top = (f'<section class="wrap top-grid{" has-sparks" if spark_rail else ""}">{spark_rail_html}'
+               f'<article class="hero"><a href="{self.url(hero, root)}">'
                f'<div class="thumb">{self.picture(hero, root, lazy=False)}</div>'
                f'<div class="ct"><h2>{esc(hero.title)}</h2><p class="ex">{esc(hero.excerpt)}</p>{self.meta(hero)}</div></a></article>'
                f'<div class="side">{"".join(self.row(a, root) for a in side)}</div></section>')
@@ -2527,7 +2537,7 @@ class Site:
         sw = "".join(f'<li><a href="series/{sl}.html">{esc(m["title"])}</a><span>{len(m["items"])} part{"s" if len(m["items"]) != 1 else ""}</span></li>' for sl, m in list(smh.items())[:4])
         widgets = ('<section class="wrap widgets" aria-label="Quick access">'
                    + (f'<div class="wg"><h2>Topics</h2><div class="wtopics">{cnt}</div></div>' if cnt else "")
-                   + (f'<div class="wg"><h2>{qn}</h2><ul class="wlist">{qk}</ul><p class="wmore"><a href="sparks/index.html">All {qn.lower()} &rsaquo;</a></p></div>' if qk else "")
+
                    + (f'<div class="wg"><h2>Series</h2><ul class="wlist">{sw}</ul><p class="wmore"><a href="series/index.html">All series &rsaquo;</a></p></div>' if sw else "")
                    + '<div class="wg" id="wsaved" hidden><h2>Saved for you</h2><ul class="wlist" id="wsaved-list"></ul></div></section>')
         mr_pool = sorted(arts, key=lambda a: (-a.views, -a.date.timestamp()))[:cfg["most_read_count"]]
