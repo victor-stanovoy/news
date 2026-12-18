@@ -23,6 +23,15 @@
     dialog.classList.add('is-open');dialog.setAttribute('aria-hidden','false');document.body.classList.add('doodle-open');
     dialog.querySelector('button').focus();
   }
+  document.querySelectorAll('[data-doodle-banner]').forEach(function(banner){
+    var d=items.find(function(x){return x.slug===banner.getAttribute('data-doodle-banner');});
+    if(d&&d.banner_html)banner.srcdoc=d.banner_html;
+  });
+  window.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='sparknews-open-doodle')return;
+    var banner=Array.prototype.find.call(document.querySelectorAll('[data-doodle-banner]'),function(x){return x.contentWindow===e.source;});
+    if(banner)open(banner.getAttribute('data-doodle-banner'));
+  });
   document.addEventListener('click',function(e){
     var link=e.target.closest('[data-doodle-open]');if(!link)return;
     e.preventDefault();open(link.getAttribute('data-doodle-open'));
