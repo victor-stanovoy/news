@@ -1171,3 +1171,11 @@ body:has(.seasonal-explorer:not([hidden])){overflow:hidden}
 .doodle-preview strong{font-size:1.5rem}
 .doodle-preview img{max-width:100%;max-height:140px;object-fit:cover;border-radius:6px;margin-top:.5rem}
 @media(max-width:640px){.doodle-banner-link{align-items:flex-start;flex-wrap:wrap;gap:.65rem;padding:.9rem}.doodle-art{width:100%;height:130px}.doodle-copy{flex-basis:65%}.doodle-cta{font-size:.8rem;padding:.5rem .7rem}}
+
+/* Seasonal theme choices live in Settings as compact, selectable cards. */
+.prefspage fieldset.seasonal-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.prefspage fieldset.seasonal-settings legend,.prefspage fieldset.seasonal-settings>p{grid-column:1/-1}
+.prefspage fieldset.seasonal-settings .opt{display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.65rem .75rem;border:1px solid var(--line,#ddd);border-radius:8px;background:var(--panel,transparent);cursor:pointer}
+.prefspage fieldset.seasonal-settings .opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.prefspage fieldset.seasonal-settings .opt input{accent-color:var(--accent);flex:0 0 auto}
+@media(max-width:560px){.prefspage fieldset.seasonal-settings{grid-template-columns:1fr}}
