@@ -21,7 +21,7 @@
     return false;
   }
   function mk(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
-  function href(l) { return /^https?:\/\//i.test(l) ? l : cfg.root + l.replace(/^\/+/, ''); }
+  function href(l) { if (/^(https?:|mailto:|tel:)/i.test(l) || l.charAt(0) === '#') return l; return cfg.root + (l.charAt(0) === '/' ? l.slice(1) : l); }
   var now = Date.now(), bars = [], pops = [];
   cfg.items.forEach(function (a) {
     if (a.where === 'home' && !cfg.home) return;

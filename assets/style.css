@@ -1091,8 +1091,8 @@ body.sn-search-open{overflow:hidden}
 .season-trigger{width:36px;height:36px;display:inline-grid;place-items:center;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.09);color:#fff;font:700 20px/1 var(--font);cursor:pointer;transition:background .2s,transform .25s,border-color .2s}
 .season-trigger:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);transform:rotate(45deg)}
 :root[data-season]{--accent:var(--season-accent);--spark:var(--season-accent);--head:var(--season-deep)}
-:root[data-season] body{background:linear-gradient(180deg,color-mix(in srgb,var(--season-accent) 8%,var(--bg)) 0,var(--bg) 460px)}
-:root[data-season] .top{background:linear-gradient(112deg,var(--season-deep),var(--season-accent) 145%);border-bottom:3px solid var(--season-accent)}
+:root[data-season] body{background:color-mix(in srgb,var(--season-accent) 5%,var(--bg))}
+:root[data-season] .top{background:var(--season-deep);border-bottom:3px solid var(--season-accent)}
 :root[data-season] .navbar{border-bottom-color:var(--season-accent)}
 :root[data-season] .breaking,:root[data-season] .tag{border-color:var(--season-accent)}
 :root[data-season] .section-title:after,:root[data-season] .section-title:before{background:var(--season-accent)}

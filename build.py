@@ -886,7 +886,7 @@ def clean_settings(d):
                  "mode": "popup" if x.get("mode") == "popup" else "bar", "where": "home" if x.get("where") == "home" else "all",
                  "enabled": x.get("enabled") is not False, "dismissible": x.get("dismissible") is not False}
             lk = _str(x.get("link") or "", 300)
-            if lk and (re.match(r"https?://", lk) or re.fullmatch(r"[A-Za-z0-9_./#?=&%~+-]+", lk)): a["link"] = lk; a["link_label"] = _str(x.get("link_label") or "", 40) or "Read more"
+            if lk and (re.match(r"https?://", lk, re.I) or re.fullmatch(r"mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", lk, re.I) or re.fullmatch(r"tel:\+?[0-9(). -]{3,30}", lk, re.I) or re.fullmatch(r"[A-Za-z0-9_./#?=&%~+-]+", lk)): a["link"] = lk; a["link_label"] = _str(x.get("link_label") or "", 40) or "Read more"
             for k in ("start", "end"):
                 v = x.get(k)
                 if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\dT", v): a[k] = v[:30]
@@ -906,7 +906,7 @@ def clean_settings(d):
                 if name == "a":
                     href = re.search(r"""href\s*=\s*["']([^"']+)["']""", attrs, re.I)
                     url = href.group(1).strip() if href else ""
-                    if not (url.startswith("https://") or url.startswith("http://") or url.startswith("/") or url.startswith("#") or re.match(r"^[A-Za-z0-9._/-]+$", url)): url = ""
+                    if not (url.startswith("https://") or url.startswith("http://") or url.startswith("/") or url.startswith("#") or re.match(r"^[A-Za-z0-9._/-]+$", url) or re.fullmatch(r"mailto:[^\s<>]+", url, re.I) or re.fullmatch(r"tel:\+?[0-9(). -]{3,30}", url, re.I)): url = ""
                     return f'<a href="{esc(url)}" rel="noopener noreferrer">'
                 return "<br>" if name == "br" else f"<{name}>"
             return re.sub(r"<(/?)([a-zA-Z0-9]+)([^>]*)>", tag, raw)
