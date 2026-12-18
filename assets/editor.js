@@ -1761,6 +1761,38 @@
             return h('div', {}, on.box, field('Where it sits', pos, 'Visitors can hide it for themselves, and turn it back on in their Settings.'));
           })());
       }
+      function seasonalPanel() {
+        var S = V.seasonal_theme = V.seasonal_theme || { enabled: false, theme: 'off', start: '', end: '' };
+        var options = [
+          ['off','No festive theme'],['christmas','Christmas'],['ramadan','Ramadan & Eid'],['easter','Easter'],
+          ['lunarnewyear','Lunar New Year'],['diwali','Diwali'],['hanukkah','Hanukkah'],['halloween','Halloween'],
+          ['newyear','New Year'],['pride','Pride'],['earthday','Earth Day'],['spring','Spring'],
+          ['summer','Summer'],['autumn','Autumn'],['winter','Winter'],['valentine','Valentine’s Day'],
+          ['womensday','International Women’s Day'],['stpatricks','St Patrick’s Day']
+        ];
+        var images = {christmas:'christmas',ramadan:'ramadan',easter:'easter',lunarnewyear:'lunar-new-year',diwali:'diwali',hanukkah:'hanukkah',halloween:'halloween',pride:'pride'};
+        var names = {}; options.forEach(function (o) { names[o[0]] = o[1]; });
+        function cards() {
+          return h('div', { class: 'seasonal-admin-grid' }, options.filter(function (o) { return o[0] !== 'off'; }).map(function (o) {
+            var slug = images[o[0]] || 'seasonal', active = S.theme === o[0];
+            return h('button', { type: 'button', class: 'seasonal-admin-card' + (active ? ' selected' : ''), 'aria-pressed': active ? 'true' : 'false',
+              onclick: function () { S.theme = o[0]; mark(); preview.replaceChildren(cards()); } },
+              h('img', { src: '../assets/seasonal/' + slug + '.svg', alt: '', loading: 'lazy' }),
+              h('span', { class: 'seasonal-admin-card-title', text: o[1] }),
+              h('span', { class: 'seasonal-admin-card-mark', text: active ? 'Selected' : 'Select' }));
+          }));
+        }
+        var preview = h('div', { class: 'seasonal-admin-preview' }, cards());
+        var enabled = tick(S, 'enabled', 'Publish the selected festive theme during the scheduled dates');
+        return h('section', { class: 'panel seasonal-admin-panel' },
+          h('h3', { text: 'Festive website theme' }),
+          h('p', { class: 'hint', text: 'Choose one theme as the administrator. It is never selected by readers, and it will not appear outside the dates below. The normal SparkNews appearance returns automatically.' }),
+          enabled,
+          h('div', { class: 'seasonal-admin-dates' }, field('Start date', bind(S, 'start', 'date')), field('End date', bind(S, 'end', 'date'))),
+          h('p', { class: 'hint', text: 'Preview the artwork below, then select the design. Both dates are required for the theme to go live.' }),
+          preview,
+          h('p', { class: 'hint', text: 'Current selection: ' + (names[S.theme] || 'No festive theme') }));
+      }
       function securityPanel() {
         var G = V.security = V.security || {}; if (!G.geo_mode) G.geo_mode = 'off'; if (!G.geo_countries) G.geo_countries = [];
         var mode = h('select', { onchange: function () { G.geo_mode = mode.value; mark(); } }, [['off', 'Open to every country'], ['only', 'Only these countries'], ['except', 'Every country except these']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
@@ -1894,6 +1926,7 @@
             h('div', { class: 'row2' }, field('Items in "Most read"', bind(V, 'most_read_count', 'number', { min: 1, max: 20 })), field('Breaking banner hides after (days, 0 = never)', bind(V, 'breaking_max_age_days', 'number', { min: 0, max: 365 }))),
             field('Menu order', nav, 'Section names, separated by commas. Sections not listed follow after.')),
 
+          seasonalPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Articles' }),
             field('Minimum words to publish', bind(V.editorial, 'min_words', 'number', { min: 0, max: 5000, step: 10 }), '0 = no minimum. Writers see a live word count; articles below the minimum can be saved as drafts but not published.'),
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
