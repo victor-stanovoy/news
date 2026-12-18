@@ -383,15 +383,44 @@ document.addEventListener('visibilitychange', function () { document.documentEle
   overlay.innerHTML = '<div class="sn-search-backdrop" data-search-close></div><section class="sn-search-panel" role="dialog" aria-modal="true" aria-labelledby="sn-search-title"><header class="sn-search-head"><div><p class="sn-search-eyebrow">SPARKNEWS / EXPLORE</p><h2 id="sn-search-title">What are you curious about?</h2></div><button class="sn-search-close" type="button" aria-label="Close search" data-search-close>×</button></header><label class="sn-search-field"><i class="ico ico-search" aria-hidden="true"></i><input type="search" autocomplete="off" spellcheck="false" placeholder="Search articles, ideas, discoveries…" aria-label="Search SparkNews"><kbd>ESC</kbd></label><div class="sn-search-meta"><span class="sn-search-status">RECENT STORIES</span><span class="sn-search-hint">↑ ↓ to navigate · ↵ to open</span></div><div class="sn-search-results" role="listbox" aria-label="Search results"></div><footer class="sn-search-foot"><span>Independent journalism. Follow your curiosity.</span><a href="' + root + 'search.html">Advanced search <span aria-hidden="true">↗</span></a></footer></section>';
   document.body.appendChild(overlay);
   var input=overlay.querySelector('input'), results=overlay.querySelector('.sn-search-results'), status=overlay.querySelector('.sn-search-status');
-  var records=null, active=-1, lastFocus=null, timer=null;
+  var records=null, active=-1, lastFocus=null, timer=null, prepared=null;
   function close(){if(overlay.hidden)return;overlay.hidden=true;document.body.classList.remove('sn-search-open');if(lastFocus&&lastFocus.focus)lastFocus.focus();}
-  function open(){lastFocus=document.activeElement;overlay.hidden=false;document.body.classList.add('sn-search-open');input.value='';active=-1;render('');input.focus();if(!records)fetch(root+'search.json').then(function(r){if(!r.ok)throw new Error('Search index unavailable');return r.json();}).then(function(data){records=Array.isArray(data)?data:[];render(input.value);}).catch(function(){status.textContent='SEARCH UNAVAILABLE';results.textContent='Please try the advanced search page.';});}
-  function norm(s){return String(s||'').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
-  function score(a,words){var title=norm(a.t),body=norm([a.s,a.c,a.x,a.e].join(' ')),n=0;for(var i=0;i<words.length;i++){var w=words[i];if(!w)continue;if(title.indexOf(w)===0)n+=9;else if(title.indexOf(w)>=0)n+=6;else if(body.indexOf(w)>=0)n+=1;else return 0;}return n;}
+  function prepare(data){
+    records=Array.isArray(data)?data:[];
+    prepared=records.map(function(a){
+      return {a:a,t:norm(a.t),b:norm([a.s,a.c,a.x,a.e].join(' ')),d:String(a.d||'')};
+    });
+  }
+  function open(){
+    lastFocus=document.activeElement;overlay.hidden=false;document.body.classList.add('sn-search-open');
+    input.value='';active=-1;render('');input.focus();
+    if(!records)fetch(root+'search.json').then(function(r){if(!r.ok)throw new Error('Search index unavailable');return r.json();})
+      .then(function(data){prepare(data);render(input.value);})
+      .catch(function(){status.textContent='SEARCH UNAVAILABLE';results.textContent='Please try the advanced search page.';});
+  }
+  function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  function score(item,words){
+    var n=0;
+    for(var i=0;i<words.length;i++){
+      var w=words[i];if(!w)continue;
+      if(item.t.indexOf(w)===0)n+=9;
+      else if(item.t.indexOf(w)>=0)n+=6;
+      else if(item.b.indexOf(w)>=0)n+=1;
+      else return 0;
+    }
+    return n;
+  }
   function render(query){
-    if(!records){status.textContent='LOADING THE ARCHIVE';results.textContent='Gathering stories…';return;}
-    var words=norm(query).trim().split(/\s+/).filter(Boolean);
-    var hits=records.map(function(a){return{a:a,s:words.length?score(a,words):1};}).filter(function(x){return x.s>0;}).sort(function(x,y){return y.s-x.s||String(y.a.d).localeCompare(String(x.a.d));}).slice(0,9);
+    if(!prepared){status.textContent='LOADING THE ARCHIVE';results.textContent='Gathering stories…';return;}
+    var words=norm(query).trim().split(/\s+/).filter(Boolean), hits=[];
+    for(var i=0;i<prepared.length;i++){
+      var item=prepared[i], rank=words.length?score(item,words):1;
+      if(rank>0){
+        var hit={a:item.a,s:rank,d:item.d}, at=hits.length;
+        while(at>0&&(hits[at-1].s<rank||(hits[at-1].s===rank&&hits[at-1].d<item.d)))at--;
+        if(at<9){hits.splice(at,0,hit);if(hits.length>9)hits.pop();}
+      }
+    }
     status.textContent=words.length?(hits.length?hits.length+' MATCHING STORIES':'NO MATCHES YET'):'RECENT STORIES';results.textContent='';active=-1;
     if(!hits.length){var empty=document.createElement('div');empty.className='sn-search-empty';empty.innerHTML='<span class="sn-search-empty-mark">✳</span><strong>No stories found.</strong><span>Try a broader phrase or a different keyword.</span>';results.appendChild(empty);return;}
     hits.forEach(function(hit,i){var a=hit.a,link=document.createElement('a');link.className='sn-search-result';link.href=root+a.u;link.setAttribute('role','option');link.setAttribute('aria-selected','false');link.dataset.index=i;
