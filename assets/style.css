@@ -1179,3 +1179,21 @@ body:has(.seasonal-explorer:not([hidden])){overflow:hidden}
 .prefspage fieldset.seasonal-settings .opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .prefspage fieldset.seasonal-settings .opt input{accent-color:var(--accent);flex:0 0 auto}
 @media(max-width:560px){.prefspage fieldset.seasonal-settings{grid-template-columns:1fr}}
+
+
+/* Doodle popup: a self-contained, immersive canvas for playful HTML experiences. */
+.doodle-banner-link{border-radius:0;min-height:132px;padding:1.15rem 1.4rem;position:relative;isolation:isolate;transition:transform .22s ease,filter .22s ease}
+.doodle-banner-link:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--doodle-fg);opacity:.85}
+.doodle-banner-link:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.doodle-cta{border-radius:0;padding:.75rem 1rem}
+.doodle-modal{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:clamp(10px,3vw,34px);background:rgba(7,8,24,.82);backdrop-filter:blur(16px) saturate(130%);opacity:0;visibility:hidden;transition:opacity .28s ease,visibility .28s}
+.doodle-modal.is-open{opacity:1;visibility:visible}
+.doodle-modal-shell{width:min(1120px,100%);height:min(820px,calc(100dvh - 40px));min-height:min(480px,calc(100dvh - 20px));display:flex;flex-direction:column;background:#0d0b26;border:1px solid rgba(255,255,255,.16);box-shadow:0 36px 120px rgba(0,0,0,.55);transform:translateY(16px) scale(.985);transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.doodle-modal.is-open .doodle-modal-shell{transform:translateY(0) scale(1)}
+.doodle-modal-bar{height:52px;flex:0 0 52px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#fff;border-bottom:1px solid rgba(255,255,255,.12);font:800 11px/1 var(--font);letter-spacing:.16em}
+.doodle-modal-close{width:34px;height:34px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:26px;line-height:1;cursor:pointer;transition:background .15s}
+.doodle-modal-close:hover{background:rgba(255,255,255,.16)}
+.doodle-modal-frame{display:block;width:100%;height:100%;flex:1;border:0;background:#100d35}
+body.doodle-open{overflow:hidden}
+@media(max-width:640px){.doodle-modal{padding:0}.doodle-modal-shell{height:100dvh;min-height:0;width:100%;border:0}.doodle-modal-bar{height:48px;flex-basis:48px}}
+@media(prefers-reduced-motion:reduce){.doodle-modal,.doodle-modal-shell,.doodle-banner-link{transition:none!important}}
