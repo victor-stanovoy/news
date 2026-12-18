@@ -2381,7 +2381,7 @@ class Site:
     def doodle_parts(self, root):
         """Publish active Doodles as isolated HTML experiences opened in a modal."""
         active = []
-        for d in self.cfg.get("doodles") or []:
+        for d in (self.cfg.get("doodles") or [])[:12]:
             if not isinstance(d, dict) or d.get("status") != "published": continue
             slug = slugify(d.get("slug") or "")
             if not slug: continue
