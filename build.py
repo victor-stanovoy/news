@@ -939,7 +939,7 @@ def clean_settings(d):
                 return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value or "")) else fallback
             # Doodle HTML is deliberately kept intact: it is rendered only inside a sandboxed iframe
             # with scripts enabled and same-origin access disabled. It cannot reach the SparkNews DOM or session.
-            raw_html = _str(x.get("html") or x.get("content") or "", 200000)
+            raw_html = _str(x.get("html") or x.get("content") or "", 100000)
             row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
                    "summary": _str(x.get("summary"), 300), "html": raw_html,
                    "status": "published" if x.get("status") == "published" else "draft",
@@ -2359,7 +2359,7 @@ class Site:
 
     def doodle_banner(self, root):
         if self.embed or self.locked(): return ""
-        for d in self.cfg.get("doodles") or []:
+        for d in (self.cfg.get("doodles") or [])[:12]:
             if not isinstance(d, dict) or d.get("status") != "published": continue
             start_at, end_at = parse_dt(d.get("start")), parse_dt(d.get("end"))
             if (start_at and start_at > self.now) or (end_at and end_at <= self.now): continue
