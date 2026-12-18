@@ -53,7 +53,7 @@
         form.appendChild(input(selected,'banner_title','Banner headline'));
         form.appendChild(input(selected,'banner_text','Supporting text'));
         form.appendChild(input(selected,'banner_button','Button label'));
-        form.appendChild(input(selected,'banner_image','Image URL','Optional HTTPS image URL. A wide image works best.'));
+        form.appendChild(input(selected,'banner_image','Image URL','HTTPS image URL for SVG, PNG, JPG, WebP or GIF. Uploaded SparkNews assets work too.'));
         form.appendChild(h('div',{class:'row2'},colour(selected,'banner_bg','Banner background'),colour(selected,'banner_fg','Banner text')));
         var banner=h('div',{class:'doodle-preview-banner'}); 
         function bannerDraw(){banner.replaceChildren();banner.style.background=selected.banner_bg||'#17104a';banner.style.color=selected.banner_fg||'#fff';if(selected.banner_image)banner.appendChild(h('img',{src:selected.banner_image,alt:''}));banner.appendChild(h('small',{text:selected.banner_kicker||'DOODLE'}));banner.appendChild(h('strong',{text:selected.banner_title||selected.title}));banner.appendChild(h('span',{text:selected.banner_text||''}));}

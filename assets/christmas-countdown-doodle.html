@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111b35">
+<title>A Christmas Countdown · SparkNews</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:22px;background:#111b35;color:#fffaf0;position:relative}
+body:before,body:after{content:"";position:fixed;inset:-100% 0 0;pointer-events:none;background-image:radial-gradient(2px 2px at 30px 40px,#fff 99%,transparent),radial-gradient(2px 2px at 140px 160px,#dce8e7 99%,transparent),radial-gradient(1.5px 1.5px at 80px 230px,#fff 99%,transparent),radial-gradient(2px 2px at 210px 90px,#fff 99%,transparent);background-size:260px 280px;opacity:.65;animation:snow 18s linear infinite}
+body:after{background-size:190px 230px;opacity:.32;animation-duration:26s;animation-direction:reverse;transform:scale(1.2)}
+@keyframes snow{to{transform:translateY(45%)}}@keyframes float{50%{transform:translateY(-9px) rotate(3deg)}}@keyframes glow{50%{filter:drop-shadow(0 0 26px #e8bd68)}}
+.card{position:relative;z-index:1;width:min(100%,720px);padding:clamp(30px,7vw,68px) clamp(22px,6vw,60px);text-align:center;border:1px solid #ffffff24;border-radius:30px;background:#1a2945;box-shadow:0 28px 90px #050b18a8;overflow:hidden}
+.card:before{content:"";position:absolute;inset:8px;border:1px solid #e8bd6840;border-radius:23px;pointer-events:none}
+.eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#e8bd68;font-weight:800}
+.star{display:block;font-size:66px;line-height:1;margin:20px auto 16px;color:#f2d48a;animation:float 4s ease-in-out infinite,glow 3s ease-in-out infinite}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:500;letter-spacing:-.055em;font-size:clamp(42px,8vw,76px);line-height:.98;margin:0;color:#fffaf0}
+.sub{font-size:15px;line-height:1.6;color:#c5d0dc;margin:17px auto 30px;max-width:430px}
+.countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:510px;margin:0 auto}
+.unit{padding:17px 8px 14px;border:1px solid #ffffff20;background:#ffffff09;border-radius:16px}
+.number{display:block;font-variant-numeric:tabular-nums;font-size:clamp(28px,6vw,43px);font-weight:750;letter-spacing:-.06em;color:#fff}
+.label{display:block;margin-top:5px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#d9bd83}
+.footer{margin:28px 0 0;color:#aab8c9;font-size:12px;letter-spacing:.06em}
+.footer b{color:#e8bd68;font-weight:650}
+.finished{display:none;margin:20px auto 0;color:#f3d994;font:clamp(25px,5vw,38px) Georgia,serif}
+@media(max-width:420px){.countdown{gap:6px}.unit{padding:13px 3px}.label{font-size:9px;letter-spacing:.1em}.card{border-radius:23px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="card">
+<div class="eyebrow">A little SparkNews moment</div>
+<span class="star" aria-hidden="true">✦</span>
+<h1>Happy<br>Christmas.</h1>
+<p class="sub" id="message">The lights are twinkling, the world is slowing down, and Christmas is nearly here.</p>
+<div class="countdown" id="countdown" aria-label="Countdown to Christmas">
+<div class="unit"><span class="number" id="days">00</span><span class="label">Days</span></div>
+<div class="unit"><span class="number" id="hours">00</span><span class="label">Hours</span></div>
+<div class="unit"><span class="number" id="minutes">00</span><span class="label">Minutes</span></div>
+<div class="unit"><span class="number" id="seconds">00</span><span class="label">Seconds</span></div>
+</div>
+<div class="finished" id="finished" role="status">It's Christmas! ✨</div>
+<p class="footer">A little wonder, from <b>SparkNews</b> to you.</p>
+</main>
+<script>
+(function(){
+  var target=new Date(2026,11,25,0,0,0,0).getTime();
+  var ids=["days","hours","minutes","seconds"];
+  function tick(){
+    var left=Math.max(0,target-Date.now());
+    var values=[Math.floor(left/86400000),Math.floor(left/3600000)%24,Math.floor(left/60000)%60,Math.floor(left/1000)%60];
+    ids.forEach(function(id,i){document.getElementById(id).textContent=String(values[i]).padStart(2,"0");});
+    if(left<=0){document.getElementById("countdown").style.display="none";document.getElementById("finished").style.display="block";document.getElementById("message").textContent="Wishing you a wonderful day filled with warmth, curiosity and a little magic. Happy Christmas!";}
+  }
+  tick();window.setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
