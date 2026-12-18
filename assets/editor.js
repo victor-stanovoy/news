@@ -461,7 +461,7 @@
       h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
       h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
 
-    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
+    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['doodles', 'Doodles', '#/doodles'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
     tabsEl = h('nav', { class: 'tabs', 'aria-label': 'Workspaces' }, windows.map(function (w) {
       return h('button', { class: 'tab', type: 'button', 'data-v': w[0], onclick: function () { guard(function () { if (location.hash === w[2] || (w[0] === 'articles' && !location.hash)) route(); else location.hash = w[2]; }); } },
         w[1], w[0] === 'radio' || w[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null);
@@ -608,6 +608,17 @@
   window.addEventListener('hashchange', function () { if (me.role) route(); });
 
   function route() {
+    if (location.hash === '#/doodles') {
+      if (me.role !== 'admin') { location.hash = ''; return; }
+      if (dashCleanup) { dashCleanup(); dashCleanup = null; }
+      current = null; dirty = false; view = 'doodles';
+      stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Opening Doodle studio…' }))); paintTabs();
+      loadScript('../assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
+        if (view !== 'doodles') return;
+        return window.SparkDoodles.mount({ sb: sb, cfg: cfg, toast: toast, errText: errText, mark: function(){dirty=true;}, clearDirty:function(){dirty=false;} }).then(function(el){if(view==='doodles')stage.replaceChildren(el);});
+      }).catch(function(e){stage.replaceChildren(h('div',{class:'dash'},h('div',{class:'msg err',text:errText(e)})));});
+      return;
+    }
     if (location.hash === '#/settings') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
@@ -1707,10 +1718,6 @@
           return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iter }, k, 256);
         }).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
       }
-      var doodlesBox = h('div', { class: 'pagesbox' });
-      loadScript('../assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
-        doodlesBox.replaceChildren(window.SparkDoodles.panel({ h: h, field: field, V: V, mark: mark }));
-      }).catch(function () { doodlesBox.appendChild(h('div', { class: 'msg err', text: 'The Doodles panel could not load. Reload the page.' })); });
       var pagesBox = h('div', { class: 'pagesbox' });
       loadScript('../assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
         pagesBox.replaceChildren.apply(pagesBox, window.SparkPages.panels({ h: h, field: field, check: check, V: V, mark: mark }));
@@ -1891,7 +1898,7 @@
             field('Minimum words to publish', bind(V.editorial, 'min_words', 'number', { min: 0, max: 5000, step: 10 }), '0 = no minimum. Writers see a live word count; articles below the minimum can be saved as drafts but not published.'),
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
-          lookPanel(), securityPanel(), schoolPanel(), adsBox, communityBox, eggsBox, doodlesBox, pagesBox, transBox,
+          lookPanel(), securityPanel(), schoolPanel(), adsBox, communityBox, eggsBox, pagesBox, transBox,
           maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),
@@ -1956,6 +1963,24 @@
           h('section', { class: 'panel' }, h('h3', { text: 'Database connection' }),
             h('p', { class: 'hint', text: 'The address and public key of the Supabase database are kept in site.json on GitHub, because the editor needs them to log in at all.' }),
             h('div', { class: 'kv' }, h('span', { text: 'Address' }), h('code', { text: cfg.url })))));
+      var settingsGrid = box.querySelector('.setgrid');
+      if (settingsGrid) {
+        var groups = [
+          {name:'Essentials',match:['Website','Homepage and menu','Articles','Language and look']},
+          {name:'Content tools',match:['Advertising','Community','Easter eggs','Pages','About page','Our official languages','Portfolio page','Translation']},
+          {name:'Publishing',match:['Maintenance mode','Tickers','Live radio and TV','Partners']},
+          {name:'Growth & privacy',match:['Search engines (SEO)','Privacy and GDPR','Newsletter','Instant website updates','Database connection','Security: country','School access']}
+        ];
+        var cards = Array.prototype.slice.call(settingsGrid.children);
+        cards.forEach(function(card,index){var head=card.querySelector('h3');var title=head?head.textContent:'';var group=groups.find(function(g){return g.match.some(function(m){return title.indexOf(m)>=0;});});card.dataset.settingsGroup=group?group.name:'Essentials';card.id='settings-card-'+index;});
+        var nav=h('nav',{class:'settings-jump', 'aria-label':'Settings categories'});
+        function selectGroup(name,button){nav.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===button);});cards.forEach(function(card){card.hidden=name!=='All'&&card.dataset.settingsGroup!==name;});}
+        var allBtn=h('button',{type:'button',class:'on',text:'All settings',onclick:function(){selectGroup('All',allBtn);}});
+        nav.appendChild(allBtn);
+        groups.forEach(function(g){var b=h('button',{type:'button',text:g.name,onclick:function(){selectGroup(g.name,b);}});nav.appendChild(b);});
+        box.insertBefore(nav,settingsGrid);
+      }
+
     });
     return box;
   }
