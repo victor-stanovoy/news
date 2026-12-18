@@ -937,12 +937,15 @@ def clean_settings(d):
             if image and not re.fullmatch(r"https://[^\s<>]+", image, re.I): image = ""
             def hex_colour(value, fallback):
                 return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value or "")) else fallback
+            # Doodle HTML is deliberately kept intact: it is rendered only inside a sandboxed iframe
+            # with scripts enabled and same-origin access disabled. It cannot reach the SparkNews DOM or session.
+            raw_html = _str(x.get("html") or x.get("content") or "", 200000)
             row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
-                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "summary": _str(x.get("summary"), 300), "html": raw_html,
                    "status": "published" if x.get("status") == "published" else "draft",
                    "banner_kicker": _str(x.get("banner_kicker"), 60) or "SPARKNEWS DOODLE",
                    "banner_title": _str(x.get("banner_title"), 120) or title,
-                   "banner_text": _str(x.get("banner_text"), 240), "banner_button": _str(x.get("banner_button"), 40) or "Explore",
+                   "banner_text": _str(x.get("banner_text"), 240), "banner_button": _str(x.get("banner_button"), 40) or "Play now",
                    "banner_image": image, "banner_bg": hex_colour(x.get("banner_bg"), "#17104a"),
                    "banner_fg": hex_colour(x.get("banner_fg"), "#ffffff")}
             for k in ("start", "end"):
@@ -2371,9 +2374,24 @@ class Site:
             cta = esc(d.get("banner_button") or "Explore")
             copy_html = f'<span>{copy}</span>' if copy else ""
             return (f'<section class="doodle-banner" style="--doodle-bg:{bg};--doodle-fg:{fg}" aria-label="Featured SparkNews Doodle">'
-                    f'<a class="doodle-banner-link" href="{root}doodles/{slug}/">{art}<span class="doodle-copy"><small>{kicker}</small>'
+                    f'<a class="doodle-banner-link" href="#doodle-{esc(slug)}" data-doodle-open="{esc(slug)}">{art}<span class="doodle-copy"><small>{kicker}</small>'
                     f'<strong>{title}</strong>{copy_html}</span><span class="doodle-cta">{cta} <b aria-hidden="true">↗</b></span></a></section>')
         return ""
+
+    def doodle_parts(self, root):
+        """Publish active Doodles as isolated HTML experiences opened in a modal."""
+        active = []
+        for d in self.cfg.get("doodles") or []:
+            if not isinstance(d, dict) or d.get("status") != "published": continue
+            slug = slugify(d.get("slug") or "")
+            if not slug: continue
+            start_at, end_at = parse_dt(d.get("start")), parse_dt(d.get("end"))
+            if (start_at and start_at > self.now) or (end_at and end_at <= self.now): continue
+            active.append({"slug": slug, "title": d.get("title") or "SparkNews Doodle", "html": d.get("html") or ""})
+        if not active: return ""
+        data = json.dumps(active, ensure_ascii=False).replace("</", "<\\/")
+        return (f'<script type="application/json" id="doodle-data">{data}</script>'
+                f'<script src="{root}assets/doodles.js?v={asset_ver("doodles.js")}" defer></script>')
 
     def page(self, title, body, root, active="", **kw):
         if title == "" and not kw.get("ld"):
@@ -2422,7 +2440,7 @@ class Site:
             hd = hd.replace("</head>", '<meta name="spark-adsense" content="1"></head>', 1)
         out = (hd + top + self.ticker(root) + self.doodle_banner(root)
                + f'<main id="main" data-page="{"article" if kw.get("kind") == "article" else "home" if title == "" else "other"}">{body}</main>' + self.footer(root))
-        extra = m_tail + a_tail
+        extra = m_tail + a_tail + self.doodle_parts(root)
         return out.replace("</body>", extra + "</body>", 1) if extra else out
 
     def maint_parts(self, root):
@@ -3082,19 +3100,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("portfolio/index.html", site.portfolio_page())
     (out / "about").mkdir()
     w("about/index.html", site.about_page())
-    # Published Doodles are standalone editorial features with stable URLs.
-    for dd in cfg.get("doodles") or []:
-        if not isinstance(dd, dict) or dd.get("status") != "published" or not dd.get("slug") or not dd.get("title"): continue
-        start_at, end_at = parse_dt(dd.get("start")), parse_dt(dd.get("end"))
-        if (start_at and start_at > site.now) or (end_at and end_at <= site.now): continue
-        slug = slugify(dd["slug"])
-        intro = '<p class="lead">' + esc(dd.get("summary", "")) + '</p>' if dd.get("summary") else ""
-        body_html = (f'<article class="wrap article-body doodle-page"><header><p class="doodle-kicker">SPARKNEWS / DOODLE</p>'
-                     f'<h1>{esc(dd["title"])}</h1>{intro}</header><div class="prose">{dd.get("content", "")}</div></article>')
-        page_html = site.page(dd["title"], body_html, "../../", desc=dd.get("summary", ""), path=f"/doodles/{slug}/")
-        target = out / "doodles" / slug
-        target.mkdir(parents=True, exist_ok=True)
-        w(f"doodles/{slug}/index.html", page_html)
+    # Doodles are popup experiences, not standalone article pages.
 
     # Administrator-created standalone pages. Drafts and not-yet-started/expired pages are never published.
     for cp in cfg.get("custom_pages") or []:
