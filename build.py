@@ -115,6 +115,7 @@ DEFAULT_CONFIG = {
     "editorial": {"min_words": 0, "show_wordcount": False, "admin_override": True},   # minimum article length (enforced in the editor) and word count on articles
     "announcements": [],            # notices for visitors: bar or pop-up, with start and end (editor, Announcements)
     "custom_pages": [],             # administrator-created standalone pages
+    "doodles": [],                   # scheduled editorial Doodles and designed banners
     "maintenance": {"enabled": False, "title": "", "message": "", "eta": "", "salt": "", "hash": "", "iter": 150000},   # "be right back" page with a password bypass
     "ui_language": "auto",          # language of the buttons and labels: auto = the visitor's browser language, or ar, zh, en, fr, ru, es, de; "off" = no translation
     "theme": "auto",                # first look for new visitors: auto (their device), light, dark, sepia, midnight, contrast, forest
@@ -917,13 +918,38 @@ def clean_settings(d):
             if not slug or slug in seen_slugs or not title: continue
             seen_slugs.add(slug)
             row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
-                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "summary": _str(x.get("summary"), 300), "content": (safe_page_html(x.get("content") or "") if "safe_page_html" in locals() else esc(_str(x.get("content") or "", 100000)).replace("\\n", "<br>")),
                    "status": "published" if x.get("status") == "published" else "draft"}
             for k in ("start", "end"):
                 v = x.get(k)
                 if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT", v): row[k] = v[:30]
             pages.append(row)
         out["custom_pages"] = pages
+    if isinstance(d.get("doodles"), list):
+        doodles, seen_doodles = [], set()
+        for x in d["doodles"][:50]:
+            if not isinstance(x, dict): continue
+            slug = re.sub(r"[^a-z0-9-]+", "-", str(x.get("slug") or "").lower()).strip("-")[:70]
+            title = _str(x.get("title"), 120)
+            if not slug or slug in seen_doodles or not title: continue
+            seen_doodles.add(slug)
+            image = str(x.get("banner_image") or "").strip()[:1000]
+            if image and not re.fullmatch(r"https://[^\s<>]+", image, re.I): image = ""
+            def hex_colour(value, fallback):
+                return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value or "")) else fallback
+            row = {"id": _str(x.get("id"), 24) or slug, "slug": slug, "title": title,
+                   "summary": _str(x.get("summary"), 300), "content": safe_page_html(x.get("content") or ""),
+                   "status": "published" if x.get("status") == "published" else "draft",
+                   "banner_kicker": _str(x.get("banner_kicker"), 60) or "SPARKNEWS DOODLE",
+                   "banner_title": _str(x.get("banner_title"), 120) or title,
+                   "banner_text": _str(x.get("banner_text"), 240), "banner_button": _str(x.get("banner_button"), 40) or "Explore",
+                   "banner_image": image, "banner_bg": hex_colour(x.get("banner_bg"), "#17104a"),
+                   "banner_fg": hex_colour(x.get("banner_fg"), "#ffffff")}
+            for k in ("start", "end"):
+                v = x.get(k)
+                if isinstance(v, str) and re.match(r"^\d{4}-\d\d-\d\dT", v): row[k] = v[:30]
+            doodles.append(row)
+        out["doodles"] = doodles
     if isinstance(d.get("partners"), list):
         ps, seen = [], set()
         for x in d["partners"][:30]:
@@ -1721,8 +1747,8 @@ class Site:
                 '<p><button type="button" id="prefs-preview">Preview in this tab</button></p>'
                 '<p id="prefs-safari" class="small" hidden>Safari shows only about 20 characters of a tab title, and hides titles when there is just one tab open, so the ticker is shortened there.</p>'
                 '</fieldset>'
-                '<fieldset><legend>Appearance</legend>' + radios("theme", [("auto", "Match my device"), ("light", "Light"), ("dark", "Dark"), ("sepia", "Sepia"), ("midnight", "Midnight"), ("contrast", "High contrast"), ("forest", "Forest")]) + '</fieldset>'
-                '<fieldset><legend>Text size</legend>' + radios("size", [("small", "Smaller"), ("", "Standard"), ("large", "Larger")]) + '</fieldset>'
+                '<fieldset><legend>Appearance</legend><p class="small">Choose the base appearance for this browser.</p>' + radios("theme", [("auto", "Match my device"), ("light", "Light"), ("dark", "Dark"), ("sepia", "Sepia"), ("midnight", "Midnight"), ("contrast", "High contrast"), ("forest", "Forest")]) + '</fieldset>'
+                '<fieldset class="seasonal-settings"><legend>Seasonal themes</legend><p class="small">Choose a seasonal palette. Automatic follows the local calendar; your selection is saved on this device.</p>' + radios("season", [("auto", "Automatic · follow the calendar"), ("off", "Standard · no seasonal theme"), ("winter", "Winter"), ("christmas", "Christmas"), ("newyear", "New Year"), ("valentine", "Valentine’s Day"), ("womensday", "International Women’s Day"), ("stpatricks", "St Patrick’s Day"), ("lunarnewyear", "Lunar New Year"), ("ramadan", "Ramadan & Eid"), ("spring", "Spring"), ("spring-equinox", "Spring equinox"), ("easter", "Western Easter"), ("earthday", "Earth Day"), ("summer", "Summer"), ("summer-solstice", "Summer solstice"), ("pride", "Pride"), ("autumn", "Autumn"), ("autumn-equinox", "Autumn equinox"), ("halloween", "Halloween"), ("diwali", "Diwali"), ("hanukkah", "Hanukkah"), ("winter-solstice", "Winter solstice")]) + '</fieldset>' + '<fieldset><legend>Text size</legend>' + radios("size", [("small", "Smaller"), ("", "Standard"), ("large", "Larger")]) + '</fieldset>'
                 '<fieldset><legend>Language</legend><p class="small">Buttons and labels. Articles stay in the language they were written in unless a translation is offered.</p><select id="ui-lang-pref" name="uilang" aria-label="Language"><option value="auto">Automatic (my browser)</option><option value="en">English</option><option value="ar">العربية</option><option value="zh">中文</option><option value="fr">Français</option><option value="ru">Русский</option><option value="es">Español</option><option value="de">Deutsch</option></select></fieldset>'
                 '<fieldset><legend>Read aloud</legend><label class="switch"><input type="checkbox" name="listen" id="listen-pref"><span>Show the read-aloud button on articles</span></label></fieldset>'
                 '<p id="prefs-msg" class="small" role="status"></p></form></div>')
@@ -2234,7 +2260,7 @@ class Site:
 <header class="top"><div class="wrap bar">
 <span class="dateline">{self.now.strftime("%A, %B ") + str(self.now.day) + self.now.strftime(", %Y")}</span>
 {logo}
-<div class="tools"><button class="search-trigger" type="button" aria-label="Open SparkNews search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><i class="ico ico-search" aria-hidden="true"></i><span>Search</span><kbd>⌘ K</kbd></button><button class="season-trigger" type="button" aria-label="Explore seasonal themes" aria-haspopup="dialog" title="Seasonal themes"><span aria-hidden="true">✳</span></button><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
+<div class="tools"><button class="search-trigger" type="button" aria-label="Open SparkNews search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><i class="ico ico-search" aria-hidden="true"></i><span>Search</span><kbd>⌘ K</kbd></button><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
 </div>
 </header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{commlink}{sparklink}{nav}</nav></div>'''
 
@@ -2328,6 +2354,27 @@ class Site:
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
 
+    def doodle_banner(self, root):
+        if self.embed or self.locked(): return ""
+        for d in self.cfg.get("doodles") or []:
+            if not isinstance(d, dict) or d.get("status") != "published": continue
+            start_at, end_at = parse_dt(d.get("start")), parse_dt(d.get("end"))
+            if (start_at and start_at > self.now) or (end_at and end_at <= self.now): continue
+            slug = slugify(d.get("slug") or "")
+            if not slug: continue
+            bg, fg = d.get("banner_bg") or "#17104a", d.get("banner_fg") or "#ffffff"
+            image = d.get("banner_image") or ""
+            art = f'<img class="doodle-art" src="{esc(image)}" alt="" loading="lazy">' if image else ""
+            kicker = esc(d.get("banner_kicker") or "SPARKNEWS DOODLE")
+            title = esc(d.get("banner_title") or d.get("title") or "")
+            copy = esc(d.get("banner_text") or d.get("summary") or "")
+            cta = esc(d.get("banner_button") or "Explore")
+            copy_html = f'<span>{copy}</span>' if copy else ""
+            return (f'<section class="doodle-banner" style="--doodle-bg:{bg};--doodle-fg:{fg}" aria-label="Featured SparkNews Doodle">'
+                    f'<a class="doodle-banner-link" href="{root}doodles/{slug}/">{art}<span class="doodle-copy"><small>{kicker}</small>'
+                    f'<strong>{title}</strong>{copy_html}</span><span class="doodle-cta">{cta} <b aria-hidden="true">↗</b></span></a></section>')
+        return ""
+
     def page(self, title, body, root, active="", **kw):
         if title == "" and not kw.get("ld"):
             base = self.cfg["base_url"].rstrip("/")
@@ -2373,7 +2420,7 @@ class Site:
         self._body_ads = 'class="ad ' in body
         if 'ad-adsense' in body:
             hd = hd.replace("</head>", '<meta name="spark-adsense" content="1"></head>', 1)
-        out = (hd + top + self.ticker(root)
+        out = (hd + top + self.ticker(root) + self.doodle_banner(root)
                + f'<main id="main" data-page="{"article" if kw.get("kind") == "article" else "home" if title == "" else "other"}">{body}</main>' + self.footer(root))
         extra = m_tail + a_tail
         return out.replace("</body>", extra + "</body>", 1) if extra else out
@@ -3001,9 +3048,9 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "editor").mkdir()
         url, key = db_settings(cfg)
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
-                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages")
+                     "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages", "doodles")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
@@ -3025,6 +3072,20 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("portfolio/index.html", site.portfolio_page())
     (out / "about").mkdir()
     w("about/index.html", site.about_page())
+    # Published Doodles are standalone editorial features with stable URLs.
+    for dd in cfg.get("doodles") or []:
+        if not isinstance(dd, dict) or dd.get("status") != "published" or not dd.get("slug") or not dd.get("title"): continue
+        start_at, end_at = parse_dt(dd.get("start")), parse_dt(dd.get("end"))
+        if (start_at and start_at > site.now) or (end_at and end_at <= site.now): continue
+        slug = slugify(dd["slug"])
+        intro = '<p class="lead">' + esc(dd.get("summary", "")) + '</p>' if dd.get("summary") else ""
+        body_html = (f'<article class="wrap article-body doodle-page"><header><p class="doodle-kicker">SPARKNEWS / DOODLE</p>'
+                     f'<h1>{esc(dd["title"])}</h1>{intro}</header><div class="prose">{dd.get("content", "")}</div></article>')
+        page_html = site.page(dd["title"], body_html, "../../", desc=dd.get("summary", ""), path=f"/doodles/{slug}/")
+        target = out / "doodles" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        w(f"doodles/{slug}/index.html", page_html)
+
     # Administrator-created standalone pages. Drafts and not-yet-started/expired pages are never published.
     for cp in cfg.get("custom_pages") or []:
         if not isinstance(cp, dict) or cp.get("status") != "published" or not cp.get("slug") or not cp.get("title"):

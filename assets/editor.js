@@ -1688,7 +1688,7 @@
         return box.replaceChildren(h('div', { class: 'msg err', text: /relation|does not exist|schema cache|permission/i.test(res[0].error.message || '') ? 'Settings are not set up yet. Run supabase/settings.sql in the Supabase SQL Editor (see the README), then reload.' : errText(res[0].error) }));
       }
       var V = deepMerge(cfg.site || {}, (res[0].data && res[0].data.data) || {});
-      V.ticker = V.ticker || {}; V.ticker.tab = V.ticker.tab || {}; V.live = V.live || {}; V.newsletter = V.newsletter || {}; V.seo = V.seo || {}; V.partners = V.partners || []; V.privacy = V.privacy || {}; V.polls = V.polls || {}; V.editorial = V.editorial || {}; V.announcements = V.announcements || []; V.maintenance = V.maintenance || {}; V.security = V.security || {};
+      V.ticker = V.ticker || {}; V.ticker.tab = V.ticker.tab || {}; V.live = V.live || {}; V.newsletter = V.newsletter || {}; V.seo = V.seo || {}; V.partners = V.partners || []; V.privacy = V.privacy || {}; V.polls = V.polls || {}; V.editorial = V.editorial || {}; V.announcements = V.announcements || []; V.doodles = V.doodles || []; V.maintenance = V.maintenance || {}; V.security = V.security || {};
       var st = {}; (res[1].data || []).forEach(function (x) { st[x.key] = x; });
       var mark = function () { dirty = true; dirtyEl.textContent = 'Unsaved changes'; };
       var dirtyEl = h('span', { class: 'dirty' });
@@ -1707,6 +1707,10 @@
           return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: iter }, k, 256);
         }).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
       }
+      var doodlesBox = h('div', { class: 'pagesbox' });
+      loadScript('../assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
+        doodlesBox.replaceChildren(window.SparkDoodles.panel({ h: h, field: field, V: V, mark: mark }));
+      }).catch(function () { doodlesBox.appendChild(h('div', { class: 'msg err', text: 'The Doodles panel could not load. Reload the page.' })); });
       var pagesBox = h('div', { class: 'pagesbox' });
       loadScript('../assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
         pagesBox.replaceChildren.apply(pagesBox, window.SparkPages.panels({ h: h, field: field, check: check, V: V, mark: mark }));
@@ -1887,7 +1891,7 @@
             field('Minimum words to publish', bind(V.editorial, 'min_words', 'number', { min: 0, max: 5000, step: 10 }), '0 = no minimum. Writers see a live word count; articles below the minimum can be saved as drafts but not published.'),
             tick(V.editorial, 'admin_override', 'Admins may publish a shorter article anyway (they get a confirmation)'),
             tick(V.editorial, 'show_wordcount', 'Show the word count next to "min read" on published articles')),
-          lookPanel(), securityPanel(), schoolPanel(), adsBox, communityBox, eggsBox, pagesBox, transBox,
+          lookPanel(), securityPanel(), schoolPanel(), adsBox, communityBox, eggsBox, doodlesBox, pagesBox, transBox,
           maintPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Tickers' }),
             tick(V.ticker, 'enabled', 'Show the headline bar under the menu'),
