@@ -458,6 +458,7 @@
       canPublish() ? h('button', { class: 'lnk', type: 'button', text: 'Update website', onclick: updateSite }) : null,
       me.role === 'admin' ? h('button', { class: 'lnk', type: 'button', text: 'Team', onclick: openTeam }) : null,
       h('a', { class: 'lnk', href: '../index.html', target: '_blank', text: 'View site' }),
+      h('a', { class: 'lnk', href: 'correspondent/', text: 'Correspondent Mode', title: 'Write and edit from your phone' }),
       h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
       h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
 
