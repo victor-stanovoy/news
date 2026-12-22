@@ -69,6 +69,18 @@ Without this, a published article appears on the site only at the next hourly re
 
 If nothing happens run `select status_code, content from net._http_response order by id desc limit 5;`. 204 = accepted. 401/403/404 = wrong or expired token, or it lacks *Actions: Read and write* on `news`.
 
+## Correspondent Mode (write from your phone)
+
+Open **https://www.sparknews.cc/editor/correspondent/** (or press **Correspondent Mode** in the editor) and sign in with your editor email and password. To put it on your home screen: in Safari press **Share > Add to Home Screen**; in Chrome on Android open the menu and press **Add to Home screen**. No database changes are needed.
+
+* Write and edit headline, standfirst, section, text, cover and in-text photos (camera or gallery), byline, sources and video. Editors and admins can also publish, schedule, unpublish and set the breaking banner. Writers work on their own drafts.
+* **Live pages:** type what happened and press **Post live update**. Updates from two reporters are both kept.
+* **No signal:** open it once while online, then it also opens offline. What you type is kept on the phone and drafts are sent by themselves when the signal is back (while the app is open). Published articles change only when you press **Update live article**. Photos and publishing need a signal.
+* If someone else changed the same part of an article meanwhile, you are asked which version to keep.
+* Photos are resized on the phone before upload, which also removes the location data stored in them.
+* Text with tables or other special formatting, and full-HTML pages, are read only on the phone so nothing gets lost.
+* Signing out deletes the copies kept on that phone.
+
 ## Editor windows
 
 The editor has separate windows (tabs): **Articles**, **Radio studio** and **TV studio** (the studios are for admins and editors) and **Settings** (admins).

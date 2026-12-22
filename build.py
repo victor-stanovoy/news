@@ -3061,6 +3061,28 @@ def view_for(arts, partners, viewer, base=""):
     return keep, red
 
 
+def write_correspondent(out, url, key):
+    """Correspondent Mode: the phone app at editor/correspondent/ (installable, opens without a signal)."""
+    src = ROOT / "editor" / "correspondent" / "index.html"
+    if not src.exists():
+        return
+    folder = out / "editor" / "correspondent"
+    folder.mkdir(parents=True)
+    conf = json.dumps({"url": url, "anon_key": key}).replace("</", "<\\/")
+    css, js = asset_ver("correspondent.css"), asset_ver("correspondent.js")
+    page = src.read_text(encoding="utf-8").replace("{{CONFIG}}", conf).replace("{{CSS_VER}}", css).replace("{{JS_VER}}", js)
+    (folder / "index.html").write_text(page, encoding="utf-8")
+    icons = [{"src": f"../../assets/{n}", "sizes": s, "type": "image/png"} for n, s in (("apple-touch-icon.png", "180x180"), ("icon-512.png", "512x512"))]
+    manifest = {"name": "SparkNews Correspondent", "short_name": "Correspondent", "start_url": "./", "scope": "./",
+                "display": "standalone", "background_color": "#110c4a", "theme_color": "#110c4a", "icons": icons}
+    (folder / "manifest.webmanifest").write_text(json.dumps(manifest), encoding="utf-8")
+    files = ["./", "manifest.webmanifest", f"../../assets/correspondent.css?v={css}", f"../../assets/correspondent.js?v={js}",
+             "../../assets/vendor/supabase.js", "../../assets/vendor/quill.min.js", "../../assets/vendor/quill.snow.css"]
+    ver = hashlib.md5((page + "".join(files)).encode("utf-8")).hexdigest()[:8]
+    worker = (ASSETS_DIR / "correspondent-sw.js").read_text(encoding="utf-8")
+    (folder / "sw.js").write_text(worker.replace("{{VER}}", ver).replace("{{FILES}}", json.dumps(files)), encoding="utf-8")
+
+
 def write_site(site, arts, redirects, out, with_editor, cfg):
     (out / "a").mkdir(parents=True)
     (out / "c").mkdir()
@@ -3099,6 +3121,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)
+        write_correspondent(out, url, key)
     w("index.html", site.home())
     w("search.html", site.search_page())
     if site.community_on():
