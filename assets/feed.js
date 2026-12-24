@@ -6,8 +6,9 @@
   var root = document.getElementById('feed-app'); if (!root) return;
   var conf = {}; try { conf = JSON.parse(document.getElementById('feed-data').textContent); } catch (e) {}
   /* "spark-consent-" keys are the ones consent.js always lets through: the gate answer has to be remembered */
-  var GATE = 'spark-consent-feed', STORE = 'sn-feed', GATE_VERSION = 1, PAGE = 8;
+  var GATE = 'spark-consent-feed', STORE = 'sn-feed', GATE_VERSION = 2, PAGE = 8;
   var KINDS = { fact: 'Fact', quote: 'Quote', read: 'Worth reading' };
+  var stories = { day: '', topics: [] }, byId = {}, bar, chip, watcher = null;
   var sb = null, user = null, me = null, staff = false, counts = {}, dbReady = false;
   var items = [], shown = [], drawn = 0, mode = 'all', topic = '', list, state;
 
@@ -27,7 +28,12 @@
   function q(p) { return p.then(function (r) { if (r.error) throw r.error; return r.data; }); }
   function toast(t) { var n = h('div', { 'class': 'fd-toast', role: 'status', text: t }); (document.querySelector('dialog[open]') || document.body).appendChild(n); setTimeout(function () { n.remove(); }, 3500); }
   function fail(e) { toast((e && e.message) || 'That did not work. Please try again.'); }
-  function load() { try { var v = JSON.parse(localStorage.getItem(STORE)); if (v && v.liked) return v; } catch (e) {} return { liked: {} }; }
+  function load() {
+    var v = null; try { v = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+    v = v && v.liked ? v : { liked: {} };
+    v.viewed = v.viewed || []; v.taste = v.taste || {}; v.story = v.story || {};
+    return v;
+  }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
   state = load();
 
@@ -51,7 +57,7 @@
       h('h2', { id: 'fd-gate-h', text: 'Before you start' }),
       h('p', { text: 'Discover is a feed of facts, quotes and reading tips, with comments written by readers.' }),
       h('label', {}, age, h('span', { text: 'I am at least 14 years old.' })),
-      h('label', {}, ok, h('span', {}, 'I agree that my likes and this answer are saved on this device, and I have read the ',
+      h('label', {}, ok, h('span', {}, 'I agree that my likes, what I have seen and this answer are saved on this device, and I have read the ',
         h('a', { href: '../privacy/index.html', target: '_blank', rel: 'noopener', text: 'privacy notice' }),
         conf.community ? ' and the ' : '.', conf.community ? h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'community rules' }) : null, conf.community ? '.' : null)),
       h('div', {}, enter, h('a', { 'class': 'fd-btn ghost', href: '../index.html', text: 'No thanks, take me back' })));
@@ -83,11 +89,11 @@
   }
 
   /* ---------- comments ---------- */
-  function comments(it, button) {
+  function comments(it, button, closed) {
     var box = h('div', { 'class': 'fd-clist', 'aria-live': 'polite' });
     var d = h('dialog', { 'class': 'fd-sheet', 'aria-label': 'Comments' },
       h('header', {}, h('h2', { text: 'Comments' }), h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Close', onclick: function () { d.close(); } }, ico('close'))), box);
-    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('close', function () { d.remove(); if (closed) closed(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     function note(a, b, c) { d.appendChild(h('p', { 'class': 'fd-note' }, a, b ? h('a', { href: b, text: c }) : null)); }
     function refresh() {
@@ -152,8 +158,118 @@
         ? h('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', text: 'Read more: ' + it.source }) : it.source),
       it.type === 'read' && safe(it.url) ? h('a', { 'class': 'fd-go', href: it.url, target: it.url.charAt(0) === '.' ? '_self' : '_blank', rel: 'noopener noreferrer' }, ico('external'), 'Read it') : null);
     var mark = ico(it.topic); mark.className += ' fd-mark';
-    return h('article', { 'class': 'fd-card ' + it.type, 'data-id': it.id }, mark, inner,
+    var media = picture(it);
+    var el = h('article', { 'class': 'fd-card ' + it.type + (media ? ' pic' : ''), 'data-id': it.id }, media || mark, inner,
       h('div', { 'class': 'fd-acts' }, liked, talk, h('button', { type: 'button', 'class': 'fd-act', onclick: function () { share(it); } }, ico('share'), h('span', { text: 'Share' }))));
+    el.addEventListener('dblclick', function (e) {
+      if (e.target.closest('a, button')) return;
+      if (!state.liked[it.id]) like(it, liked);
+      var pop = h('span', { 'class': 'fd-pop', 'aria-hidden': 'true' }, ico('heart-fill'));
+      el.appendChild(pop); setTimeout(function () { pop.remove(); }, 800);
+    });
+    if (watcher) watcher.observe(el);
+    return el;
+  }
+  function picture(it) {
+    if (!it.img || !/^(https:\/\/|img\/[0-9a-f]+\.jpg$)/.test(it.img)) return null;
+    var img = h('img', { src: it.img, alt: '', loading: 'lazy', decoding: 'async' });
+    var fig = h('figure', { 'class': 'fd-media' }, img, it.credit ? h('figcaption', { text: it.credit }) : null);
+    img.addEventListener('error', function () { fig.closest('.fd-card, .fd-slide').classList.remove('pic'); fig.remove(); });
+    img.addEventListener('load', function () {   /* very wide or tall pictures (maps, portraits) are shown whole */
+      var r = (img.naturalWidth / img.naturalHeight) / ((fig.clientWidth || 1) / (fig.clientHeight || 1));
+      if (r > 1.9 || r < 0.55) img.style.objectFit = 'contain';
+    });
+    return fig;
+  }
+
+  /* ---------- auto curation: what you stop to read shapes "For you", and seen things move back ---------- */
+  function seen(it) {
+    if (state.viewed.indexOf(it.id) >= 0) return;
+    state.viewed.push(it.id); if (state.viewed.length > 1500) state.viewed.shift();
+    state.taste[it.topic] = (state.taste[it.topic] || 0) + 1;
+    save();
+  }
+  function watch() {
+    if (!window.IntersectionObserver) return;
+    var timers = new Map();
+    watcher = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        clearTimeout(timers.get(e.target));
+        if (e.isIntersecting) timers.set(e.target, setTimeout(function () { var it = byId[e.target.dataset.id]; if (it) seen(it); }, 3000));
+      });
+    }, { root: list, threshold: 0.8 });
+  }
+
+  /* ---------- stories: one per topic per day ---------- */
+  function ringBar() {
+    var order = stories.topics.slice().sort(function (a, b) { return (state.story[a.topic] === stories.day) - (state.story[b.topic] === stories.day); });
+    bar.replaceChildren.apply(bar, order.map(function (s) {
+      var done = state.story[s.topic] === stories.day;
+      var face = h('span', { 'class': 'fd-face' }, s.cover ? h('img', { src: s.cover, alt: '' }) : ico(s.topic));
+      return h('button', { type: 'button', 'class': 'fd-ring' + (done ? ' done' : ''), 'aria-label': s.topic + ' story' + (done ? ', seen' : ''),
+        onclick: function () { play(order, order.indexOf(s)); } }, face, h('small', { text: s.topic }));
+    }));
+  }
+  function play(order, at) {
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var n = 0, done = 0, paused = false, held = 0, timer, slides = [];
+    var d = h('dialog', { 'class': 'fd-story', 'aria-label': 'Story' });
+    function close() { d.close(); }
+    function open(t) {
+      at = t; n = 0;
+      slides = order[at].ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      show();
+    }
+    function step(k) {
+      if (n + k >= slides.length) { if (at + 1 < order.length) open(at + 1); else close(); }
+      else if (n + k < 0) { if (at > 0) open(at - 1); else show(); }
+      else { n += k; show(); }
+    }
+    function show() {
+      var it = slides[n], s = order[at]; done = 0;
+      if (!it) return close();
+      seen(it);
+      if (n === slides.length - 1) { state.story[s.topic] = stories.day; save(); }
+      var bars = h('div', { 'class': 'fd-bars' }, ...slides.map(function (_, i) { return h('i', {}, h('b', { style: 'width:' + (i < n ? 100 : 0) + '%' })); }));
+      var liked = h('button', { type: 'button', 'class': 'fd-act' }); paintLike(liked, it); liked.addEventListener('click', function () { like(it, liked); });
+      var talk = h('button', { type: 'button', 'class': 'fd-act' }, ico('comment'), h('span', { text: String((counts[it.id] || {}).comments || 'Comment') }));
+      talk.addEventListener('click', function () { paused = true; comments(it, talk, function () { paused = false; }); });
+      var media = picture(it);
+      var slide = h('div', { 'class': 'fd-slide ' + it.type + (media ? ' pic' : '') }, media,
+        h('div', { 'class': 'fd-inner' },
+          it.type === 'read' ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
+          h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }),
+          h('p', { 'class': 'fd-source', text: it.source })));
+      var at_ = 0;
+      slide.addEventListener('pointerdown', function () { at_ = Date.now(); held = 1; });
+      slide.addEventListener('pointerup', function (e) {
+        held = 0; if (Date.now() - at_ > 350) return;   /* a long press only pauses */
+        var r = slide.getBoundingClientRect(); step(e.clientX - r.left < r.width / 3 ? -1 : 1);
+      });
+      slide.addEventListener('pointercancel', function () { held = 0; });
+      d.replaceChildren(bars,
+        h('header', {}, h('span', { 'class': 'fd-tile' }, ico(s.topic)), h('span', {}, h('b', { text: s.topic }), h('small', { text: 'Today \u00b7 ' + (n + 1) + ' of ' + slides.length })),
+          h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Previous', onclick: function () { step(-1); } }, ico('prev')),
+          h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Next', onclick: function () { step(1); } }, ico('next')),
+          h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Close', onclick: close }, ico('close'))),
+        slide,
+        h('div', { 'class': 'fd-acts' }, liked, talk,
+          safe(it.url) ? h('a', { 'class': 'fd-act', href: it.url, target: '_blank', rel: 'noopener noreferrer', onclick: function () { paused = true; } }, ico('external'), h('span', { text: 'Read' })) : null,
+          h('button', { type: 'button', 'class': 'fd-act', onclick: function () { topic = s.topic; close(); render(); } }, ico(s.topic), h('span', { text: 'See all' }))));
+    }
+    d.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === ' ' && e.target === d) { e.preventDefault(); paused = !paused; }
+    });
+    d.addEventListener('close', function () { clearInterval(timer); d.remove(); ringBar(); });
+    document.body.appendChild(d); d.showModal(); open(at); d.setAttribute('tabindex', '-1'); d.focus();
+    if (!still) timer = setInterval(function () {
+      var it = slides[n]; if (!it || paused || held || document.hidden || document.querySelector('.fd-sheet')) return;
+      done += 100;
+      var need = 5000 + 35 * (it.text || '').length, fill = d.querySelectorAll('.fd-bars b')[n];
+      if (fill) fill.style.width = Math.min(100, done / need * 100) + '%';
+      if (done >= need) step(1);
+    }, 100);
   }
 
   /* ---------- the curated feeds ---------- */
@@ -165,10 +281,14 @@
       var score = function (i) { var c = counts[i.id]; return c ? c.likes + 2 * c.comments : 0; };
       pool = pool.filter(score).sort(function (a, b) { return score(b) - score(a); });
     }
-    if (mode === 'you') {   /* topics you like come round more often; things already liked go to the back */
+    if (mode === 'you' || mode === 'all') {
       var w = {};
-      Object.keys(state.liked).forEach(function (k) { var t = state.liked[k].topic; w[t] = (w[t] || 0) + 1; });
-      pool = pool.map(function (i, n) { return [n / (1 + (w[i.topic] || 0)) + (state.liked[i.id] ? 1e6 : 0), i]; })
+      if (mode === 'you') {
+        Object.keys(state.taste).forEach(function (t) { w[t] = state.taste[t] / 4; });
+        Object.keys(state.liked).forEach(function (k) { var t = state.liked[k].topic; w[t] = (w[t] || 0) + 3; });
+      }
+      var old = {}; state.viewed.forEach(function (id) { old[id] = true; });
+      pool = pool.map(function (i, n) { return [(n + 1) / (1 + Math.sqrt(w[i.topic] || 0)) + (old[i.id] || state.liked[i.id] ? 1e6 : 0), i]; })
         .sort(function (a, b) { return a[0] - b[0]; }).map(function (p) { return p[1]; });
     }
     return pool;
@@ -179,7 +299,9 @@
     drawn += next.length;
   }
   function render() {
-    shown = pick(); drawn = 0; list.replaceChildren(); list.scrollTop = 0;
+    shown = pick(); drawn = 0; if (watcher) watcher.disconnect(); list.replaceChildren(); list.scrollTop = 0;
+    chip.hidden = !topic;
+    chip.replaceChildren(ico(topic || 'close'), h('span', { text: topic }), ico('close'));
     if (!shown.length) {
       list.appendChild(h('p', { 'class': 'fd-empty', text: mode === 'liked' ? 'Nothing liked yet. Press the heart on anything you want to keep.'
         : mode === 'talked' ? 'No likes or comments yet. Be the first.' : 'Nothing here yet. Try another topic.' }));
@@ -198,13 +320,8 @@
         mode = m[0]; [].forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); render();
       } }));
     });
-    var topics = h('div', { 'class': 'fd-row fd-topics', role: 'group', 'aria-label': 'Topics' });
-    var names = items.map(function (i) { return i.topic; }).filter(function (t, i, a) { return a.indexOf(t) === i; }).sort();
-    [''].concat(names).forEach(function (t) {
-      topics.appendChild(h('button', { type: 'button', 'class': 'fd-chip', 'aria-pressed': String(t === topic), onclick: function (e) {
-        topic = t; [].forEach.call(topics.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); render();
-      } }, t ? ico(t) : null, t || 'All topics'));
-    });
+    bar = h('div', { 'class': 'fd-row fd-rings', role: 'group', 'aria-label': 'Stories' });
+    chip = h('button', { type: 'button', 'class': 'fd-chip', 'aria-label': 'Show all topics', hidden: true, onclick: function () { topic = ''; render(); } });
     var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Back to ' + conf.site });
     logo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + String(conf.spark).replace(/[^A-Za-z0-9 .-]/g, '') + '"/></svg>';
     logo.appendChild(h('span', {}, h('b', { text: conf.left }), conf.right));
@@ -213,8 +330,9 @@
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     root.replaceChildren(h('div', { 'class': 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
-        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), tabs, topics),
-      list));
+        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), bar, tabs),
+      chip, list));
+    watch(); ringBar();
     render(); list.focus({ preventScroll: true });
   }
 
@@ -246,7 +364,7 @@
     Promise.all([
       fetch('items.json?v=' + encodeURIComponent(conf.rev || '')).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
       Promise.race([connect(), wait])
-    ]).then(function (r) { items = r[0]; build(); })
+    ]).then(function (r) { items = r[0].items; stories = r[0].stories; items.forEach(function (i) { byId[i.id] = i; }); build(); })
       .catch(function () { root.replaceChildren(h('p', { 'class': 'fd-empty' }, 'The feed could not be loaded. Please check your connection and reload.')); });
   });
 })();

@@ -1,108 +1,972 @@
 {
 "facts": [
-["space","A day on Venus is longer than its year: one turn on its axis takes about 243 Earth days, one orbit about 225.","Venus"],
-["space","Light from the Sun needs about 8 minutes and 20 seconds to reach Earth.","Astronomical_unit"],
-["space","A teaspoon of neutron-star matter would weigh billions of tonnes on Earth.","Neutron_star"],
-["space","Saturn's average density is lower than that of water.","Saturn"],
-["space","The Moon is moving away from Earth by roughly 3.8 centimetres a year.","Lunar_distance"],
-["space","Olympus Mons on Mars rises about 22 kilometres, roughly two and a half times the height of Everest above sea level.","Olympus_Mons"],
-["science","Glass is not a slow-flowing liquid. Old window panes are uneven because of how they were made.","Glass"],
-["science","Hot water can sometimes freeze faster than cold water. It is called the Mpemba effect, and it is still debated.","Mpemba_effect"],
-["science","Helium stays liquid at normal pressure all the way down to absolute zero.","Liquid_helium"],
-["science","GPS satellite clocks must be corrected for relativity, or positions would drift by kilometres each day.","Error_analysis_for_the_Global_Positioning_System"],
-["science","Almost all the mass of a proton comes from the energy of the strong interaction, not from the rest mass of its quarks.","Proton"],
-["nature","Octopuses have three hearts, and their blood is blue because it carries oxygen with copper.","Octopus"],
-["nature","Some tardigrades have survived exposure to the vacuum of outer space.","Tardigrade"],
-["nature","Honeybees tell nest mates where food is with a dance that encodes direction and distance.","Waggle_dance"],
-["nature","Sharks are older than trees: their ancestors swam more than 400 million years ago.","Shark"],
-["nature","A single aspen clone in Utah, known as Pando, has tens of thousands of stems sharing one root system.","Pando_(tree)"],
-["nature","Wombats produce cube-shaped droppings.","Wombat"],
-["nature","The Arctic tern migrates from the Arctic to the Antarctic and back every year.","Arctic_tern"],
-["nature","Bananas are berries in the botanical sense. Strawberries are not.","Berry_(botany)"],
-["history","Cleopatra lived closer in time to the first Moon landing than to the building of the Great Pyramid of Giza.","Cleopatra"],
-["history","Teaching at Oxford was under way before the Aztec city of Tenochtitlan was founded.","University_of_Oxford"],
-["history","The Anglo-Zanzibar War of 1896 lasted less than an hour.","Anglo-Zanzibar_War"],
-["history","The Antikythera mechanism, over 2,000 years old, used bronze gears to model the motions of the Sun and Moon.","Antikythera_mechanism"],
-["history","Roman concrete in some harbour walls has grown stronger through reactions with seawater.","Roman_concrete"],
-["history","Switzerland granted women the vote in federal elections only in 1971.","Women's_suffrage_in_Switzerland"],
-["history","The Library of Alexandria did not vanish in one great fire; it declined over centuries.","Library_of_Alexandria"],
-["maths","In a room of just 23 people, the chance that two share a birthday is better than even.","Birthday_problem"],
-["maths","There are more ways to order a deck of 52 cards than there are atoms on Earth.","52_(number)"],
-["maths","Some infinities are larger than others: the real numbers cannot be listed one by one.","Cantor's_diagonal_argument"],
-["maths","Gödel showed that any consistent system rich enough for arithmetic leaves some true statements unprovable.","Gödel's_incompleteness_theorems"],
-["maths","The four colour theorem was the first major theorem proved with essential help from a computer, in 1976.","Four_color_theorem"],
-["maths","Switching doors in the Monty Hall problem doubles your chance of winning, from one third to two thirds.","Monty_Hall_problem"],
-["mind","Memories are rebuilt each time they are recalled, which is one reason confident witnesses can be wrong.","Memory_reconsolidation"],
-["mind","Your brain fills in the blind spot in each eye so smoothly that you rarely notice it.","Blind_spot_(vision)"],
-["mind","Testing yourself usually helps you remember more than rereading the same material.","Testing_effect"],
-["mind","The brain is about 2% of body weight but uses about 20% of the body's resting energy.","Human_brain"],
-["mind","People tend to rate their understanding of everyday objects far higher than it proves when asked to explain them.","Illusion_of_explanatory_depth"],
-["language","The word 'muscle' comes from the Latin for 'little mouse'.","Muscle"],
-["language","'Robot' entered English from Karel Čapek's 1920 play R.U.R.; the Czech 'robota' means forced labour.","R.U.R."],
-["language","Basque is a language isolate: it has no known living relatives.","Basque_language"],
-["language","The Hawaiian alphabet has just 13 letters, counting the ʻokina.","Hawaiian_alphabet"],
-["language","Nicaraguan Sign Language emerged among deaf children within a few decades, giving linguists a view of a language being born.","Nicaraguan_Sign_Language"],
-["technology","Ada Lovelace's 1843 notes include what is often called the first published computer program.","Ada_Lovelace"],
-["technology","The first message sent over ARPANET in 1969 was meant to be 'login'. The system crashed after 'lo'.","ARPANET"],
-["technology","Barcodes were first scanned at a supermarket checkout in 1974, on a pack of chewing gum.","Barcode"],
-["technology","Most intercontinental internet traffic travels through cables on the sea floor, not by satellite.","Submarine_communications_cable"],
-["economics","William Jevons noticed in 1865 that more efficient engines could increase total coal use.","Jevons_paradox"],
-["economics","Goodhart's law: once a measure becomes a target, it tends to stop being a good measure.","Goodhart's_law"],
-["economics","Comparative advantage shows that trade can benefit both sides even when one is better at producing everything.","Comparative_advantage"],
-["economics","At 7% a year, something doubles in about ten years.","Rule_of_72"],
-["art","X-ray studies show that painters often changed their minds mid-work, leaving hidden earlier versions beneath the surface.","Pentimento"],
-["art","Many ancient Greek and Roman marble statues were originally painted in bright colours.","Polychromy"],
-["art","Johann Sebastian Bach once walked hundreds of kilometres to Lübeck to hear the organist Buxtehude.","Dieterich_Buxtehude"],
-["art","The Sagrada Família in Barcelona has been under construction since 1882.","Sagrada_Família"],
-["philosophy","The Ship of Theseus asks whether an object with every part replaced is still the same object.","Ship_of_Theseus"],
-["philosophy","The word 'philosophy' comes from the Greek for 'love of wisdom'.","Philosophy"],
-["philosophy","Hume argued that no amount of 'is' statements alone can give you an 'ought'.","Is–ought_problem"]
+[
+"space",
+"A day on Venus is longer than its year: one turn on its axis takes about 243 Earth days, one orbit about 225.",
+"Venus"
+],
+[
+"space",
+"Light from the Sun needs about 8 minutes and 20 seconds to reach Earth.",
+"Astronomical_unit"
+],
+[
+"space",
+"A teaspoon of neutron-star matter would weigh billions of tonnes on Earth.",
+"Neutron_star"
+],
+[
+"space",
+"Saturn's average density is lower than that of water.",
+"Saturn"
+],
+[
+"space",
+"The Moon is moving away from Earth by roughly 3.8 centimetres a year.",
+"Lunar_distance"
+],
+[
+"space",
+"Olympus Mons on Mars rises about 22 kilometres, roughly two and a half times the height of Everest above sea level.",
+"Olympus_Mons"
+],
+[
+"science",
+"Glass is not a slow-flowing liquid. Old window panes are uneven because of how they were made.",
+"Glass"
+],
+[
+"science",
+"Hot water can sometimes freeze faster than cold water. It is called the Mpemba effect, and it is still debated.",
+"Mpemba_effect"
+],
+[
+"science",
+"Helium stays liquid at normal pressure all the way down to absolute zero.",
+"Liquid_helium"
+],
+[
+"science",
+"GPS satellite clocks must be corrected for relativity, or positions would drift by kilometres each day.",
+"Error_analysis_for_the_Global_Positioning_System"
+],
+[
+"science",
+"Almost all the mass of a proton comes from the energy of the strong interaction, not from the rest mass of its quarks.",
+"Proton"
+],
+[
+"nature",
+"Octopuses have three hearts, and their blood is blue because it carries oxygen with copper.",
+"Octopus"
+],
+[
+"nature",
+"Some tardigrades have survived exposure to the vacuum of outer space.",
+"Tardigrade"
+],
+[
+"nature",
+"Honeybees tell nest mates where food is with a dance that encodes direction and distance.",
+"Waggle_dance"
+],
+[
+"nature",
+"Sharks are older than trees: their ancestors swam more than 400 million years ago.",
+"Shark"
+],
+[
+"nature",
+"A single aspen clone in Utah, known as Pando, has tens of thousands of stems sharing one root system.",
+"Pando_(tree)"
+],
+[
+"nature",
+"Wombats produce cube-shaped droppings.",
+"Wombat"
+],
+[
+"nature",
+"The Arctic tern migrates from the Arctic to the Antarctic and back every year.",
+"Arctic_tern"
+],
+[
+"nature",
+"Bananas are berries in the botanical sense. Strawberries are not.",
+"Berry_(botany)"
+],
+[
+"history",
+"Cleopatra lived closer in time to the first Moon landing than to the building of the Great Pyramid of Giza.",
+"Cleopatra"
+],
+[
+"history",
+"Teaching at Oxford was under way before the Aztec city of Tenochtitlan was founded.",
+"University_of_Oxford"
+],
+[
+"history",
+"The Anglo-Zanzibar War of 1896 lasted less than an hour.",
+"Anglo-Zanzibar_War"
+],
+[
+"history",
+"The Antikythera mechanism, over 2,000 years old, used bronze gears to model the motions of the Sun and Moon.",
+"Antikythera_mechanism"
+],
+[
+"history",
+"Roman concrete in some harbour walls has grown stronger through reactions with seawater.",
+"Roman_concrete"
+],
+[
+"history",
+"Switzerland granted women the vote in federal elections only in 1971.",
+"Women's_suffrage_in_Switzerland"
+],
+[
+"history",
+"The Library of Alexandria did not vanish in one great fire; it declined over centuries.",
+"Library_of_Alexandria"
+],
+[
+"maths",
+"In a room of just 23 people, the chance that two share a birthday is better than even.",
+"Birthday_problem"
+],
+[
+"maths",
+"There are more ways to order a deck of 52 cards than there are atoms on Earth.",
+"52_(number)"
+],
+[
+"maths",
+"Some infinities are larger than others: the real numbers cannot be listed one by one.",
+"Cantor's_diagonal_argument"
+],
+[
+"maths",
+"Gödel showed that any consistent system rich enough for arithmetic leaves some true statements unprovable.",
+"Gödel's_incompleteness_theorems"
+],
+[
+"maths",
+"The four colour theorem was the first major theorem proved with essential help from a computer, in 1976.",
+"Four_color_theorem"
+],
+[
+"maths",
+"Switching doors in the Monty Hall problem doubles your chance of winning, from one third to two thirds.",
+"Monty_Hall_problem"
+],
+[
+"mind",
+"Memories are rebuilt each time they are recalled, which is one reason confident witnesses can be wrong.",
+"Memory_reconsolidation"
+],
+[
+"mind",
+"Your brain fills in the blind spot in each eye so smoothly that you rarely notice it.",
+"Blind_spot_(vision)"
+],
+[
+"mind",
+"Testing yourself usually helps you remember more than rereading the same material.",
+"Testing_effect"
+],
+[
+"mind",
+"The brain is about 2% of body weight but uses about 20% of the body's resting energy.",
+"Human_brain"
+],
+[
+"mind",
+"People tend to rate their understanding of everyday objects far higher than it proves when asked to explain them.",
+"Illusion_of_explanatory_depth"
+],
+[
+"language",
+"The word 'muscle' comes from the Latin for 'little mouse'.",
+"Muscle"
+],
+[
+"language",
+"'Robot' entered English from Karel Čapek's 1920 play R.U.R.; the Czech 'robota' means forced labour.",
+"R.U.R."
+],
+[
+"language",
+"Basque is a language isolate: it has no known living relatives.",
+"Basque_language"
+],
+[
+"language",
+"The Hawaiian alphabet has just 13 letters, counting the ʻokina.",
+"Hawaiian_alphabet"
+],
+[
+"language",
+"Nicaraguan Sign Language emerged among deaf children within a few decades, giving linguists a view of a language being born.",
+"Nicaraguan_Sign_Language"
+],
+[
+"technology",
+"Ada Lovelace's 1843 notes include what is often called the first published computer program.",
+"Ada_Lovelace"
+],
+[
+"technology",
+"The first message sent over ARPANET in 1969 was meant to be 'login'. The system crashed after 'lo'.",
+"ARPANET"
+],
+[
+"technology",
+"Barcodes were first scanned at a supermarket checkout in 1974, on a pack of chewing gum.",
+"Barcode"
+],
+[
+"technology",
+"Most intercontinental internet traffic travels through cables on the sea floor, not by satellite.",
+"Submarine_communications_cable"
+],
+[
+"economics",
+"William Jevons noticed in 1865 that more efficient engines could increase total coal use.",
+"Jevons_paradox"
+],
+[
+"economics",
+"Goodhart's law: once a measure becomes a target, it tends to stop being a good measure.",
+"Goodhart's_law"
+],
+[
+"economics",
+"Comparative advantage shows that trade can benefit both sides even when one is better at producing everything.",
+"Comparative_advantage"
+],
+[
+"economics",
+"At 7% a year, something doubles in about ten years.",
+"Rule_of_72"
+],
+[
+"art",
+"X-ray studies show that painters often changed their minds mid-work, leaving hidden earlier versions beneath the surface.",
+"Pentimento"
+],
+[
+"art",
+"Many ancient Greek and Roman marble statues were originally painted in bright colours.",
+"Polychromy"
+],
+[
+"art",
+"Johann Sebastian Bach once walked hundreds of kilometres to Lübeck to hear the organist Buxtehude.",
+"Dieterich_Buxtehude"
+],
+[
+"art",
+"The Sagrada Família in Barcelona has been under construction since 1882.",
+"Sagrada_Família"
+],
+[
+"philosophy",
+"The Ship of Theseus asks whether an object with every part replaced is still the same object.",
+"Ship_of_Theseus"
+],
+[
+"philosophy",
+"The word 'philosophy' comes from the Greek for 'love of wisdom'.",
+"Philosophy"
+],
+[
+"philosophy",
+"Hume argued that no amount of 'is' statements alone can give you an 'ought'.",
+"Is–ought_problem"
+],
+[
+"space",
+"There is a cloud of alcohol in space, Sagittarius B2, holding vast quantities of molecules including ethanol.",
+"Sagittarius_B2"
+],
+[
+"space",
+"On 55 Cancri e, a year lasts less than 18 hours.",
+"55_Cancri_e"
+],
+[
+"space",
+"Uranus is tipped about 98 degrees, so it effectively orbits the Sun on its side.",
+"Uranus"
+],
+[
+"space",
+"Voyager 1, launched in 1977, crossed into interstellar space in 2012.",
+"Voyager_1"
+],
+[
+"space",
+"Saturn's moon Titan has lakes and seas of liquid methane and ethane.",
+"Titan_(moon)"
+],
+[
+"space",
+"Jupiter's moon Io is the most volcanically active body known in the Solar System.",
+"Io_(moon)"
+],
+[
+"space",
+"Betelgeuse is so large that in the Sun's place it would swallow the orbit of Mars.",
+"Betelgeuse"
+],
+[
+"space",
+"The first pulsar signal, found by Jocelyn Bell Burnell in 1967, was half-jokingly labelled LGM-1, for little green men.",
+"PSR_B1919+21"
+],
+[
+"space",
+"Footprints left on the Moon can last for millions of years, as there is no wind or rain to erase them.",
+"Lunar_soil"
+],
+[
+"space",
+"The James Webb Space Telescope works about 1.5 million kilometres from Earth, near a point called L2.",
+"James_Webb_Space_Telescope"
+],
+[
+"science",
+"Natural nuclear reactors ran in what is now Gabon about two billion years ago.",
+"Natural_nuclear_fission_reactor"
+],
+[
+"science",
+"Gallium melts in your hand: its melting point is just under 30 degrees Celsius.",
+"Gallium"
+],
+[
+"science",
+"Tungsten has the highest melting point of any metal, above 3,400 degrees Celsius.",
+"Tungsten"
+],
+[
+"science",
+"Prince Rupert's drops can survive a hammer blow on the head, yet shatter if the thin tail is snapped.",
+"Prince_Rupert's_drop"
+],
+[
+"science",
+"Aerogel can be more than 99% empty space and still hold its shape.",
+"Aerogel"
+],
+[
+"science",
+"The pitch drop experiment in Queensland has been running since the 1920s, with only nine drops fallen.",
+"Pitch_drop_experiment"
+],
+[
+"science",
+"Sound can create tiny flashes of light in a liquid, a puzzle called sonoluminescence.",
+"Sonoluminescence"
+],
+[
+"science",
+"Quasicrystals are ordered but never repeat; their discovery won the 2011 Nobel Prize in Chemistry.",
+"Quasicrystal"
+],
+[
+"science",
+"Bismuth, long treated as stable, is very faintly radioactive, with a half-life far longer than the age of the universe.",
+"Bismuth"
+],
+[
+"science",
+"Lake Natron in Tanzania is so alkaline that few creatures can live in it, yet lesser flamingos breed there.",
+"Lake_Natron"
+],
+[
+"nature",
+"The immortal jellyfish can revert from adult back to its juvenile stage.",
+"Turritopsis_dohrnii"
+],
+[
+"nature",
+"Greenland sharks may live for well over 250 years.",
+"Greenland_shark"
+],
+[
+"nature",
+"The platypus senses the electric fields of its prey with its bill.",
+"Platypus"
+],
+[
+"nature",
+"Mantis shrimp strike so fast that the water around their clubs forms collapsing bubbles.",
+"Mantis_shrimp"
+],
+[
+"nature",
+"Some bamboo species flower only once in many decades, often all at the same time.",
+"Bamboo_blossom"
+],
+[
+"nature",
+"The axolotl can regrow limbs, and even parts of its heart and brain.",
+"Axolotl"
+],
+[
+"nature",
+"Wood frogs can survive being partly frozen through the winter.",
+"Wood_frog"
+],
+[
+"nature",
+"A fungus in Oregon's Blue Mountains spreads across roughly nine square kilometres.",
+"Armillaria_ostoyae"
+],
+[
+"nature",
+"The coelacanth was thought to have died out with the dinosaurs until one was caught in 1938.",
+"Coelacanth"
+],
+[
+"nature",
+"Ravens can plan for the future, keeping tools they will need later.",
+"Common_raven"
+],
+[
+"nature",
+"The bombardier beetle sprays a boiling chemical jet at attackers.",
+"Bombardier_beetle"
+],
+[
+"nature",
+"Sea otters often hold paws while resting, which keeps them from drifting apart.",
+"Sea_otter"
+],
+[
+"nature",
+"Welwitschia, a Namib Desert plant, grows just two leaves in a life that can exceed a thousand years.",
+"Welwitschia"
+],
+[
+"nature",
+"Lyrebirds can imitate camera shutters and chainsaws.",
+"Lyrebird"
+],
+[
+"history",
+"In 1919 a wave of molasses swept through Boston, killing 21 people.",
+"Great_Molasses_Flood"
+],
+[
+"history",
+"The Great Stink of 1858 pushed London to build its modern sewers.",
+"Great_Stink"
+],
+[
+"history",
+"The Voynich manuscript, a medieval book in an unknown script, has never been convincingly deciphered.",
+"Voynich_manuscript"
+],
+[
+"history",
+"In 1859 a solar storm made telegraph equipment spark and auroras appear near the tropics.",
+"Carrington_Event"
+],
+[
+"history",
+"Göbekli Tepe's carved pillars were raised more than 11,000 years ago, before writing or the wheel.",
+"Göbekli_Tepe"
+],
+[
+"history",
+"The Inca kept records with knotted cords called quipus.",
+"Quipu"
+],
+[
+"history",
+"Timbuktu's families have guarded collections of manuscripts for centuries.",
+"Timbuktu_Manuscripts"
+],
+[
+"history",
+"The Dancing Plague of 1518 saw people in Strasbourg dance for days without being able to stop.",
+"Dancing_plague_of_1518"
+],
+[
+"history",
+"The Year Without a Summer, 1816, followed the eruption of Mount Tambora.",
+"Year_Without_a_Summer"
+],
+[
+"history",
+"Sweden switched from driving on the left to the right overnight in 1967.",
+"Dagen_H"
+],
+[
+"history",
+"The Phaistos Disc from Crete is stamped with symbols no one can yet read.",
+"Phaistos_Disc"
+],
+[
+"history",
+"In the Great Emu War of 1932, Australian soldiers with machine guns largely failed to cull emus.",
+"Emu_War"
+],
+[
+"maths",
+"Gabriel's horn has a finite volume but an infinite surface area.",
+"Gabriel's_horn"
+],
+[
+"maths",
+"A Möbius strip has only one side and one edge.",
+"Möbius_strip"
+],
+[
+"maths",
+"The Banach–Tarski theorem says a solid ball can be cut into pieces and reassembled into two balls of the same size.",
+"Banach–Tarski_paradox"
+],
+[
+"maths",
+"Benford's law: in many real data sets, about 30% of numbers begin with the digit 1.",
+"Benford's_law"
+],
+[
+"maths",
+"Srinivasa Ramanujan spotted that 1729 is the smallest sum of two positive cubes in two different ways.",
+"1729_(number)"
+],
+[
+"maths",
+"In 2023 a single tile was announced that covers a plane but never in a repeating pattern.",
+"Einstein_problem"
+],
+[
+"maths",
+"Any map of a region, laid on the floor inside it, has a point sitting exactly above the place it shows.",
+"Brouwer_fixed-point_theorem"
+],
+[
+"maths",
+"Fermat's Last Theorem stayed unproved for over 350 years, until Andrew Wiles in the 1990s.",
+"Fermat's_Last_Theorem"
+],
+[
+"mind",
+"People with aphantasia cannot voluntarily picture things in their mind's eye.",
+"Aphantasia"
+],
+[
+"mind",
+"In the rubber hand illusion, people can come to feel that a fake hand is their own.",
+"Body_transfer_illusion"
+],
+[
+"mind",
+"Many people miss a person in a gorilla suit while counting basketball passes.",
+"Inattentional_blindness"
+],
+[
+"mind",
+"In synaesthesia, letters may have colours or sounds may have shapes.",
+"Synesthesia"
+],
+[
+"mind",
+"Unfinished tasks may stick in memory better than finished ones, though the evidence for this is mixed.",
+"Zeigarnik_effect"
+],
+[
+"mind",
+"Saying a word over and over can briefly drain it of meaning.",
+"Semantic_satiation"
+],
+[
+"language",
+"Silbo Gomero, from La Gomera in the Canary Islands, is a whistled form of Spanish.",
+"Silbo_Gomero"
+],
+[
+"language",
+"Rotokas, spoken in Bougainville, gets by with about a dozen sounds.",
+"Rotokas_language"
+],
+[
+"language",
+"The Rosetta Stone carries one decree in three scripts, which made Egyptian hieroglyphs readable again.",
+"Rosetta_Stone"
+],
+[
+"language",
+"Linear B was deciphered in 1952 by Michael Ventris, an architect.",
+"Linear_B"
+],
+[
+"language",
+"Some languages use compass directions instead of left and right, even for objects on a table.",
+"Guugu_Yimithirr_language"
+],
+[
+"language",
+"Esperanto was published in 1887 and now has some native speakers.",
+"Esperanto"
+],
+[
+"technology",
+"The Jacquard loom of 1804 was controlled by punched cards, an idea early computers borrowed.",
+"Jacquard_machine"
+],
+[
+"technology",
+"The Soviet Union built a computer, Setun, that used three states instead of two.",
+"Setun"
+],
+[
+"technology",
+"Engineers once repaired Voyager 1's software from more than 20 billion kilometres away.",
+"Voyager_program"
+],
+[
+"technology",
+"The first webcam watched a coffee pot at the University of Cambridge.",
+"Trojan_Room_coffee_pot"
+],
+[
+"technology",
+"The Delhi iron pillar has resisted serious rust for some 1,600 years.",
+"Iron_pillar_of_Delhi"
+],
+[
+"technology",
+"MONIAC, built in 1949, modelled a national economy with flowing water.",
+"MONIAC"
+],
+[
+"economics",
+"The people of Yap used huge stone discs as money; ownership could change without the stone moving.",
+"Rai_stones"
+],
+[
+"economics",
+"Dutch tulip bulb prices soared and collapsed in 1637.",
+"Tulip_mania"
+],
+[
+"economics",
+"A Giffen good is one that people buy more of when its price rises.",
+"Giffen_good"
+],
+[
+"economics",
+"Gresham's law says that bad money tends to drive out good.",
+"Gresham's_law"
+],
+[
+"art",
+"Vantablack absorbs so much light that shaped surfaces can look flat.",
+"Vantablack"
+],
+[
+"art",
+"A John Cage organ piece in Halberstadt is planned to last 639 years.",
+"As_Slow_as_Possible"
+],
+[
+"art",
+"The cave paintings at Lascaux are roughly 17,000 years old.",
+"Lascaux"
+],
+[
+"art",
+"Kintsugi mends broken pottery with lacquer and gold, making the repair part of the object.",
+"Kintsugi"
+],
+[
+"literature",
+"Ernest Vincent Wright wrote the novel Gadsby almost entirely without the letter e.",
+"Gadsby_(novel)"
+],
+[
+"literature",
+"The Tale of Genji, written about a thousand years ago by Murasaki Shikibu, is often called the first novel.",
+"The_Tale_of_Genji"
+],
+[
+"literature",
+"The Epic of Gilgamesh was lost for some two thousand years before its tablets were dug up.",
+"Epic_of_Gilgamesh"
+],
+[
+"literature",
+"Mary Shelley began Frankenstein as part of a ghost story contest.",
+"Frankenstein"
+],
+[
+"philosophy",
+"Zhuangzi woke from a dream of being a butterfly and wondered which of the two was dreaming.",
+"Zhuangzi_(book)"
+],
+[
+"philosophy",
+"Jeremy Bentham's preserved skeleton, dressed in his clothes, is displayed at University College London.",
+"Jeremy_Bentham"
+],
+[
+"philosophy",
+"Buridan's ass, placed between two equal bales of hay, is imagined to starve because it cannot choose.",
+"Buridan's_ass"
+],
+[
+"philosophy",
+"Frank Jackson asked whether a scientist who knows everything about colour learns something new on first seeing red.",
+"Knowledge_argument"
+]
 ],
 "quotes": [
-["art","A thing of beauty is a joy for ever.","John Keats, Endymion"],
-["philosophy","The unexamined life is not worth living.","Socrates, in Plato's Apology"],
-["philosophy","Dare to know.","Immanuel Kant, What Is Enlightenment? (after Horace)"],
-["philosophy","He who has a why to live can bear almost any how.","Friedrich Nietzsche, Twilight of the Idols"],
-["philosophy","Man is only a reed, the weakest in nature; but he is a thinking reed.","Blaise Pascal, Pensées"],
-["philosophy","All that is excellent is as difficult as it is rare.","Baruch Spinoza, Ethics"],
-["philosophy","We suffer more often in imagination than in reality.","Seneca, Letters to Lucilius"],
-["science","Nothing in biology makes sense except in the light of evolution.","Theodosius Dobzhansky, 1973 essay title"],
-["science","If I have seen further it is by standing on the shoulders of giants.","Isaac Newton, letter to Hooke, 1675"],
-["science","In the fields of observation chance favours only the prepared mind.","Louis Pasteur, lecture at Lille, 1854"],
-["science","Ignorance more frequently begets confidence than does knowledge.","Charles Darwin, The Descent of Man"],
-["science","There is grandeur in this view of life.","Charles Darwin, On the Origin of Species"],
-["science","Science is built up with facts, as a house is with stones.","Henri Poincaré, Science and Hypothesis"],
-["maths","Mathematics is the art of giving the same name to different things.","Henri Poincaré, Science and Method"],
-["maths","The essence of mathematics lies in its freedom.","Georg Cantor, 1883"],
-["maths","We must know. We will know.","David Hilbert, 1930"],
-["technology","The Analytical Engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves.","Ada Lovelace, Notes, 1843"],
-["technology","We can only see a short distance ahead, but we can see plenty there that needs to be done.","Alan Turing, Computing Machinery and Intelligence, 1950"],
-["literature","I am no bird; and no net ensnares me.","Charlotte Brontë, Jane Eyre"],
-["literature","We are all in the gutter, but some of us are looking at the stars.","Oscar Wilde, Lady Windermere's Fan"],
-["literature","There is no frigate like a book.","Emily Dickinson"],
-["literature","Whatever you can do, or dream you can, begin it.","Often attributed to Goethe; from a loose translation of Faust"],
-["literature","The mind is its own place, and in itself can make a heaven of hell, a hell of heaven.","John Milton, Paradise Lost"],
-["literature","What's past is prologue.","William Shakespeare, The Tempest"],
-["history","Those who cannot remember the past are condemned to repeat it.","George Santayana, The Life of Reason"],
-["economics","It is not from the benevolence of the butcher, the brewer, or the baker that we expect our dinner.","Adam Smith, The Wealth of Nations"],
-["economics","The difficulty lies, not in the new ideas, but in escaping from the old ones.","John Maynard Keynes, The General Theory"],
-["nature","In every walk with nature one receives far more than he seeks.","John Muir, Steep Trails"],
-["nature","I went to the woods because I wished to live deliberately.","Henry David Thoreau, Walden"],
-["space","And yet it moves.","Attributed to Galileo Galilei"],
-["language","The limits of my language mean the limits of my world.","Ludwig Wittgenstein, Tractatus Logico-Philosophicus"]
+[
+"art",
+"A thing of beauty is a joy for ever.",
+"John Keats, Endymion"
+],
+[
+"philosophy",
+"The unexamined life is not worth living.",
+"Socrates, in Plato's Apology"
+],
+[
+"philosophy",
+"Dare to know.",
+"Immanuel Kant, What Is Enlightenment? (after Horace)"
+],
+[
+"philosophy",
+"He who has a why to live can bear almost any how.",
+"Friedrich Nietzsche, Twilight of the Idols"
+],
+[
+"philosophy",
+"Man is only a reed, the weakest in nature; but he is a thinking reed.",
+"Blaise Pascal, Pensées"
+],
+[
+"philosophy",
+"All that is excellent is as difficult as it is rare.",
+"Baruch Spinoza, Ethics"
+],
+[
+"philosophy",
+"We suffer more often in imagination than in reality.",
+"Seneca, Letters to Lucilius"
+],
+[
+"science",
+"Nothing in biology makes sense except in the light of evolution.",
+"Theodosius Dobzhansky, 1973 essay title"
+],
+[
+"science",
+"If I have seen further it is by standing on the shoulders of giants.",
+"Isaac Newton, letter to Hooke, 1675"
+],
+[
+"science",
+"In the fields of observation chance favours only the prepared mind.",
+"Louis Pasteur, lecture at Lille, 1854"
+],
+[
+"science",
+"Ignorance more frequently begets confidence than does knowledge.",
+"Charles Darwin, The Descent of Man"
+],
+[
+"science",
+"There is grandeur in this view of life.",
+"Charles Darwin, On the Origin of Species"
+],
+[
+"science",
+"Science is built up with facts, as a house is with stones.",
+"Henri Poincaré, Science and Hypothesis"
+],
+[
+"maths",
+"Mathematics is the art of giving the same name to different things.",
+"Henri Poincaré, Science and Method"
+],
+[
+"maths",
+"The essence of mathematics lies in its freedom.",
+"Georg Cantor, 1883"
+],
+[
+"maths",
+"We must know. We will know.",
+"David Hilbert, 1930"
+],
+[
+"technology",
+"The Analytical Engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves.",
+"Ada Lovelace, Notes, 1843"
+],
+[
+"technology",
+"We can only see a short distance ahead, but we can see plenty there that needs to be done.",
+"Alan Turing, Computing Machinery and Intelligence, 1950"
+],
+[
+"literature",
+"I am no bird; and no net ensnares me.",
+"Charlotte Brontë, Jane Eyre"
+],
+[
+"literature",
+"We are all in the gutter, but some of us are looking at the stars.",
+"Oscar Wilde, Lady Windermere's Fan"
+],
+[
+"literature",
+"There is no frigate like a book.",
+"Emily Dickinson"
+],
+[
+"literature",
+"Whatever you can do, or dream you can, begin it.",
+"Often attributed to Goethe; from a loose translation of Faust"
+],
+[
+"literature",
+"The mind is its own place, and in itself can make a heaven of hell, a hell of heaven.",
+"John Milton, Paradise Lost"
+],
+[
+"literature",
+"What's past is prologue.",
+"William Shakespeare, The Tempest"
+],
+[
+"history",
+"Those who cannot remember the past are condemned to repeat it.",
+"George Santayana, The Life of Reason"
+],
+[
+"economics",
+"It is not from the benevolence of the butcher, the brewer, or the baker that we expect our dinner.",
+"Adam Smith, The Wealth of Nations"
+],
+[
+"economics",
+"The difficulty lies, not in the new ideas, but in escaping from the old ones.",
+"John Maynard Keynes, The General Theory"
+],
+[
+"nature",
+"In every walk with nature one receives far more than he seeks.",
+"John Muir, Steep Trails"
+],
+[
+"nature",
+"I went to the woods because I wished to live deliberately.",
+"Henry David Thoreau, Walden"
+],
+[
+"space",
+"And yet it moves.",
+"Attributed to Galileo Galilei"
+],
+[
+"language",
+"The limits of my language mean the limits of my world.",
+"Ludwig Wittgenstein, Tractatus Logico-Philosophicus"
+]
 ],
 "reads": [
-["technology","As We May Think","Vannevar Bush's 1945 essay imagining a machine that links ideas.","The Atlantic","https://www.theatlantic.com/magazine/archive/1945/07/as-we-may-think/303881/"],
-["technology","Computing Machinery and Intelligence","Turing's 1950 paper that opens with the question of whether machines can think.","Mind","https://academic.oup.com/mind/article/LIX/236/433/986238"],
-["language","Politics and the English Language","Orwell on how vague prose and vague thought feed each other.","The Orwell Foundation","https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/"],
-["mind","How to Do Great Work","Paul Graham on choosing problems and staying curious.","paulgraham.com","https://paulgraham.com/greatwork.html"],
-["science","The scientific method","How ideas are tested, broken and kept.","Wikipedia","https://en.wikipedia.org/wiki/Scientific_method"],
-["history","The Republic of Letters","How scholars built an international network by post.","Wikipedia","https://en.wikipedia.org/wiki/Republic_of_Letters"],
-["philosophy","The trolley problem","A small thought experiment with large consequences.","Wikipedia","https://en.wikipedia.org/wiki/Trolley_problem"],
-["economics","The tragedy of the commons","Why shared resources get overused, and when they do not.","Wikipedia","https://en.wikipedia.org/wiki/Tragedy_of_the_commons"],
-["maths","The unreasonable effectiveness of mathematics","Wigner's puzzle: why does abstract maths describe the world so well?","Wikipedia","https://en.wikipedia.org/wiki/The_Unreasonable_Effectiveness_of_Mathematics_in_the_Natural_Sciences"],
-["space","The Fermi paradox","If the universe is so large, where is everybody?","Wikipedia","https://en.wikipedia.org/wiki/Fermi_paradox"],
-["art","The Bauhaus","The school that reshaped design in fourteen years.","Wikipedia","https://en.wikipedia.org/wiki/Bauhaus"],
-["nature","Mycorrhizal networks","The fungal links between plant roots, and what is still disputed.","Wikipedia","https://en.wikipedia.org/wiki/Mycorrhizal_network"]
+[
+"technology",
+"As We May Think",
+"Vannevar Bush's 1945 essay imagining a machine that links ideas.",
+"The Atlantic",
+"https://www.theatlantic.com/magazine/archive/1945/07/as-we-may-think/303881/"
+],
+[
+"technology",
+"Computing Machinery and Intelligence",
+"Turing's 1950 paper that opens with the question of whether machines can think.",
+"Mind",
+"https://academic.oup.com/mind/article/LIX/236/433/986238"
+],
+[
+"language",
+"Politics and the English Language",
+"Orwell on how vague prose and vague thought feed each other.",
+"The Orwell Foundation",
+"https://www.orwellfoundation.com/the-orwell-foundation/orwell/essays-and-other-works/politics-and-the-english-language/"
+],
+[
+"mind",
+"How to Do Great Work",
+"Paul Graham on choosing problems and staying curious.",
+"paulgraham.com",
+"https://paulgraham.com/greatwork.html"
+],
+[
+"science",
+"The scientific method",
+"How ideas are tested, broken and kept.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Scientific_method"
+],
+[
+"history",
+"The Republic of Letters",
+"How scholars built an international network by post.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Republic_of_Letters"
+],
+[
+"philosophy",
+"The trolley problem",
+"A small thought experiment with large consequences.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Trolley_problem"
+],
+[
+"economics",
+"The tragedy of the commons",
+"Why shared resources get overused, and when they do not.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Tragedy_of_the_commons"
+],
+[
+"maths",
+"The unreasonable effectiveness of mathematics",
+"Wigner's puzzle: why does abstract maths describe the world so well?",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/The_Unreasonable_Effectiveness_of_Mathematics_in_the_Natural_Sciences"
+],
+[
+"space",
+"The Fermi paradox",
+"If the universe is so large, where is everybody?",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Fermi_paradox"
+],
+[
+"art",
+"The Bauhaus",
+"The school that reshaped design in fourteen years.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Bauhaus"
+],
+[
+"nature",
+"Mycorrhizal networks",
+"The fungal links between plant roots, and what is still disputed.",
+"Wikipedia",
+"https://en.wikipedia.org/wiki/Mycorrhizal_network"
+]
 ]
 }

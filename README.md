@@ -142,6 +142,9 @@ Under the studio picture: a **Starting soon slate** (key 7) with your own title 
 
 **Discover** in the menu (`/feed/`) shows one fact, quote or reading recommendation per screen. It has its own feeds (today's mix, for you, facts, quotes, reads, talked about, liked), topic filters, likes, comments and an age and consent step on the first visit. It follows the site's light/dark looks and the seasonal theme.
 
+* **Stories:** every topic gets a new six-slide story each day. Tap the right side for the next slide, the left for the previous one, hold to pause.
+* **Pictures** are free Wikimedia Commons images (credited on each one), copied into the site at build time. Up to 150 seconds per build goes on new ones, so the first builds fill in gradually.
+* **Auto curation:** hundreds of Wikipedia "Did you know" facts are picked up and filtered by topic; on the reader's device, seen items move back and "For you" follows what they read and like.
 * **Curation is automatic.** At every build (hourly) `feed.py` mixes your newest articles, Wikipedia's daily featured article and "on this day", the RSS feeds listed at the top of `feed.py`, and the library in `data/feed.json`. A source that fails is skipped. The build log shows lines starting with `Discover:`.
 * **Add your own** facts, quotes or links in `data/feed.json`.
 * **Likes and comments:** run `supabase/feed.sql` once in the Supabase SQL Editor (after `community.sql`). Comments need a community account. Until then likes are kept on the reader's device only.

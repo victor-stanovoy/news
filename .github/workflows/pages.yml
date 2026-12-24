@@ -34,6 +34,11 @@ jobs:
           path: data/translations.json
           key: translations-${{ github.run_id }}
           restore-keys: translations-
+      - uses: actions/cache@v4          # Discover pictures, so each build only fetches the new ones
+        with:
+          path: data/feed-cache
+          key: feed-cache-${{ github.run_id }}
+          restore-keys: feed-cache-
       - run: pip install cryptography pillow
       - run: python build.py
         env:
