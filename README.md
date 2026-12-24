@@ -138,6 +138,15 @@ Upload jingles in *Music & jingles*; they become pads (keys Q W E R A S D F) tha
 
 Under the studio picture: a **Starting soon slate** (key 7) with your own title and an optional countdown timer, a **LIVE bug with clock** (key L), a **scrolling ticker** along the bottom with text you type (key T), and **cross-fades** between scenes (key F to turn on or off). Everything is drawn into the broadcast picture, so viewers see exactly what you see.
 
+## Discover (full-screen feed)
+
+**Discover** in the menu (`/feed/`) shows one fact, quote or reading recommendation per screen. It has its own feeds (today's mix, for you, facts, quotes, reads, talked about, liked), topic filters, likes, comments and an age and consent step on the first visit. It follows the site's light/dark looks and the seasonal theme.
+
+* **Curation is automatic.** At every build (hourly) `feed.py` mixes your newest articles, Wikipedia's daily featured article and "on this day", the RSS feeds listed at the top of `feed.py`, and the library in `data/feed.json`. A source that fails is skipped. The build log shows lines starting with `Discover:`.
+* **Add your own** facts, quotes or links in `data/feed.json`.
+* **Likes and comments:** run `supabase/feed.sql` once in the Supabase SQL Editor (after `community.sql`). Comments need a community account. Until then likes are kept on the reader's device only.
+* Switch it off with `"feed": {"enabled": false}` in `site.json`.
+
 ## Importing articles from a CSV file
 
 Admins: **Articles → Import CSV**, choose the file (for example your export), check the summary and press Import. New articles are added; articles that already exist (same id, or same headline when the file has no ids) are updated. Nothing is deleted, and you can run it again safely. Then press **Update website**.

@@ -1,0 +1,252 @@
+/* SparkNews Discover: full-screen feed of facts, quotes and reading recommendations.
+   Likes are kept on this device; community members' likes and comments also go to the database
+   (rules in supabase/feed.sql). Text from the database or other websites is never inserted as HTML. */
+(function () {
+  'use strict';
+  var root = document.getElementById('feed-app'); if (!root) return;
+  var conf = {}; try { conf = JSON.parse(document.getElementById('feed-data').textContent); } catch (e) {}
+  /* "spark-consent-" keys are the ones consent.js always lets through: the gate answer has to be remembered */
+  var GATE = 'spark-consent-feed', STORE = 'sn-feed', GATE_VERSION = 1, PAGE = 8;
+  var KINDS = { fact: 'Fact', quote: 'Quote', read: 'Worth reading' };
+  var sb = null, user = null, me = null, staff = false, counts = {}, dbReady = false;
+  var items = [], shown = [], drawn = 0, mode = 'all', topic = '', list, state;
+
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    [].slice.call(arguments, 2).forEach(function (c) { if (c != null && c !== false) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function ico(n) { return h('i', { 'class': 'ico ico-' + n, 'aria-hidden': 'true' }); }
+  function q(p) { return p.then(function (r) { if (r.error) throw r.error; return r.data; }); }
+  function toast(t) { var n = h('div', { 'class': 'fd-toast', role: 'status', text: t }); (document.querySelector('dialog[open]') || document.body).appendChild(n); setTimeout(function () { n.remove(); }, 3500); }
+  function fail(e) { toast((e && e.message) || 'That did not work. Please try again.'); }
+  function load() { try { var v = JSON.parse(localStorage.getItem(STORE)); if (v && v.liked) return v; } catch (e) {} return { liked: {} }; }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+  state = load();
+
+  /* ---------- seasonal theme: same dates and names as the rest of the site ---------- */
+  (function () {
+    var c = conf.seasonal;
+    if (!c || c.enabled !== true || !c.theme || c.theme === 'off' || !c.start || !c.end) return;
+    var today = new Date().toLocaleDateString('sv-SE');
+    if (today >= c.start && today <= c.end) document.documentElement.dataset.season = c.theme;
+  })();
+
+  /* ---------- first visit: age and consent ---------- */
+  function passed() { try { var v = JSON.parse(localStorage.getItem(GATE)); return !!v && v.v === GATE_VERSION; } catch (e) { return false; } }
+  function gate(done) {
+    if (passed()) return done();
+    var age = h('input', { type: 'checkbox' }), ok = h('input', { type: 'checkbox' });
+    var enter = h('button', { type: 'button', 'class': 'fd-btn', text: 'Enter', disabled: true });
+    function check() { enter.disabled = !(age.checked && ok.checked); }
+    age.addEventListener('change', check); ok.addEventListener('change', check);
+    var d = h('dialog', { 'class': 'fd-gate', 'aria-labelledby': 'fd-gate-h' },
+      h('h2', { id: 'fd-gate-h', text: 'Before you start' }),
+      h('p', { text: 'Discover is a feed of facts, quotes and reading tips, with comments written by readers.' }),
+      h('label', {}, age, h('span', { text: 'I am at least 14 years old.' })),
+      h('label', {}, ok, h('span', {}, 'I agree that my likes and this answer are saved on this device, and I have read the ',
+        h('a', { href: '../privacy/index.html', target: '_blank', rel: 'noopener', text: 'privacy notice' }),
+        conf.community ? ' and the ' : '.', conf.community ? h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'community rules' }) : null, conf.community ? '.' : null)),
+      h('div', {}, enter, h('a', { 'class': 'fd-btn ghost', href: '../index.html', text: 'No thanks, take me back' })));
+    d.addEventListener('cancel', function (e) { e.preventDefault(); });
+    d.addEventListener('close', function () { if (!passed() && !d.dataset.ok) d.showModal(); });   /* Escape twice closes a dialog in some browsers */
+    enter.addEventListener('click', function () {
+      try { localStorage.setItem(GATE, JSON.stringify({ v: GATE_VERSION, t: Date.now() })); } catch (e) {}
+      d.dataset.ok = '1'; d.close(); d.remove(); done();
+    });
+    document.body.appendChild(d); d.showModal();
+  }
+
+  /* ---------- likes ---------- */
+  function paintLike(b, it) {
+    var on = !!state.liked[it.id], n = (counts[it.id] || {}).likes || 0;
+    b.replaceChildren(ico(on ? 'heart-fill' : 'heart'), h('span', { text: n ? String(n) : 'Like' }));
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', (on ? 'Unlike' : 'Like') + (n ? ', ' + n + ' likes' : ''));
+  }
+  function like(it, b) {
+    var on = !state.liked[it.id];
+    if (on) state.liked[it.id] = it; else delete state.liked[it.id];
+    save(); paintLike(b, it);
+    if (!(dbReady && me && !me.banned)) return;
+    var c = counts[it.id] || (counts[it.id] = { likes: 0, comments: 0 });
+    q(on ? sb.from('feed_likes').insert({ user_id: user.id, item: it.id }) : sb.from('feed_likes').delete().eq('user_id', user.id).eq('item', it.id))
+      .then(function () { c.likes = Math.max(0, c.likes + (on ? 1 : -1)); paintLike(b, it); })
+      .catch(function (e) { if (e.code !== '23505') fail(e); });
+  }
+
+  /* ---------- comments ---------- */
+  function comments(it, button) {
+    var box = h('div', { 'class': 'fd-clist', 'aria-live': 'polite' });
+    var d = h('dialog', { 'class': 'fd-sheet', 'aria-label': 'Comments' },
+      h('header', {}, h('h2', { text: 'Comments' }), h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Close', onclick: function () { d.close(); } }, ico('close'))), box);
+    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    function note(a, b, c) { d.appendChild(h('p', { 'class': 'fd-note' }, a, b ? h('a', { href: b, text: c }) : null)); }
+    function refresh() {
+      q(sb.from('feed_comments').select('id,body,hidden,created_at,author_id,author:community_profiles(display_name)').eq('item', it.id).order('created_at').limit(300)).then(function (rows) {
+        box.replaceChildren();
+        if (!rows.length) box.appendChild(h('p', { 'class': 'fd-c', text: 'No comments yet. What do you make of it?' }));
+        rows.forEach(function (r) {
+          var own = me && r.author_id === me.user_id;
+          function act(label, fn) { return h('button', { type: 'button', text: label, onclick: fn }); }
+          box.appendChild(h('div', { 'class': 'fd-c' },
+            h('b', { text: r.author ? r.author.display_name : 'Former member' }),
+            h('small', { text: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (r.hidden ? ' · hidden' : '') }),
+            h('p', { text: r.body }),
+            own ? act('Delete', function () { if (confirm('Delete this comment?')) q(sb.from('feed_comments').delete().eq('id', r.id)).then(function () { bump(-1); refresh(); }).catch(fail); })
+              : me ? act('Report', function () {
+                q(sb.from('feed_reports').insert({ reporter_id: user.id, comment_id: r.id })).then(function () { toast('Thank you. A moderator will look at it.'); })
+                  .catch(function (e) { if (e.code === '23505') toast('You have already reported this.'); else fail(e); });
+              }) : null,
+            staff ? act(r.hidden ? 'Unhide' : 'Hide', function () { q(sb.rpc('feed_moderate', { p_id: r.id, p_hide: !r.hidden })).then(refresh).catch(fail); }) : null));
+        });
+      }).catch(fail);
+    }
+    function bump(n) { var c = counts[it.id] || (counts[it.id] = { likes: 0, comments: 0 }); c.comments = Math.max(0, c.comments + n); button.lastChild.textContent = c.comments || 'Comment'; }
+    if (!dbReady) { box.appendChild(h('p', { 'class': 'fd-c', text: 'Comments are not available right now.' })); }
+    else {
+      refresh();
+      if (!user) note('To comment, ', '../community/index.html#/login', 'sign in to the community');
+      else if (!me) note('To comment, ', '../community/index.html#/join', 'join the community');
+      else if (me.banned) note('Your account is blocked from writing.');
+      else {
+        var t = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'Add a thoughtful comment', 'aria-label': 'Your comment' });
+        var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Post' });
+        d.appendChild(h('form', { 'class': 'fd-form', onsubmit: function (e) {
+          e.preventDefault(); if (!t.value.trim()) return; send.disabled = true;
+          q(sb.from('feed_comments').insert({ item: it.id, author_id: user.id, body: t.value.trim() }))
+            .then(function () { t.value = ''; bump(1); refresh(); }).catch(fail).then(function () { send.disabled = false; });
+        } }, t, send));
+      }
+    }
+    document.body.appendChild(d); d.showModal();
+  }
+
+  function share(it) {
+    var text = (it.title ? it.title + '. ' : '') + it.text + (it.type === 'quote' ? ' (' + it.source + ')' : '');
+    var url = it.url || location.href.split('#')[0];
+    if (navigator.share) { navigator.share({ text: text, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(function () { toast('Copied.'); }, function () { toast('Could not copy.'); });
+  }
+
+  /* ---------- cards ---------- */
+  function safe(u) { return typeof u === 'string' && /^(https:\/\/|\.\.\/)/.test(u); }
+  function card(it) {
+    var liked = h('button', { type: 'button', 'class': 'fd-act', 'data-act': 'like' });
+    paintLike(liked, it); liked.addEventListener('click', function () { like(it, liked); });
+    var talk = h('button', { type: 'button', 'class': 'fd-act', 'data-act': 'comment' }, ico('comment'), h('span', { text: String((counts[it.id] || {}).comments || 'Comment') }));
+    talk.addEventListener('click', function () { comments(it, talk); });
+    var inner = h('div', { 'class': 'fd-inner' },
+      h('div', { 'class': 'fd-kind' }, h('span', { 'class': 'fd-tile' }, ico(it.topic)), h('span', {}, h('b', { text: KINDS[it.type] }), h('small', { text: it.topic }))),
+      it.type === 'read' ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
+      it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null,
+      h('p', { 'class': 'fd-source' }, it.type === 'quote' ? it.source : it.type === 'fact' && safe(it.url)
+        ? h('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', text: 'Read more: ' + it.source }) : it.source),
+      it.type === 'read' && safe(it.url) ? h('a', { 'class': 'fd-go', href: it.url, target: it.url.charAt(0) === '.' ? '_self' : '_blank', rel: 'noopener noreferrer' }, ico('external'), 'Read it') : null);
+    var mark = ico(it.topic); mark.className += ' fd-mark';
+    return h('article', { 'class': 'fd-card ' + it.type, 'data-id': it.id }, mark, inner,
+      h('div', { 'class': 'fd-acts' }, liked, talk, h('button', { type: 'button', 'class': 'fd-act', onclick: function () { share(it); } }, ico('share'), h('span', { text: 'Share' }))));
+  }
+
+  /* ---------- the curated feeds ---------- */
+  function pick() {
+    var pool = mode === 'liked' ? Object.keys(state.liked).map(function (k) { return state.liked[k]; }).reverse() : items.slice();
+    if (topic) pool = pool.filter(function (i) { return i.topic === topic; });
+    if (mode === 'fact' || mode === 'quote' || mode === 'read') pool = pool.filter(function (i) { return i.type === mode; });
+    if (mode === 'talked') {
+      var score = function (i) { var c = counts[i.id]; return c ? c.likes + 2 * c.comments : 0; };
+      pool = pool.filter(score).sort(function (a, b) { return score(b) - score(a); });
+    }
+    if (mode === 'you') {   /* topics you like come round more often; things already liked go to the back */
+      var w = {};
+      Object.keys(state.liked).forEach(function (k) { var t = state.liked[k].topic; w[t] = (w[t] || 0) + 1; });
+      pool = pool.map(function (i, n) { return [n / (1 + (w[i.topic] || 0)) + (state.liked[i.id] ? 1e6 : 0), i]; })
+        .sort(function (a, b) { return a[0] - b[0]; }).map(function (p) { return p[1]; });
+    }
+    return pool;
+  }
+  function more() {
+    var next = shown.slice(drawn, drawn + PAGE);
+    next.forEach(function (it) { list.appendChild(card(it)); });
+    drawn += next.length;
+  }
+  function render() {
+    shown = pick(); drawn = 0; list.replaceChildren(); list.scrollTop = 0;
+    if (!shown.length) {
+      list.appendChild(h('p', { 'class': 'fd-empty', text: mode === 'liked' ? 'Nothing liked yet. Press the heart on anything you want to keep.'
+        : mode === 'talked' ? 'No likes or comments yet. Be the first.' : 'Nothing here yet. Try another topic.' }));
+    } else more();
+  }
+
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(function () {});
+  }
+
+  function build() {
+    var tabs = h('div', { 'class': 'fd-row', role: 'group', 'aria-label': 'Feeds' });
+    [['all', 'Today\u2019s mix'], ['you', 'For you'], ['fact', 'Facts'], ['quote', 'Quotes'], ['read', 'Reads'], ['talked', 'Talked about'], ['liked', 'Liked']].forEach(function (m) {
+      tabs.appendChild(h('button', { type: 'button', 'class': 'fd-tab', 'aria-pressed': String(m[0] === mode), text: m[1], onclick: function (e) {
+        mode = m[0]; [].forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); render();
+      } }));
+    });
+    var topics = h('div', { 'class': 'fd-row fd-topics', role: 'group', 'aria-label': 'Topics' });
+    var names = items.map(function (i) { return i.topic; }).filter(function (t, i, a) { return a.indexOf(t) === i; }).sort();
+    [''].concat(names).forEach(function (t) {
+      topics.appendChild(h('button', { type: 'button', 'class': 'fd-chip', 'aria-pressed': String(t === topic), onclick: function (e) {
+        topic = t; [].forEach.call(topics.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); render();
+      } }, t ? ico(t) : null, t || 'All topics'));
+    });
+    var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Back to ' + conf.site });
+    logo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + String(conf.spark).replace(/[^A-Za-z0-9 .-]/g, '') + '"/></svg>';
+    logo.appendChild(h('span', {}, h('b', { text: conf.left }), conf.right));
+    logo.appendChild(h('small', { text: 'Discover' }));
+    list = h('main', { 'class': 'fd-list', tabindex: '0' });
+    list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
+    root.replaceChildren(h('div', { 'class': 'fd' },
+      h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
+        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), tabs, topics),
+      list));
+    render(); list.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (!list || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+    var step = e.key === 'ArrowDown' || e.key === 'j' ? 1 : e.key === 'ArrowUp' || e.key === 'k' ? -1 : 0;
+    var at = Math.round(list.scrollTop / (list.clientHeight || 1));
+    if (step) { e.preventDefault(); var t = list.children[at + step]; if (t) t.scrollIntoView({ behavior: 'smooth' }); }
+    else if (e.key === 'l' || e.key === 'c') { var c = list.children[at], b = c && c.querySelector('[data-act=' + (e.key === 'l' ? 'like' : 'comment') + ']'); if (b) { e.preventDefault(); b.click(); } }
+  });
+
+  /* ---------- the database part is optional: without it the feed still works ---------- */
+  function connect() {
+    if (!conf.url || !window.supabase) return Promise.resolve();
+    sb = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, autoRefreshToken: true } });
+    return q(sb.rpc('feed_counts')).then(function (rows) {
+      dbReady = true;
+      rows.forEach(function (r) { counts[r.item] = { likes: Number(r.likes), comments: Number(r.comments) }; });
+      return sb.auth.getSession().then(function (r) {
+        user = r.data.session && r.data.session.user;
+        if (!user) return;
+        return q(sb.rpc('community_me')).then(function (m) { me = m && m.profile; staff = !!m && (m.role === 'admin' || m.role === 'editor'); });
+      });
+    }).catch(function () {});
+  }
+
+  gate(function () {
+    var wait = new Promise(function (ok) { setTimeout(ok, 2500); });
+    Promise.all([
+      fetch('items.json?v=' + encodeURIComponent(conf.rev || '')).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
+      Promise.race([connect(), wait])
+    ]).then(function (r) { items = r[0]; build(); })
+      .catch(function () { root.replaceChildren(h('p', { 'class': 'fd-empty' }, 'The feed could not be loaded. Please check your connection and reload.')); });
+  });
+})();

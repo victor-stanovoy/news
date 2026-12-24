@@ -27,6 +27,9 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import feed  # noqa: E402  (the Discover feed curator)
+
 ROOT = Path(__file__).resolve().parent
 ARTICLES_DIR = ROOT / "articles"
 ASSETS_DIR = ROOT / "assets"
@@ -65,6 +68,7 @@ DEFAULT_CONFIG = {
     "breaking_max_age_days": 7,     # breaking banner hides after this many days (0 = never hide)
     "most_read_count": 5,
     "quick_name": "Sparks",
+    "feed": {"enabled": True},   # "Discover": the full-screen feed of facts, quotes and reading tips (supabase/feed.sql adds likes and comments)
     # editable pages (Settings in the editor)
     "about_page": {"lead": "", "body": "", "image": ""},
     "official_languages": [],          # [{"name": "English", "native": "English"}]: the languages the organisation officially works in
@@ -2100,6 +2104,8 @@ class Site:
             li.append("<li><b>Research search (SparkSearch).</b> When you choose &ldquo;Research papers&rdquo; and confirm, your browser sends your search words directly to OpenAlex, Crossref, Semantic Scholar and Europe PMC, which see your IP address. We never see or store your searches. Saved papers stay in your own browser.</li>")
         if self.community_on():
             li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
+        if self.feed_on():
+            li.append("<li><b>Discover.</b> Your age confirmation and the things you like are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items are collected when the website is built, so your browser does not contact their sources unless you open a link.</li>")
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
@@ -2168,6 +2174,35 @@ class Site:
         """The member community (posts, stories, likes, comments). Never on partner copies or in lockdown."""
         url, key = db_settings(self.cfg)
         return bool((self.cfg.get("community") or {}).get("enabled")) and bool(url and key) and not self.embed and not self.locked()
+
+    def feed_on(self):
+        """Discover, the full-screen feed. Never on partner copies or in lockdown (it links to other websites)."""
+        return bool((self.cfg.get("feed") or {}).get("enabled")) and not self.embed and not self.locked()
+
+    def feed_items(self):
+        own = [feed.item("read", feed.topic_of(a.category + " " + a.title), feed._clean(a.excerpt, 200), title=a.title,
+                         source=f"{MAIN_NAME} \u00b7 {a.category}", url=f"../a/{a.slug}.html")
+               for a in [a for a in self.arts if not a.is_embed and not a.quick][:12]]
+        return feed.curate(own, self.now)
+
+    def feed_page(self):
+        """Full screen like the community app: its own top bar, no news header or footer."""
+        url, key = db_settings(self.cfg)
+        db = self.community_on()
+        data = json.dumps({"url": url if db else "", "key": key if db else "", "community": db, "rev": BUILD_REV, "spark": SPARK_PATH,
+                           "site": self.cfg["site_name"], "left": self.cfg["logo_left"], "right": self.cfg["logo_right"],
+                           "seasonal": self.cfg.get("seasonal_theme")}, ensure_ascii=False).replace("</", "<\\/")
+        hd = self.head("Discover", "../", desc="Facts, quotes and reading recommendations for curious people, one full screen at a time.", path="feed/index.html")
+        hd = hd.replace('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"', 1)
+        m_head, m_top, m_tail = self.maint_parts("../")
+        supa = '<script src="../assets/vendor/supabase.js" defer></script>' if db else ""
+        return (hd.replace("</head>", m_head + "</head>", 1)
+                + f'<body class="fdapp">{m_top}<link rel="stylesheet" href="../assets/feed.css?v={asset_ver("feed.css")}">'
+                f'<div id="feed-app"><p class="wrap">Loading Discover&hellip;</p></div>'
+                f'<noscript><p class="wrap">Discover needs JavaScript. <a href="../index.html">Back to the news</a></p></noscript>'
+                f'<script type="application/json" id="feed-data">{data}</script>{supa}'
+                f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
+                f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
 
     def community_promo(self, where, root):
         """The advertisement for the community app on the main pages. Controlled in the editor under Settings > Community promotion."""
@@ -2267,6 +2302,7 @@ class Site:
         netbar = (f'<div class="netbar"><div class="wrap"><a href="{esc(main_base or "https://www.sparknews.cc")}/">&lsaquo; {esc(MAIN_NAME)}</a>'
                   f'<span>Student media, powered by {esc(MAIN_NAME)}</span></div></div>') if self.embed else ""
         commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}community/index.html">Community</a>' if self.community_on() else ""
+        feedlink = f'<a href="{root}feed/index.html">Discover</a>' if self.feed_on() else ""
         qn_ = self.cfg.get("quick_name") or "Sparks"
         sparklink = (f'<a class="sparklink{" on" if active == "sparks" else ""}" href="{root}sparks/index.html">{esc(qn_)}</a>'
                      if any(a.quick and not a.is_embed for a in self.arts) else "")
@@ -2276,7 +2312,7 @@ class Site:
 {logo}
 <div class="tools"><button class="search-trigger" type="button" aria-label="Open SparkNews search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><i class="ico ico-search" aria-hidden="true"></i><span>Search</span><kbd>⌘ K</kbd></button><button class="theme" type="button" aria-label="Switch light / dark mode" title="Light / dark"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button></div>
 </div>
-</header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{commlink}{sparklink}{nav}</nav></div>'''
+</header><div class="navbar"><nav class="wrap menu" aria-label="Sections"><a href="{root}index.html"{" class=on" if active == "" else ""}>Home</a>{livelink}{commlink}{feedlink}{sparklink}{nav}</nav></div>'''
 
     def footer(self, root):
         cfg = self.cfg
@@ -2903,7 +2939,7 @@ class Site:
             if mod: x += f"<lastmod>{mod.strftime('%Y-%m-%d')}</lastmod>"
             if img and str(img).startswith("http"): x += f"<image:image><image:loc>{esc(img)}</image:loc></image:image>"
             return x + "</url>"
-        rows = [u(f"{base}/"), u(f"{base}/about/index.html"), u(f"{base}/archive/index.html"), u(f"{base}/impressum/index.html"), u(f"{base}/library/index.html")] + ([u(f"{base}/portfolio/index.html")] if self.cfg["portfolio"].get("enabled") else []) + ([u(f"{base}/sparks/index.html")] if any(a.quick for a in self.arts) else []) + [u(f"{base}/{p}") for p, _ in self.series_pages()] + [u(f"{base}/c/{s}.html") for s in self.cats]
+        rows = ([u(f"{base}/feed/index.html")] if self.feed_on() else []) + [u(f"{base}/"), u(f"{base}/about/index.html"), u(f"{base}/archive/index.html"), u(f"{base}/impressum/index.html"), u(f"{base}/library/index.html")] + ([u(f"{base}/portfolio/index.html")] if self.cfg["portfolio"].get("enabled") else []) + ([u(f"{base}/sparks/index.html")] if any(a.quick for a in self.arts) else []) + [u(f"{base}/{p}") for p, _ in self.series_pages()] + [u(f"{base}/c/{s}.html") for s in self.cats]
         for a in self.arts:
             if a.is_embed or a.slug in skip: continue
             mod = a.updated or a.date
@@ -3129,6 +3165,10 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         w("community/index.html", site.community_page())
         w("community/rules.html", site.community_rules_page())
         w("community/manifest.webmanifest", site.community_manifest())
+    if site.feed_on():
+        (out / "feed").mkdir()
+        w("feed/index.html", site.feed_page())
+        w("feed/items.json", json.dumps(site.feed_items(), ensure_ascii=False, separators=(",", ":")))
     (out / "privacy").mkdir()
     w("privacy/index.html", site.privacy_page())
     (out / "impressum").mkdir()
