@@ -29,7 +29,7 @@ PICTURE_BUDGET = 150     # seconds spent fetching new pictures in one build; the
 MAX_DYK = 220
 # A post shows a picture only when it is a picture OF its subject. Maps, flags, logos and charts rarely are.
 OFF_SUBJECT = re.compile(r"(flag[_ -]of|locator|location[_ -]map|_map\b|\bmap_|orthographic|coat[_ -]of[_ -]arms|_arms\b|seal[_ -]of|logo|icon|"
-                         r"signature|autograph|diagram|chart|graph|wiki|question[_ -]book|ambox|commons-|disambig|placeholder|no[_ -]image)", re.I)
+                         r"signature|autograph|diagram|chart|graph\b|wikipedia|wikimedia-logo|question[_ -]book|ambox|commons-|disambig|placeholder|no[_ -]image)", re.I)
 # pages too general for their picture to say anything about one event
 GENERAL = re.compile(r"\b(country|sovereign state|republic in|kingdom in|continent|city in|capital|state of|province|month|year|calendar)\b", re.I)
 # what tends to make a fact worth stopping for, and what tends to make it dull
@@ -297,7 +297,7 @@ def add_pictures(items, out_dir):
     def picture(meta):
         """The picture's file name in the site, fetching it first if needed; "" if it is not to be had."""
         nonlocal fails, added
-        if not meta.get("thumb") or OFF_SUBJECT.search(urllib.parse.unquote(meta["thumb"].rsplit("/", 1)[-1])):
+        if not meta.get("thumb") or OFF_SUBJECT.search(urllib.parse.unquote(urllib.parse.urlsplit(meta["thumb"]).path.rsplit("/", 1)[-1])):
             return ""
         name = _id(meta["thumb"]) + ".jpg"
         path = CACHE / name
