@@ -27,16 +27,16 @@ CACHE = ROOT / "data" / "feed-cache"   # pictures and their credits, kept betwee
 WIKI = "https://en.wikipedia.org/w/api.php?"
 PICTURE_BUDGET = 150     # seconds spent fetching new pictures in one build; the rest follow next hour
 MAX_DYK = 220
-# pictures for items that have none of their own; captioned "Illustration" so nobody takes them for the subject
-ILLUSTRATIONS = {
-    "space": ("Orion Nebula", "Saturn", "Andromeda Galaxy"), "science": ("Snowflake", "Aurora", "Crystal"),
-    "nature": ("Monarch butterfly", "Giant sequoia", "Coral reef"), "history": ("Colosseum", "Petra", "Machu Picchu"),
-    "philosophy": ("The School of Athens", "The Thinker", "Parthenon"), "maths": ("Mandelbrot set", "Abacus", "Nautilus"),
-    "mind": ("Neuron", "Human brain", "Labyrinth"), "language": ("Rosetta Stone", "Cuneiform", "Book of Kells"),
-    "technology": ("Astrolabe", "Difference engine", "Lighthouse"), "economics": ("Coin", "Silk Road", "Amsterdam"),
-    "art": ("The Starry Night", "The Great Wave off Kanagawa", "Alhambra"), "literature": ("Library", "Printing press", "Manuscript"),
-    "oddities": ("Cabinet of curiosities", "Kaleidoscope", "Compass"),
-}
+# A post shows a picture only when it is a picture OF its subject. Maps, flags, logos and charts rarely are.
+OFF_SUBJECT = re.compile(r"(flag[_ -]of|locator|location[_ -]map|_map\b|\bmap_|orthographic|coat[_ -]of[_ -]arms|_arms\b|seal[_ -]of|logo|icon|"
+                         r"signature|autograph|diagram|chart|graph|wiki|question[_ -]book|ambox|commons-|disambig|placeholder|no[_ -]image)", re.I)
+# pages too general for their picture to say anything about one event
+GENERAL = re.compile(r"\b(country|sovereign state|republic in|kingdom in|continent|city in|capital|state of|province|month|year|calendar)\b", re.I)
+# what tends to make a fact worth stopping for, and what tends to make it dull
+HOOK = re.compile(r"\b(only|first|last|never|oldest|largest|smallest|longest|tallest|deepest|fastest|rarest|more than|longer than|older than|"
+                  r"secret|hidden|lost|discovered|mistaken|accidentally|survived|banned|invented|still|once|despite|without|instead)\b", re.I)
+DULL = re.compile(r"\b(was appointed|was elected|was named (?:as )?(?:a|an|the)|served as|committee|association|championship|season|municipality|"
+                  r"district|constituency|diocese|headmaster|chairman|president of the)\b", re.I)
 # left out of the automatic picks: grim subjects (readers are 14+) and sport, pop culture and party politics
 GRIM = re.compile(r"\b(murder|kill|rape|raped|sex|sexual|suicide|massacre|execut|porn|genocid|abus|assault|lynch|tortur|behead|stabb)", re.I)
 FLUFF = re.compile(r"\b(footballer|football|cricketer|cricket|baseball|basketball|hockey|wrestl|rugby|golfer|tennis|athlete|olympic|singer|rapper|album|"
@@ -123,7 +123,8 @@ def parse_wikipedia(data):
                         _clean(tfa["extract"], 260), title=_clean(title), source="Wikipedia (CC BY-SA)", url=url, page=_clean(title)))
     for ev in (d.get("onthisday") or [])[:8]:
         pages = ev.get("pages") or []
-        link = ((((pages[0] if pages else {}).get("content_urls") or {}).get("desktop") or {}).get("page")) or ""
+        specific = [p for p in pages if not GENERAL.search(p.get("description") or "")]   # not the country it happened in
+        link = ((((specific[0] if specific else {}).get("content_urls") or {}).get("desktop") or {}).get("page")) or ""
         if ev.get("text") and ev.get("year") and link.startswith("https://"):
             out.append(item("fact", "history", f"On this day in {ev['year']}: {_clean(ev['text'], 300)}",
                             source="Wikipedia (CC BY-SA)", url=link, key=ev["text"],
@@ -282,12 +283,11 @@ def add_pictures(items, out_dir):
     for it in items:   # a quote gets a portrait of the person who said it
         if it["type"] == "quote" and not it.get("page"):
             it["page"] = re.sub(r"^(Often attributed to|Attributed to|Paraphrase of) ", "", it["source"]).split(",")[0].split(";")[0]
-    spare = {p for pages in ILLUSTRATIONS.values() for p in pages}
-    new = sorted(({it["page"] for it in items if it.get("page")} | spare) - set(index))
+    new = sorted({it["page"] for it in items if it.get("page")} - set(index))
     online = not os.environ.get("SPARK_FEED_OFFLINE")
     if new and online:
         info = page_info(new)
-        pics = picture_info(sorted({name for _, name in info.values() if name}))
+        pics = picture_info(sorted({name for _, name in info.values() if name and not OFF_SUBJECT.search(name)}))
         for title, (desc, name) in info.items():
             index[title] = {"desc": desc, **pics.get(name, {})}
     t0, fails, added = time.time(), 0, 0
@@ -297,7 +297,7 @@ def add_pictures(items, out_dir):
     def picture(meta):
         """The picture's file name in the site, fetching it first if needed; "" if it is not to be had."""
         nonlocal fails, added
-        if not meta.get("thumb"):
+        if not meta.get("thumb") or OFF_SUBJECT.search(urllib.parse.unquote(meta["thumb"].rsplit("/", 1)[-1])):
             return ""
         name = _id(meta["thumb"]) + ".jpg"
         path = CACHE / name
@@ -314,8 +314,6 @@ def add_pictures(items, out_dir):
         used[name] = True
         return name
 
-    # illustrations first: there are few, and every item without its own picture leans on them
-    drawn = {p: picture(index.get(p, {})) for p in sorted(spare)}
     for it in items:
         meta = index.get(it.get("page", ""), {})
         if it["topic"] == "oddities":
@@ -325,11 +323,6 @@ def add_pictures(items, out_dir):
         name = picture(meta)
         if name:
             it["img"], it["credit"] = "img/" + name, meta["credit"]
-            continue
-        choice = [p for p in ILLUSTRATIONS.get(it["topic"], ()) if drawn.get(p)]
-        if choice:
-            p = choice[int(it["id"], 16) % len(choice)]
-            it["img"], it["credit"] = "img/" + drawn[p], f"Illustration: {p} \u00b7 {index[p]['credit']}"
     index_file.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
     for old in CACHE.glob("*.jpg"):
         if old.name not in used and time.time() - old.stat().st_mtime > 14 * 86400:
@@ -376,21 +369,65 @@ def live(now, budget=45):
     return out
 
 
+def score(it):
+    """How likely a post is to make somebody stop. Hand-picked and SparkNews items start ahead."""
+    text = (it.get("title", "") + " " + it.get("text", "")).strip()
+    n = 3.0 if it.get("ours") or it.get("picked") else 1.0
+    n += 2.0 if it.get("img") else 0
+    n += min(2, len(HOOK.findall(text)))                       # surprising wording
+    n += 1.0 if re.search(r"\d", text) else 0                  # something concrete
+    n += 1.0 if 60 <= len(text) <= 190 else -0.5 if len(text) > 240 else 0
+    n -= 2.0 * min(2, len(DULL.findall(text)))
+    n -= 0.5 * max(0, text.count(",") - 2)                     # tangled sentences
+    return n
+
+
+def _words(it):
+    return {w for w in re.findall(r"[a-z]{4,}", (it.get("title", "") + " " + it.get("text", "")).lower())
+            if w not in ("that", "with", "from", "this", "were", "have", "which", "their", "about", "know")}
+
+
+def distinct(pool):
+    """Drops posts that say nearly the same thing as a better one (pool: best first)."""
+    out, seen = [], []
+    for it in pool:
+        w = _words(it)
+        if not it.get("ours") and any(len(w & o) >= 4 and len(w & o) / len(w | o) > 0.5 for o in seen):
+            continue
+        seen.append(w)
+        out.append(it)
+    return out
+
+
 def curate(own, now, extra=None, out_dir=None):
-    """Mix everything into one daily order: no duplicates, and never long runs of one kind or topic."""
+    """1. gather  2. find pictures of each subject  3. score  4. drop repeats and the weakest  5. mix for variety."""
     pool, seen = [], set()
-    for it in own + (live(now) if extra is None else extra) + library():
+    hand = library()
+    for it in hand:
+        it["picked"] = True
+    for it in own + (live(now) if extra is None else extra) + hand:
         if it["id"] not in seen:
             seen.add(it["id"])
             pool.append(it)
-    random.Random(now.strftime("%Y-%m-%d")).shuffle(pool)
     if out_dir:
         add_pictures(pool, out_dir)
+    day = now.strftime("%Y-%m-%d")
+    # a little daily chance, so the order is not the same every day
+    pool.sort(key=lambda x: -(score(x) + int(_id(day, x["id"])[:4], 16) / 0xffff * 2))
+    before = len(pool)
+    pool = distinct(pool)
+    auto = [x for x in pool if x["source"].startswith("Wikipedia") and not x.get("picked")]
+    weakest = {x["id"] for x in auto[int(len(auto) * 0.7):]}     # the weakest third of the automatic picks stays out
+    pool = [x for x in pool if x["id"] not in weakest]
+    print(f"Discover: {len(pool)} of {before} posts kept, {sum(1 for x in pool if x.get('img'))} with a picture of their subject")
     for it in pool:
         it.pop("page", None)
+        it.pop("picked", None)
     out = []
     while pool:
-        last = out[-1] if out else None
-        pick = next((i for i, x in enumerate(pool[:40]) if not last or (x["type"] != last["type"] and x["topic"] != last["topic"])), 0)
+        recent = out[-2:]
+        pick = next((i for i, x in enumerate(pool[:30]) if all(x["topic"] != r["topic"] for r in recent)
+                     and (not recent or x["type"] != recent[-1]["type"] or x["type"] == "fact")
+                     and (len(recent) < 2 or bool(x.get("img")) or any(r.get("img") for r in recent))), 0)
         out.append(pool.pop(pick))
     return out

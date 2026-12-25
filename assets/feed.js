@@ -265,6 +265,18 @@
     b.replaceChildren(ico(on ? 'ig-save-fill' : 'ig-save'));
     b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Remove from saved' : 'Save');
   }
+  /* a post with no picture of its subject gets a designed card: a flat colour, the topic's sign and, when there is one, its big number */
+  function figure(t) {
+    var m = String(t || '').match(/\d[\d,.]*(?:\s?(?:%|per cent|million|billion|trillion|years|kilometres|km|metres|minutes|seconds|days|hearts)\b|%)?/);
+    return m && m[0].length <= 16 ? m[0].replace(/[,.]$/, '') : '';
+  }
+  function poster(it, words) {
+    var look = parseInt(String(it.id).slice(0, 2), 16) % 4 || 0, big = it.type === 'fact' ? figure(it.text) : '';
+    var mark = ico(it.topic); mark.className += ' fd-mark';
+    return h('div', { 'class': 'fd-board look' + look }, mark,
+      it.type === 'quote' ? h('span', { 'class': 'fd-big', 'aria-hidden': 'true', text: '\u201c' }) : big ? h('span', { 'class': 'fd-big', 'aria-hidden': 'true', text: big }) : null,
+      it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : words);
+  }
   function card(it) {
     var liked = h('button', { type: 'button', 'class': 'fd-act', 'data-act': 'like' });
     liked.likesEl = h('p', { 'class': 'fd-likes' });
@@ -279,7 +291,7 @@
     keep.classList.add('end'); paintSave(keep, it);
     var media = picture(it);
     var words = it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null;
-    var board = media ? null : h('div', { 'class': 'fd-board' }, it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : words);
+    var board = media ? null : poster(it, words);
     var inner = h('div', { 'class': 'fd-inner' }, liked.likesEl,
       media && it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
       media || it.title ? words : null,
@@ -428,7 +440,8 @@
       [slides[n + 1], byId[(order[at + 1] || { ids: [] }).ids[0]]].forEach(function (x) { if (x && x.img) new Image().src = x.img; });
       var name = s.topic === 'sparknews' ? conf.site : s.topic === 'readers' ? 'Readers' : s.topic;
       var media = picture(it);
-      var slide = h('div', { 'class': 'fd-slide ' + it.type + (media ? ' pic' : '') + ' in-' + (how || 'fade') }, media,
+      var deco = media ? null : ico(it.topic); if (deco) deco.className += ' fd-mark';
+      var slide = h('div', { 'class': 'fd-slide ' + it.type + (media ? ' pic' : ' look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0)) + ' in-' + (how || 'fade') }, media || deco,
         h('div', { 'class': 'fd-caption' },
           h('span', { 'class': 'fd-sticker' }, ico(it.topic), it.ours ? conf.site : KINDS[it.type]),
           it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
@@ -550,6 +563,7 @@
       if (mode === 'you') {
         Object.keys(state.taste).forEach(function (t) { w[t] = state.taste[t] / 4; });
         Object.keys(state.liked).forEach(function (k) { var t = state.liked[k].topic; w[t] = (w[t] || 0) + 3; });
+        Object.keys(state.saved).forEach(function (k) { var t = state.saved[k].topic; w[t] = (w[t] || 0) + 4; });
       }
       var old = {}; state.viewed.forEach(function (id) { old[id] = true; });
       pool = pool.map(function (i, n) { return [(n + 1) / (1 + Math.sqrt(w[i.topic] || 0)) + (old[i.id] || state.liked[i.id] ? 1e6 : 0), i]; })

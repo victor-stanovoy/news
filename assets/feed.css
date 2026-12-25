@@ -208,3 +208,16 @@ html,body.fdapp{height:100%;overflow:hidden}
 .ico-ig-save{--m:url(icons/ig-save.svg)}.ico-ig-save-fill{--m:url(icons/ig-save-fill.svg)}.ico-ig-plus{--m:url(icons/ig-plus.svg)}
 @media (max-width:360px){.fd-story .fd-round{width:40px}.fd-story .fd-reply{padding:0 12px;font-size:13px}}
 .fd-slide .fd-source{color:inherit}
+
+/* posters for posts without a picture: flat colours, no gradients */
+.fd-board{position:relative;isolation:isolate}
+.fd-board .fd-mark,.fd-slide .fd-mark{position:absolute;right:-9%;bottom:-9%;width:66%;height:66%;opacity:.09;pointer-events:none;z-index:-1}
+.fd-slide .fd-mark{z-index:0}
+.fd-big{display:block;font:800 clamp(52px,17vw,82px)/1 var(--serif);letter-spacing:-.03em;color:var(--accent);margin-bottom:12px;white-space:nowrap}
+.fd-board.look0,.fd-card.quote .fd-board.look0{background:var(--head);color:#fff}
+.fd-board.look1,.fd-card.quote .fd-board.look1{background:var(--accent);color:var(--on-accent,#fff)}
+.fd-board.look2,.fd-card.quote .fd-board.look2{background:var(--soft);color:var(--ink)}
+.fd-board.look3,.fd-card.quote .fd-board.look3{background:var(--bg);color:var(--ink);border:10px solid var(--head)}
+.look0 .fd-big{color:var(--spark)}.look1 .fd-big{color:inherit}
+.fd-slide.look0:not(.pic){background:var(--head)}.fd-slide.look1:not(.pic){background:#7a1029}
+.fd-slide.look2:not(.pic){background:#15133f}.fd-slide.look3:not(.pic){background:#0d2b2a}
