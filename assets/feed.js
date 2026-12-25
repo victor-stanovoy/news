@@ -8,7 +8,7 @@
   /* "spark-consent-" keys are the ones consent.js always lets through: the gate answer has to be remembered */
   var GATE = 'spark-consent-feed', STORE = 'sn-feed', GATE_VERSION = 2, PAGE = 8;
   var KINDS = { fact: 'Fact', quote: 'Quote', read: 'Worth reading' };
-  var stories = { day: '', topics: [] }, byId = {}, bar, chip, meter, watcher = null, tabBar, GOAL = 10;
+  var stories = { day: '', topics: [] }, byId = {}, bar, chip, meter, watcher = null, tabBar, fixes = [], GOAL = 10;
   var sb = null, user = null, me = null, staff = false, counts = {}, dbReady = false;
   var items = [], shown = [], drawn = 0, mode = 'all', topic = '', list, state;
 
@@ -31,7 +31,7 @@
   function load() {
     var v = null; try { v = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
     v = v && v.liked ? v : { liked: {} };
-    v.viewed = v.viewed || []; v.taste = v.taste || {}; v.story = v.story || {};
+    v.viewed = v.viewed || []; v.taste = v.taste || {}; v.story = v.story || {}; v.hidden = v.hidden || {}; v.nopic = v.nopic || {};
     return v;
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
@@ -136,6 +136,102 @@
     document.body.appendChild(d); d.showModal();
   }
 
+  /* ---------- suggestions: "this post is bad", "the picture doesn't match", ideas ---------- */
+  var REASONS = { pic: 'The picture doesn\u2019t match', wrong: 'It looks wrong', dull: 'Not interesting', offensive: 'Offensive or not suitable', broken: 'Link or text is broken', idea: 'I have a suggestion' };
+  function sheet(title, label) {
+    var d = h('dialog', { 'class': 'fd-sheet', 'aria-label': label || title },
+      h('header', {}, h('h2', { text: title }), h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Close', onclick: function () { d.close(); } }, ico('close'))));
+    d.addEventListener('close', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    document.body.appendChild(d); d.showModal();
+    return d;
+  }
+  /* what the reader reported changes on their own device straight away */
+  function fixHere(it, reason) {
+    if (reason === 'pic') state.nopic[it.id] = 1;
+    else if (reason === 'wrong' || reason === 'offensive' || reason === 'dull') state.hidden[it.id] = 1;
+    else return;
+    if (reason === 'dull') state.taste[it.topic] = Math.max(0, (state.taste[it.topic] || 0) - 3);
+    save();
+    [].forEach.call(document.querySelectorAll('[data-id="' + it.id + '"]'), function (el) {
+      if (reason === 'pic') { var m = el.querySelector('.fd-media'); if (m) m.remove(); el.classList.remove('pic'); }
+      else el.remove();
+    });
+    if (list.children.length < 3) more();
+  }
+  function suggest(it, closed) {
+    var d = sheet(it ? 'What should be better?' : 'Send us an idea');
+    if (closed) d.addEventListener('close', closed);
+    var reason = it ? '' : 'idea';
+    var note = h('textarea', { rows: 3, maxlength: 500, 'aria-label': 'Details', placeholder: it ? 'Anything to add? (optional)' : 'A topic, a fact, a quote, a source\u2026' });
+    var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Send', disabled: !reason });
+    var choices = !it ? null : h('div', { 'class': 'fd-reasons', role: 'group', 'aria-label': 'Reason' }, ...Object.keys(REASONS).map(function (k) {
+      return h('button', { type: 'button', 'class': 'fd-btn ghost', 'aria-pressed': 'false', text: REASONS[k], onclick: function (e) {
+        reason = k; send.disabled = false;
+        [].forEach.call(choices.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); });
+      } });
+    }));
+    d.appendChild(h('form', { 'class': 'fd-suggest', onsubmit: function (e) {
+      e.preventDefault();
+      var text = note.value.trim();
+      if (!reason || (!it && !text)) return toast('Please write your idea first.');
+      send.disabled = true;
+      var local = function () { d.close(); if (it) fixHere(it, reason); };
+      if (!dbReady) { local(); toast(it && reason !== 'broken' && reason !== 'idea' ? 'Changed on this device.' : 'Suggestions cannot be sent right now.'); return; }
+      q(sb.from('feed_feedback').insert({ item: it ? it.id : null, reason: reason, note: text, snippet: it ? (it.title || it.text || '').slice(0, 200) : '' }))
+        .then(function () { local(); toast('Thank you. An editor will look at it.'); })
+        .catch(function (err) { send.disabled = false; fail(err); });
+    } }, choices, note, h('p', { 'class': 'fd-hint', text: 'Sent without your name. Please leave out personal details.' }), send));
+  }
+  /* editors: the open suggestions, with a fix that reaches every reader */
+  function queue() {
+    var d = sheet('Reader suggestions'), box = h('div', { 'class': 'fd-clist' }); d.appendChild(box);
+    function refresh() {
+      q(sb.from('feed_feedback').select('id,item,reason,note,snippet').eq('handled', false).order('created_at').limit(100)).then(function (rows) {
+        box.replaceChildren();
+        if (!rows.length) box.appendChild(h('p', { 'class': 'fd-c', text: 'Nothing waiting.' }));
+        rows.forEach(function (r) {
+          var it = byId[r.item];
+          function act(label, action) { return h('button', { type: 'button', text: label, onclick: function () { q(sb.rpc('feed_act', { p_id: r.id, p_action: action })).then(function () { if (it && action !== 'dismiss') fixHere(it, action === 'hide' ? 'wrong' : 'pic'); refresh(); }).catch(fail); } }); }
+          box.appendChild(h('div', { 'class': 'fd-c' }, h('b', { text: REASONS[r.reason] || r.reason }),
+            r.item ? h('p', { text: it ? (it.title || it.text) : r.snippet }) : null, r.note ? h('p', { text: 'Note: ' + r.note }) : null,
+            r.item ? act('Remove post', 'hide') : null, r.item ? act('Remove picture', 'nopic') : null, act('Dismiss', 'dismiss')));
+        });
+      }).catch(fail);
+    }
+    refresh();
+  }
+
+  /* ---------- progress: a level for every topic you explore ---------- */
+  function progress() {
+    var d = sheet('Your progress'), box = h('div', { 'class': 'fd-clist' }), day = today(); d.appendChild(box);
+    box.appendChild(h('p', { 'class': 'fd-c', text: day.streak + '-day streak \u00b7 ' + day.count + ' discoveries today \u00b7 best quiz run ' + (day.best || 0) }));
+    items.map(function (i) { return i.topic; }).filter(function (t, i, a) { return a.indexOf(t) === i; })
+      .sort(function (a, b) { return (state.taste[b] || 0) - (state.taste[a] || 0); }).forEach(function (t) {
+        var n = state.taste[t] || 0;
+        box.appendChild(h('button', { type: 'button', 'class': 'fd-level', onclick: function () { d.close(); topic = t; render(); } }, ico(t),
+          h('span', {}, h('b', { text: t }), h('span', { 'class': 'fd-goal' }, h('b', { style: 'width:' + (n % 10) * 10 + '%' }))),
+          h('small', { text: 'Level ' + (Math.floor(n / 10) + 1) })));
+      });
+  }
+
+  /* one unread post from anywhere, shown next */
+  function surprise() {
+    var pool = items.filter(function (i) { return !state.hidden[i.id] && state.viewed.indexOf(i.id) < 0; });
+    if (!pool.length) return toast('You have seen everything for now.');
+    var it = pool[Math.floor(Math.random() * pool.length)], cards = list.children;
+    var el = card(it), at = Math.round(list.scrollTop / (list.clientHeight || 1));
+    list.insertBefore(el, cards[at + 1] || null);
+    el.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function celebrate() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var box = h('div', { 'class': 'fd-confetti', 'aria-hidden': 'true' });
+    for (var i = 0; i < 36; i++) box.appendChild(h('i', { style: 'left:' + (i * 2.8) + '%;animation-delay:' + (i % 7) * 0.08 + 's' }));
+    document.body.appendChild(box); setTimeout(function () { box.remove(); }, 2400);
+  }
+
   function share(it) {
     var text = (it.title ? it.title + '. ' : '') + it.text + (it.type === 'quote' ? ' (' + it.source + ')' : '');
     var url = it.url || location.href.split('#')[0];
@@ -160,7 +256,8 @@
     var mark = ico(it.topic); mark.className += ' fd-mark';
     var media = picture(it);
     var el = h('article', { 'class': 'fd-card ' + it.type + (media ? ' pic' : ''), 'data-id': it.id }, media || mark, inner,
-      h('div', { 'class': 'fd-acts' }, liked, talk, h('button', { type: 'button', 'class': 'fd-act', onclick: function () { share(it); } }, ico('share'), h('span', { text: 'Share' }))));
+      h('div', { 'class': 'fd-acts' }, liked, talk, h('button', { type: 'button', 'class': 'fd-act', onclick: function () { share(it); } }, ico('share'), h('span', { text: 'Share' })),
+        h('button', { type: 'button', 'class': 'fd-act', 'data-act': 'more', 'aria-label': 'Report a problem or suggest a change', onclick: function () { suggest(it); } }, ico('more'), h('span', { text: 'More' }))));
     el.addEventListener('dblclick', function (e) {
       if (e.target.closest('a, button')) return;
       if (!state.liked[it.id]) like(it, liked);
@@ -171,7 +268,7 @@
     return el;
   }
   function picture(it) {
-    if (!it.img || !/^(https:\/\/|\.\.\/images\/|img\/[0-9a-f]+\.jpg$)/.test(it.img)) return null;
+    if (!it.img || state.nopic[it.id] || !/^(https:\/\/|\.\.\/images\/|img\/[0-9a-f]+\.jpg$)/.test(it.img)) return null;
     var img = h('img', { src: it.img, alt: '', loading: 'lazy', decoding: 'async' });
     var fig = h('figure', { 'class': 'fd-media' }, img, it.credit ? h('figcaption', { text: it.credit }) : null);
     img.addEventListener('error', function () { fig.closest('.fd-card, .fd-slide').classList.remove('pic'); fig.remove(); });
@@ -191,7 +288,7 @@
     d.count += 1;
     if (d.count === 1) { d.streak = d.last === dayKey(-1) ? d.streak + 1 : 1; d.last = dayKey(0); }
     save(); paintDay();
-    if (d.count === GOAL) toast('Daily goal reached: ' + GOAL + ' discoveries.');
+    if (d.count === GOAL) { toast('Daily goal reached: ' + GOAL + ' discoveries.'); celebrate(); }
     if (d.count % 30 === 0) pause(d.count);
   }
   function dayKey(off) { var t = new Date(); t.setDate(t.getDate() + off); return t.toLocaleDateString('sv-SE'); }
@@ -232,10 +329,11 @@
     var buttons = opts.map(function (name) {
       return h('button', { type: 'button', 'class': 'fd-opt', text: name, onclick: function (e) {
         var d = today(), ok = name === right;
-        d.asked += 1; if (ok) d.right += 1; save(); paintDay();
+        d.asked += 1; if (ok) d.right += 1; d.run = ok ? (d.run || 0) + 1 : 0; d.best = Math.max(d.best || 0, d.run); save(); paintDay();
+        if (ok && d.run % 3 === 0) celebrate();
         buttons.forEach(function (b) { b.disabled = true; if (b.textContent === right) b.classList.add('right'); });
         if (!ok) e.currentTarget.classList.add('wrong');
-        note.textContent = (ok ? 'Correct. ' : 'Not this time. ') + it.source + '.';
+        note.textContent = (ok ? (d.run > 1 ? 'Correct, ' + d.run + ' in a row. ' : 'Correct. ') : 'Not this time. ') + it.source + '.';
       } });
     });
     return h('article', { 'class': 'fd-card quote fd-quiz' }, h('div', { 'class': 'fd-inner' },
@@ -260,6 +358,7 @@
     bar.replaceChildren.apply(bar, order.map(function (s) {
       var done = state.story[s.topic] === stories.day, name = s.topic === 'sparknews' ? conf.site : s.topic;
       var face = h('span', { 'class': 'fd-face' }, s.cover ? h('img', { src: s.cover, alt: '' }) : ico(s.topic === 'sparknews' ? 'spark' : s.topic));
+      if (s.cover) face.firstChild.addEventListener('error', function () { face.replaceChildren(ico(s.topic === 'sparknews' ? 'spark' : s.topic)); });
       return h('button', { type: 'button', 'class': 'fd-ring' + (done ? ' done' : ''), 'aria-label': name + ' story' + (done ? ', seen' : ''),
         onclick: function () { play(order, order.indexOf(s)); } }, face, h('small', { text: name }));
     }));
@@ -271,7 +370,7 @@
     function close() { d.close(); }
     function open(t) {
       at = t; n = 0;
-      slides = order[at].ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      slides = order[at].ids.map(function (id) { return byId[id]; }).filter(function (i) { return i && !state.hidden[i.id]; });
       show();
     }
     function step(k) {
@@ -309,6 +408,7 @@
         slide,
         h('div', { 'class': 'fd-acts' }, liked, talk,
           safe(it.url) ? h('a', { 'class': 'fd-act', href: it.url, target: '_blank', rel: 'noopener noreferrer', onclick: function () { paused = true; } }, ico('external'), h('span', { text: 'Read' })) : null,
+          h('button', { type: 'button', 'class': 'fd-act', onclick: function () { paused = true; suggest(it, function () { paused = false; }); } }, ico('more'), h('span', { text: 'More' })),
           h('button', { type: 'button', 'class': 'fd-act', onclick: function () {
             close();
             if (s.topic === 'sparknews') tabBar.querySelector('[data-mode=news]').click(); else { topic = s.topic; render(); }
@@ -341,6 +441,7 @@
   }
   function pick() {
     var pool = mode === 'liked' ? Object.keys(state.liked).map(function (k) { return state.liked[k]; }).reverse() : items.slice();
+    pool = pool.filter(function (i) { return !state.hidden[i.id]; });
     if (topic) pool = pool.filter(function (i) { return i.topic === topic; });
     if (mode === 'fact' || mode === 'quote' || mode === 'read') pool = pool.filter(function (i) { return i.type === mode; });
     if (mode === 'news') pool = pool.filter(function (i) { return i.ours; }).sort(function (a, b) { return a.rank - b.rank; });
@@ -361,11 +462,18 @@
     }
     return pool;
   }
+  function veil(el) {
+    var text = el.querySelector('.fd-text'); if (!text) return;
+    text.classList.add('fd-veil'); text.setAttribute('aria-hidden', 'true');
+    var b = h('button', { type: 'button', 'class': 'fd-go fd-reveal', text: 'Tap to reveal this one', onclick: function () { text.classList.remove('fd-veil'); text.removeAttribute('aria-hidden'); b.remove(); } });
+    text.after(b);
+  }
   function more() {
     var next = shown.slice(drawn, drawn + PAGE);
     next.forEach(function (it, i) {
       var n = drawn + i;
-      list.appendChild(card(it));
+      var el = card(it); list.appendChild(el);
+      if (it.type === 'fact' && n % 7 === 3) veil(el);
       if ((mode === 'all' || mode === 'you') && !topic && n % 9 === 5) { var z = quiz((n - 5) / 9); if (z) list.appendChild(z); }
     });
     drawn += next.length;
@@ -385,6 +493,7 @@
     else document.documentElement.requestFullscreen().catch(function () {});
   }
 
+  function tool(icon, label, fn) { return h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': label, title: label, onclick: fn }, ico(icon)); }
   function build() {
     var tabs = h('div', { 'class': 'fd-row', role: 'group', 'aria-label': 'Feeds' });
     [['all', 'Today\u2019s mix'], ['news', conf.site], ['you', 'For you'], ['fact', 'Facts'], ['quote', 'Quotes'], ['read', 'Reads'], ['talked', 'Talked about'], ['liked', 'Liked']].forEach(function (m) {
@@ -402,8 +511,10 @@
     list = h('main', { 'class': 'fd-list', tabindex: '0' });
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     root.replaceChildren(h('div', { 'class': 'fd' },
-      h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
-        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), bar, tabs, meter),
+      h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo, h('span', { 'class': 'fd-tools' },
+        tool('shuffle', 'Surprise me', surprise), tool('trophy', 'Your progress', progress), tool('bulb', 'Send an idea', function () { suggest(null); }),
+        staff && dbReady ? tool('flag', 'Reader suggestions', queue) : null,
+        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null)), bar, tabs, meter),
       chip, list));
     watch(); ringBar(); paintDay();
     render(); list.focus({ preventScroll: true });
@@ -424,6 +535,7 @@
     return q(sb.rpc('feed_counts')).then(function (rows) {
       dbReady = true;
       rows.forEach(function (r) { counts[r.item] = { likes: Number(r.likes), comments: Number(r.comments) }; });
+      sb.from('feed_overrides').select('item,action').limit(2000).then(function (r) { fixes = r.data || []; });
       return sb.auth.getSession().then(function (r) {
         user = r.data.session && r.data.session.user;
         if (!user) return;
@@ -437,7 +549,13 @@
     Promise.all([
       fetch('items.json?v=' + encodeURIComponent(conf.rev || '')).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
       Promise.race([connect(), wait])
-    ]).then(function (r) { items = r[0].items; stories = r[0].stories; items.forEach(function (i) { byId[i.id] = i; }); build(); })
+    ]).then(function (r) { items = r[0].items; stories = r[0].stories;
+      fixes.forEach(function (f) {
+        var i = items.findIndex(function (x) { return x.id === f.item; }); if (i < 0) return;
+        if (f.action === 'hide') items.splice(i, 1);
+        else { stories.topics.forEach(function (s) { if (s.cover === items[i].img) s.cover = ''; }); delete items[i].img; }
+      });
+      items.forEach(function (i) { byId[i.id] = i; }); build(); })
       .catch(function () { root.replaceChildren(h('p', { 'class': 'fd-empty' }, 'The feed could not be loaded. Please check your connection and reload.')); });
   });
 })();

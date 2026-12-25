@@ -38,6 +38,28 @@ html,body.fdapp{height:100%;overflow:hidden}
 .fd .fd-opt[disabled]{cursor:default;opacity:1}
 .fd-card.fd-quiz{grid-template-rows:minmax(0,1fr)}
 .fd-card.fd-quiz .fd-inner{grid-column:1/-1}
+.fd-tools{display:flex;gap:6px}
+.fd-reasons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fd .fd-btn,.fd-sheet .fd-btn{cursor:pointer}
+.fd-sheet .fd-reasons .fd-btn{font-weight:600;font-size:14px;padding:11px 8px}
+.fd-sheet .fd-reasons .fd-btn[aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff);border-color:var(--accent)}
+.fd-suggest{display:flex;flex-direction:column;gap:12px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
+.fd-suggest textarea{font:inherit;font-size:16px;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);resize:none}
+.fd-hint{margin:0;font-size:12px;color:var(--muted)}
+.fd-sheet .fd-level{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;text-align:left}
+.fd-level .ico{width:24px;height:24px;color:var(--accent)}
+.fd-level>span{flex:1;text-transform:capitalize}.fd-level>span>b{display:block;margin-bottom:5px}
+.fd-level .fd-goal{display:block;background:var(--line)}
+.fd-level .fd-goal b{display:block;height:4px;background:var(--accent)}
+.fd-veil{filter:blur(9px);user-select:none;-webkit-user-select:none}
+.fd .fd-reveal{border:0}
+.fd .fd-go.fd-reveal{color:var(--on-accent,#fff)}
+.fd-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:90}
+.fd-confetti i{position:absolute;top:-12px;width:9px;height:9px;background:var(--spark);animation:fd-fall 1.8s ease-in forwards}
+.fd-confetti i:nth-child(3n){background:var(--accent)}.fd-confetti i:nth-child(3n+1){background:var(--ink)}
+@keyframes fd-fall{to{transform:translateY(105dvh) rotate(540deg)}}
+@media (max-width:520px){.fd-logo small{display:none}.fd .fd-ib{width:34px;height:34px}.fd-tools{gap:4px}.fd .fd-act{min-width:62px}}
+@media (max-width:380px){.fd-bar{padding:8px;gap:6px}.fd-logo{font-size:18px}.fd-logo svg{display:none}.fd .fd-ib{width:30px;height:32px}.fd-tools{gap:3px}.fd .fd-act{min-width:0;flex:1}}
 .fd-media{margin:0;position:relative;min-height:0;overflow:hidden;background:var(--soft)}
 .fd-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .fd-media figcaption{position:absolute;right:0;bottom:0;max-width:100%;padding:2px 8px;font-size:10px;line-height:1.5;background:rgba(0,0,0,.66);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -140,4 +162,7 @@ html,body.fdapp{height:100%;overflow:hidden}
 .ico-language{--m:url(icons/language.svg)}.ico-technology{--m:url(icons/technology.svg)}.ico-economics{--m:url(icons/economics.svg)}.ico-art{--m:url(icons/art.svg)}.ico-literature{--m:url(icons/literature.svg)}
 .ico-share{--m:url(icons/share.svg)}.ico-expand{--m:url(icons/expand.svg)}
 .ico-spark{--m:url(icons/sparkle.svg)}
+.ico-shuffle{--m:url(icons/shuffle.svg)}.ico-trophy{--m:url(icons/trophy.svg)}.ico-bulb{--m:url(icons/fact.svg)}.ico-flag{--m:url(icons/report.svg)}.ico-more{--m:url(icons/dots.svg)}
 .ico-oddities{--m:url(icons/oddities.svg)}
+.fd-story .fd-acts{gap:6px}
+.fd-story .fd-act{flex:1;min-width:0;max-width:84px}
