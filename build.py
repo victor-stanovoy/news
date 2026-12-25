@@ -62,7 +62,7 @@ DEFAULT_CONFIG = {
     "site_name": "SparkNews™",
     "logo_left": "Spark",           # logo is drawn as  <spark icon> Spark News ™
     "logo_right": "News",
-    "tagline": "Independent news, analysis and features",
+    "tagline": "Inspire Greatness",
     "language": "en",
     "base_url": "",                 # e.g. https://victor-stanovoy.github.io/news  (used for social tags)
     "breaking_max_age_days": 7,     # breaking banner hides after this many days (0 = never hide)
@@ -1301,14 +1301,14 @@ def build_previews(site, out):
     _COVER_DEADLINE[0] = time.monotonic() + 75
     with ThreadPoolExecutor(8) as ex: list(ex.map(_fetch_cover, wanted))
     for path, fn, title, kicker, urls in jobs:
-        if make_preview(out / fn, title, kicker, urls, brand, "" if path != "index.html" else ""):
+        if make_preview(out / fn, title, kicker, urls, brand, "" if path == "index.html" else cfg["tagline"]):
             site.previews[path] = fn
     if make_preview(out / "og/site.jpg", cfg["tagline"], "", [], brand):
         site.previews["*"] = "og/site.jpg"
     n = 0
     for a in arts:                           # a story with no picture of its own gets a card with its headline
         if not site.img(a.image_raw, "") and n < 400:
-            if make_preview(out / f"og/a-{a.slug}.jpg", a.title, a.category, [], brand):
+            if make_preview(out / f"og/a-{a.slug}.jpg", a.title, a.category, [], brand, cfg["tagline"]):
                 site.previews[f"a/{a.slug}.html"] = f"og/a-{a.slug}.jpg"; n += 1
     print(f"Share previews: {len(site.previews)} pictures")
 
@@ -2099,13 +2099,15 @@ class Site:
                 li.append("<li><b>Live radio and TV.</b> Pressing play connects your browser to our streaming provider (LiveKit), which sees your IP address. If we play a YouTube video on air, YouTube&rsquo;s player (privacy-enhanced mode) also loads while you watch, and YouTube then sees your IP address.</li>")
                 if self.cfg["live"].get("banner"):
                     li.append("<li><b>Live banner.</b> While you read, your browser asks our database every 30 seconds whether a broadcast is on air, so we can show a &ldquo;We are live&rdquo; banner. The database sees your IP address; nothing is stored about you.</li>")
+            if db_settings(cfg)[0]:
+                li.append("<li><b>Visit statistics.</b> We count page views, visits, unique visitors and countries without cookies and without storing anything in your browser. For each page we keep the time, its address, the country, the type of device and the name of the site that linked to it. To tell visitors apart for one day, your IP address and browser type are turned into a scrambled code with a secret that changes daily and is then deleted; the IP address itself is not stored. The data stays in our own database (no advertising or analytics company receives it) and is deleted after about two years. You can switch this off under Cookie settings.</li>")
             li.append("<li><b>Articles.</b> Embedded videos (YouTube, privacy-enhanced mode) load only on pages that include one; the provider then sees your IP address. Share buttons contact the social network only when you click them.</li>")
         if self.research_on():
             li.append("<li><b>Research search (SparkSearch).</b> When you choose &ldquo;Research papers&rdquo; and confirm, your browser sends your search words directly to OpenAlex, Crossref, Semantic Scholar and Europe PMC, which see your IP address. We never see or store your searches. Saved papers stay in your own browser.</li>")
         if self.community_on():
             li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
         if self.feed_on():
-            li.append("<li><b>Discover.</b> Your age confirmation, the things you like, what you have already seen, your daily streak, quiz score and posts you have hidden are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link. Suggestions and anonymous posts you send are stored without your name and checked by our editors; an approved post is public. To have yours removed, report it or email us.</li>")
+            li.append("<li><b>Discover.</b> Your age confirmation, the things you like or save, what you have already seen, your daily streak, quiz score and posts you have hidden are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link. Suggestions and anonymous posts you send are stored without your name and checked by our editors; an approved post is public. To have yours removed, report it or email us.</li>")
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
@@ -2198,7 +2200,7 @@ class Site:
         url, key = db_settings(self.cfg)
         db = self.community_on()
         data = json.dumps({"url": url if db else "", "key": key if db else "", "community": db, "rev": BUILD_REV, "spark": SPARK_PATH,
-                           "site": self.cfg["site_name"], "left": self.cfg["logo_left"], "right": self.cfg["logo_right"],
+                           "site": self.cfg["site_name"], "slogan": self.cfg["tagline"], "left": self.cfg["logo_left"], "right": self.cfg["logo_right"],
                            "seasonal": self.cfg.get("seasonal_theme")}, ensure_ascii=False).replace("</", "<\\/")
         hd = self.head("Discover", "../", desc="Facts, quotes and reading recommendations for curious people, one full screen at a time.", path="feed/index.html")
         hd = hd.replace('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"', 1)
@@ -2211,6 +2213,18 @@ class Site:
                 f'<script type="application/json" id="feed-data">{data}</script>{supa}'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
+
+    def counted(self, html):
+        """Add the visit counter to every page that carries the cookie banner (so locked-down copies are never counted)."""
+        url, key = db_settings(self.cfg)
+        host = re.sub(r"^https?://(www\.)?|/.*$", "", self.cfg["base_url"])
+        m = re.search(r'<script src="([^"]*)assets/consent\.js', html)
+        if not (url and key and host and m):
+            return html
+        tag = (f'<script src="{m.group(1)}assets/stats.js?v={asset_ver("stats.js")}" data-u="{esc(url)}" data-k="{esc(key)}" '
+               f'data-host="{esc(host)}" defer></script>')
+        head, sep, tail = html.rpartition("</body>")
+        return head + tag + sep + tail if sep else html
 
     def community_promo(self, where, root):
         """The advertisement for the community app on the main pages. Controlled in the editor under Settings > Community promotion."""
@@ -2295,7 +2309,9 @@ class Site:
             tm = "<sup>™</sup>" if "™" in cfg["site_name"] else ""
             logo = (f'<a class="logo" href="{root}index.html" aria-label="{esc(cfg["site_name"])} home">'
                     f'<img class="spark" src="{root}assets/logo.png?v={asset_ver("logo.png")}" width="40" height="40" alt="">'
-                    f'<span><b>{esc(cfg["logo_left"])}</b>{esc(cfg["logo_right"])}{tm}</span></a>')
+                    f'<span><b>{esc(cfg["logo_left"])}</b>{esc(cfg["logo_right"])}{tm}'
+                    + (f'<small class="slogan">{esc(cfg["tagline"])}</small>' if cfg["tagline"] and len(cfg["tagline"]) <= 40 and not self.embed else "")
+                    + '</span></a>')
         else:
             logo = f'<a class="logo" href="{root}index.html">{esc(cfg["site_name"])}</a>'
         n = cfg["nav_max"]
@@ -2462,7 +2478,7 @@ class Site:
                         "email": "press@sparknews.cc" if base else None,
                         "contactPoint": {"@type": "ContactPoint", "contactType": "press", "email": "press@sparknews.cc"} if base else None,
                         "logo": (self.cfg["seo"].get("logo") or f"{base}/assets/logo.png") if base else None, "description": self.cfg["seo"].get("about") or self.cfg["tagline"],
-                        "sameAs": self.cfg["seo"].get("same_as") or None,
+                        "sameAs": self.cfg["seo"].get("same_as") or None, "slogan": self.cfg["tagline"],
                         "keywords": ", ".join(clean_keywords(self.cfg["seo"].get("keywords", ""), 500)) or None}
             kw["ld"] = {k: v for k, v in kw["ld"].items() if v}
             if base:
@@ -2644,7 +2660,12 @@ class Site:
             items = [a for a in c["items"] if a.slug not in shown and not a.quick][:4] or [a for a in c["items"] if not a.quick][:4] or c["items"][:4]
             blocks += (f'<section class="catband"><div class="wrap catblock"><h2 class="sec"><a href="c/{slug}.html">{esc(c["name"])} &rsaquo;</a></h2>'
                        f'<div class="grid4">{"".join(self.card(a, root, "s") for a in items)}</div></div></section>')
-        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + banner + top + widgets + lat + spotlight + blocks, root,
+        url, key = db_settings(cfg)
+        team = ""
+        if url and key and not self.embed and not self.locked():     # hidden until team.js has checked the signed-in role
+            team = (f'<div class="wrap teambar" id="team-bar" hidden><a href="editor/index.html">Editor panel &rarr;</a></div>'
+                    f'<script src="assets/team.js?v={asset_ver("team.js")}" data-u="{esc(url)}" data-k="{esc(key)}" defer></script>')
+        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + team + banner + top + widgets + lat + spotlight + blocks, root,
                          image=self.img(hero.image_raw, root), path="index.html")
 
     def category(self, slug, c):
@@ -3153,6 +3174,8 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
     def w(p, s):
         if not p.startswith("editor/") and p.endswith((".html", ".json", ".xml")):
             s = site.redact(s)
+        if p.endswith(".html") and not p.startswith("editor/"):
+            s = site.counted(s)
         (out / p).write_text(s, encoding="utf-8")
     ed = ROOT / "editor" / "index.html"
     if with_editor and ed.exists():
@@ -3161,7 +3184,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages", "doodles")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)

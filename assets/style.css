@@ -1204,3 +1204,12 @@ body.doodle-open{overflow:hidden}
 .doodle-banner-preview-frame{display:block;width:100%;height:190px;border:0;background:#111b35}
 @media(max-width:640px){.doodle-banner{margin:1rem auto 1.2rem;padding:0 .8rem}.doodle-banner-frame{height:180px;max-height:68vh;border-radius:10px}}
 @media(prefers-reduced-motion:reduce){.doodle-banner-frame{transition:none!important}}
+
+/* slogan under the masthead */
+.logo>span{display:inline-block}
+.logo .slogan{display:block;margin-top:5px;font:700 11px/1.2 var(--font);letter-spacing:.32em;text-transform:uppercase;text-align:center;color:var(--spark,#fe2c55);white-space:nowrap}
+@media (max-width:860px){.logo .slogan{text-align:left;font-size:9px;letter-spacing:.24em}}
+/* editor shortcut on the homepage, shown to editors only */
+.teambar{display:flex;justify-content:flex-end;padding-top:12px}
+.teambar[hidden]{display:none}
+.teambar a{background:var(--accent);color:#fff;font-weight:700;font-size:14px;padding:9px 16px}

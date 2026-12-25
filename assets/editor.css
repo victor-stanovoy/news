@@ -388,3 +388,26 @@ body.focusing{overflow:hidden}
 .seasonal-admin-card.selected .seasonal-admin-card-mark{color:var(--accent);font-weight:800}
 @media(max-width:850px){.seasonal-admin-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.seasonal-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.seasonal-admin-dates{grid-template-columns:1fr}}
+
+/* analytics */
+.st-picks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.st-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.st-card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--accent);padding:14px}
+.st-card b{display:block;font-size:30px;line-height:1.1}.st-card span{display:block;font-weight:700;font-size:13px}.st-card small{color:var(--muted);font-size:12px}
+.st-chart{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line)}
+.st-chart div{flex:1;min-width:0;height:100%;position:relative}
+.st-chart i{position:absolute;left:0;right:0;bottom:0}.st-chart .v{background:var(--accent);opacity:.28}.st-chart .u{background:var(--accent);left:18%;right:18%}
+.st-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 16px}
+.st-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.st-table th{font-size:11px;text-transform:uppercase;color:var(--muted);text-align:right;width:74px}.st-table th:first-child{width:auto}
+.st-table td{padding:6px 0;border-bottom:1px solid var(--line);text-align:right;font-size:14px}
+.st-table td:first-child{text-align:left;position:relative;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.st-table td i{position:absolute;left:0;top:4px;bottom:4px;background:var(--accent);opacity:.13}.st-table td span{position:relative;padding-left:4px}
+/* social posts */
+.social{max-width:1100px}
+.so-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.so-strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px;margin-bottom:8px;min-height:120px}
+.so-strip figure{margin:0;flex:none;width:min(300px,74vw);scroll-snap-align:start;display:grid;gap:6px}
+.so-strip img{width:100%;border:1px solid var(--line);display:block}
+.social textarea{width:100%}
