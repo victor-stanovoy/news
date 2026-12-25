@@ -142,6 +142,8 @@ Under the studio picture: a **Starting soon slate** (key 7) with your own title 
 
 **Discover** in the menu (`/feed/`) shows one fact, quote or reading recommendation per screen. It has its own feeds (today's mix, for you, facts, quotes, reads, talked about, liked), topic filters, likes, comments and an age and consent step on the first visit. It follows the site's light/dark looks and the seasonal theme.
 
+* **Reader posts:** "Post" sends an anonymous fact, quote or thought (text only, no links). Nothing shows until an editor presses Approve under "Review". Run `supabase/feed_posts.sql` after `feed_feedback.sql`; until the table exists, "Post" and the Readers tab stay hidden.
+* **Stories** are full screen: tap right or left for slides, swipe sideways for topics, swipe down to close, hold to pause, double tap to like.
 * **Suggestions:** "More" on any post reports a wrong picture, an error or a dull post, and the bulb sends an idea. Run `supabase/feed_feedback.sql` after `feed.sql`. Editors signed in to the community see a flag button with the queue; "Remove post" or "Remove picture" applies to every reader.
 * **SparkNews articles** are every fourth card, with their own tab and daily story. Every card has a picture; where an item has none of its own, a topic picture captioned "Illustration" is used.
 * **Daily habit:** a goal of 10 discoveries, a streak, "Who said it?" quiz cards, and a suggestion to take a break every 30 cards.
