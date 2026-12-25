@@ -8,7 +8,7 @@
   /* "spark-consent-" keys are the ones consent.js always lets through: the gate answer has to be remembered */
   var GATE = 'spark-consent-feed', STORE = 'sn-feed', GATE_VERSION = 2, PAGE = 8;
   var KINDS = { fact: 'Fact', quote: 'Quote', read: 'Worth reading' };
-  var stories = { day: '', topics: [] }, byId = {}, bar, chip, watcher = null;
+  var stories = { day: '', topics: [] }, byId = {}, bar, chip, meter, watcher = null, tabBar, GOAL = 10;
   var sb = null, user = null, me = null, staff = false, counts = {}, dbReady = false;
   var items = [], shown = [], drawn = 0, mode = 'all', topic = '', list, state;
 
@@ -151,12 +151,12 @@
     var talk = h('button', { type: 'button', 'class': 'fd-act', 'data-act': 'comment' }, ico('comment'), h('span', { text: String((counts[it.id] || {}).comments || 'Comment') }));
     talk.addEventListener('click', function () { comments(it, talk); });
     var inner = h('div', { 'class': 'fd-inner' },
-      h('div', { 'class': 'fd-kind' }, h('span', { 'class': 'fd-tile' }, ico(it.topic)), h('span', {}, h('b', { text: KINDS[it.type] }), h('small', { text: it.topic }))),
+      h('div', { 'class': 'fd-kind' }, h('span', { 'class': 'fd-tile' }, ico(it.topic)), h('span', {}, h('b', { text: it.ours ? conf.site : KINDS[it.type] }), h('small', { text: it.topic }))),
       it.type === 'read' ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
       it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null,
       h('p', { 'class': 'fd-source' }, it.type === 'quote' ? it.source : it.type === 'fact' && safe(it.url)
         ? h('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', text: 'Read more: ' + it.source }) : it.source),
-      it.type === 'read' && safe(it.url) ? h('a', { 'class': 'fd-go', href: it.url, target: it.url.charAt(0) === '.' ? '_self' : '_blank', rel: 'noopener noreferrer' }, ico('external'), 'Read it') : null);
+      it.type === 'read' && safe(it.url) ? h('a', { 'class': 'fd-go', href: it.url, target: it.url.charAt(0) === '.' ? '_self' : '_blank', rel: 'noopener noreferrer' }, ico('external'), it.ours ? 'Read the article' : 'Read it') : null);
     var mark = ico(it.topic); mark.className += ' fd-mark';
     var media = picture(it);
     var el = h('article', { 'class': 'fd-card ' + it.type + (media ? ' pic' : ''), 'data-id': it.id }, media || mark, inner,
@@ -171,7 +171,7 @@
     return el;
   }
   function picture(it) {
-    if (!it.img || !/^(https:\/\/|img\/[0-9a-f]+\.jpg$)/.test(it.img)) return null;
+    if (!it.img || !/^(https:\/\/|\.\.\/images\/|img\/[0-9a-f]+\.jpg$)/.test(it.img)) return null;
     var img = h('img', { src: it.img, alt: '', loading: 'lazy', decoding: 'async' });
     var fig = h('figure', { 'class': 'fd-media' }, img, it.credit ? h('figcaption', { text: it.credit }) : null);
     img.addEventListener('error', function () { fig.closest('.fd-card, .fd-slide').classList.remove('pic'); fig.remove(); });
@@ -187,8 +187,62 @@
     if (state.viewed.indexOf(it.id) >= 0) return;
     state.viewed.push(it.id); if (state.viewed.length > 1500) state.viewed.shift();
     state.taste[it.topic] = (state.taste[it.topic] || 0) + 1;
-    save();
+    var d = today();
+    d.count += 1;
+    if (d.count === 1) { d.streak = d.last === dayKey(-1) ? d.streak + 1 : 1; d.last = dayKey(0); }
+    save(); paintDay();
+    if (d.count === GOAL) toast('Daily goal reached: ' + GOAL + ' discoveries.');
+    if (d.count % 30 === 0) pause(d.count);
   }
+  function dayKey(off) { var t = new Date(); t.setDate(t.getDate() + off); return t.toLocaleDateString('sv-SE'); }
+  function today() {
+    var d = state.day || (state.day = { date: '', last: '', streak: 0, count: 0, right: 0, asked: 0 });
+    if (d.date !== dayKey(0)) { d.date = dayKey(0); d.count = 0; if (d.last !== dayKey(-1) && d.last !== d.date) d.streak = 0; }
+    return d;
+  }
+  function paintDay() {
+    var d = today();
+    meter.replaceChildren(
+      h('span', { text: d.streak > 1 ? d.streak + '-day streak' : 'Daily goal' }),
+      h('span', { 'class': 'fd-goal', role: 'progressbar', 'aria-label': 'Daily goal', 'aria-valuemin': '0', 'aria-valuemax': String(GOAL), 'aria-valuenow': String(Math.min(d.count, GOAL)) },
+        h('b', { style: 'width:' + Math.min(100, d.count / GOAL * 100) + '%' })),
+      h('span', { text: Math.min(d.count, GOAL) + '/' + GOAL + (d.asked ? ' \u00b7 quiz ' + d.right + '/' + d.asked : '') }));
+  }
+  /* a natural place to stop: said once every 30 new cards, never blocking */
+  function pause(n) {
+    var cards = list.children, at = Math.round(list.scrollTop / (list.clientHeight || 1));
+    var el = h('article', { 'class': 'fd-card fact' }, h('div', { 'class': 'fd-inner' },
+      h('h2', { 'class': 'fd-title', text: n + ' discoveries today' }),
+      h('p', { 'class': 'fd-text', text: 'That is a good haul. A break helps it stick.' }),
+      h('a', { 'class': 'fd-go', href: '../index.html', text: 'Back to the news' }),
+      h('p', { 'class': 'fd-source', text: 'Or swipe on to keep exploring.' })));
+    list.insertBefore(el, cards[at + 1] || null);
+  }
+
+  /* ---------- "Who said it?" cards ---------- */
+  function who(s) { return s.replace(/^(Often attributed to|Attributed to|Paraphrase of) /, '').split(/[,;]/)[0]; }
+  function quiz(n) {
+    var quotes = items.filter(function (i) { return i.type === 'quote'; });
+    var names = quotes.map(function (i) { return who(i.source); }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    if (names.length < 3) return null;
+    var day = Math.floor(Date.now() / 864e5), it = quotes[(day + n * 7) % quotes.length], right = who(it.source);
+    var wrong = names.filter(function (x) { return x !== right; }), at = (day + n * 3) % wrong.length;
+    var opts = [wrong[at], wrong[(at + 1) % wrong.length]]; opts.splice((day + n) % 3, 0, right);
+    var note = h('p', { 'class': 'fd-source', 'aria-live': 'polite', text: 'Pick one.' });
+    var buttons = opts.map(function (name) {
+      return h('button', { type: 'button', 'class': 'fd-opt', text: name, onclick: function (e) {
+        var d = today(), ok = name === right;
+        d.asked += 1; if (ok) d.right += 1; save(); paintDay();
+        buttons.forEach(function (b) { b.disabled = true; if (b.textContent === right) b.classList.add('right'); });
+        if (!ok) e.currentTarget.classList.add('wrong');
+        note.textContent = (ok ? 'Correct. ' : 'Not this time. ') + it.source + '.';
+      } });
+    });
+    return h('article', { 'class': 'fd-card quote fd-quiz' }, h('div', { 'class': 'fd-inner' },
+      h('div', { 'class': 'fd-kind' }, h('span', { 'class': 'fd-tile' }, ico('quote')), h('span', {}, h('b', { text: 'Who said it?' }), h('small', { text: 'Quick quiz' }))),
+      h('p', { 'class': 'fd-text', text: '\u201c' + it.text + '\u201d' }), h('div', { 'class': 'fd-opts' }, ...buttons), note));
+  }
+
   function watch() {
     if (!window.IntersectionObserver) return;
     var timers = new Map();
@@ -202,12 +256,12 @@
 
   /* ---------- stories: one per topic per day ---------- */
   function ringBar() {
-    var order = stories.topics.slice().sort(function (a, b) { return (state.story[a.topic] === stories.day) - (state.story[b.topic] === stories.day); });
+    var order = stories.topics.slice().sort(function (a, b) { return (state.story[a.topic] === stories.day) - (state.story[b.topic] === stories.day); });   /* unseen first */
     bar.replaceChildren.apply(bar, order.map(function (s) {
-      var done = state.story[s.topic] === stories.day;
-      var face = h('span', { 'class': 'fd-face' }, s.cover ? h('img', { src: s.cover, alt: '' }) : ico(s.topic));
-      return h('button', { type: 'button', 'class': 'fd-ring' + (done ? ' done' : ''), 'aria-label': s.topic + ' story' + (done ? ', seen' : ''),
-        onclick: function () { play(order, order.indexOf(s)); } }, face, h('small', { text: s.topic }));
+      var done = state.story[s.topic] === stories.day, name = s.topic === 'sparknews' ? conf.site : s.topic;
+      var face = h('span', { 'class': 'fd-face' }, s.cover ? h('img', { src: s.cover, alt: '' }) : ico(s.topic === 'sparknews' ? 'spark' : s.topic));
+      return h('button', { type: 'button', 'class': 'fd-ring' + (done ? ' done' : ''), 'aria-label': name + ' story' + (done ? ', seen' : ''),
+        onclick: function () { play(order, order.indexOf(s)); } }, face, h('small', { text: name }));
     }));
   }
   function play(order, at) {
@@ -248,14 +302,17 @@
       });
       slide.addEventListener('pointercancel', function () { held = 0; });
       d.replaceChildren(bars,
-        h('header', {}, h('span', { 'class': 'fd-tile' }, ico(s.topic)), h('span', {}, h('b', { text: s.topic }), h('small', { text: 'Today \u00b7 ' + (n + 1) + ' of ' + slides.length })),
+        h('header', {}, h('span', { 'class': 'fd-tile' }, ico(s.topic === 'sparknews' ? 'spark' : s.topic)), h('span', {}, h('b', { text: s.topic === 'sparknews' ? conf.site : s.topic }), h('small', { text: 'Today \u00b7 ' + (n + 1) + ' of ' + slides.length })),
           h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Previous', onclick: function () { step(-1); } }, ico('prev')),
           h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Next', onclick: function () { step(1); } }, ico('next')),
           h('button', { type: 'button', 'class': 'fd-x', 'aria-label': 'Close', onclick: close }, ico('close'))),
         slide,
         h('div', { 'class': 'fd-acts' }, liked, talk,
           safe(it.url) ? h('a', { 'class': 'fd-act', href: it.url, target: '_blank', rel: 'noopener noreferrer', onclick: function () { paused = true; } }, ico('external'), h('span', { text: 'Read' })) : null,
-          h('button', { type: 'button', 'class': 'fd-act', onclick: function () { topic = s.topic; close(); render(); } }, ico(s.topic), h('span', { text: 'See all' }))));
+          h('button', { type: 'button', 'class': 'fd-act', onclick: function () {
+            close();
+            if (s.topic === 'sparknews') tabBar.querySelector('[data-mode=news]').click(); else { topic = s.topic; render(); }
+          } }, ico(s.topic === 'sparknews' ? 'spark' : s.topic), h('span', { text: 'See all' }))));
     }
     d.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
@@ -273,10 +330,20 @@
   }
 
   /* ---------- the curated feeds ---------- */
+  /* every fourth card is one of the site's own articles: unread ones first, newest first */
+  function weave(pool, old) {
+    var ours = pool.filter(function (i) { return i.ours; }), rest = pool.filter(function (i) { return !i.ours; }), out = [];
+    ours.sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.rank - b.rank); });
+    while (ours.length || rest.length) {
+      if (ours.length && (out.length % 4 === 0 || !rest.length)) out.push(ours.shift()); else out.push(rest.shift());
+    }
+    return out;
+  }
   function pick() {
     var pool = mode === 'liked' ? Object.keys(state.liked).map(function (k) { return state.liked[k]; }).reverse() : items.slice();
     if (topic) pool = pool.filter(function (i) { return i.topic === topic; });
     if (mode === 'fact' || mode === 'quote' || mode === 'read') pool = pool.filter(function (i) { return i.type === mode; });
+    if (mode === 'news') pool = pool.filter(function (i) { return i.ours; }).sort(function (a, b) { return a.rank - b.rank; });
     if (mode === 'talked') {
       var score = function (i) { var c = counts[i.id]; return c ? c.likes + 2 * c.comments : 0; };
       pool = pool.filter(score).sort(function (a, b) { return score(b) - score(a); });
@@ -290,12 +357,17 @@
       var old = {}; state.viewed.forEach(function (id) { old[id] = true; });
       pool = pool.map(function (i, n) { return [(n + 1) / (1 + Math.sqrt(w[i.topic] || 0)) + (old[i.id] || state.liked[i.id] ? 1e6 : 0), i]; })
         .sort(function (a, b) { return a[0] - b[0]; }).map(function (p) { return p[1]; });
+      pool = weave(pool, old);
     }
     return pool;
   }
   function more() {
     var next = shown.slice(drawn, drawn + PAGE);
-    next.forEach(function (it) { list.appendChild(card(it)); });
+    next.forEach(function (it, i) {
+      var n = drawn + i;
+      list.appendChild(card(it));
+      if ((mode === 'all' || mode === 'you') && !topic && n % 9 === 5) { var z = quiz((n - 5) / 9); if (z) list.appendChild(z); }
+    });
     drawn += next.length;
   }
   function render() {
@@ -315,11 +387,12 @@
 
   function build() {
     var tabs = h('div', { 'class': 'fd-row', role: 'group', 'aria-label': 'Feeds' });
-    [['all', 'Today\u2019s mix'], ['you', 'For you'], ['fact', 'Facts'], ['quote', 'Quotes'], ['read', 'Reads'], ['talked', 'Talked about'], ['liked', 'Liked']].forEach(function (m) {
-      tabs.appendChild(h('button', { type: 'button', 'class': 'fd-tab', 'aria-pressed': String(m[0] === mode), text: m[1], onclick: function (e) {
+    [['all', 'Today\u2019s mix'], ['news', conf.site], ['you', 'For you'], ['fact', 'Facts'], ['quote', 'Quotes'], ['read', 'Reads'], ['talked', 'Talked about'], ['liked', 'Liked']].forEach(function (m) {
+      tabs.appendChild(h('button', { type: 'button', 'class': 'fd-tab', 'data-mode': m[0], 'aria-pressed': String(m[0] === mode), text: m[1], onclick: function (e) {
         mode = m[0]; [].forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); render();
       } }));
     });
+    tabBar = tabs; meter = h('div', { 'class': 'fd-day' });
     bar = h('div', { 'class': 'fd-row fd-rings', role: 'group', 'aria-label': 'Stories' });
     chip = h('button', { type: 'button', 'class': 'fd-chip', 'aria-label': 'Show all topics', hidden: true, onclick: function () { topic = ''; render(); } });
     var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Back to ' + conf.site });
@@ -330,9 +403,9 @@
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     root.replaceChildren(h('div', { 'class': 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
-        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), bar, tabs),
+        document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), bar, tabs, meter),
       chip, list));
-    watch(); ringBar();
+    watch(); ringBar(); paintDay();
     render(); list.focus({ preventScroll: true });
   }
 

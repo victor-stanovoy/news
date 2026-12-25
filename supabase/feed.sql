@@ -19,6 +19,7 @@ create table if not exists public.feed_comments (
   created_at timestamptz not null default now()
 );
 create index if not exists feed_comments_item on public.feed_comments (item, created_at);
+create index if not exists feed_comments_author on public.feed_comments (author_id, created_at);
 
 create table if not exists public.feed_reports (
   reporter_id uuid not null references public.community_profiles (user_id) on delete cascade,
@@ -26,6 +27,7 @@ create table if not exists public.feed_reports (
   created_at  timestamptz not null default now(),
   primary key (reporter_id, comment_id)
 );
+create index if not exists feed_reports_comment on public.feed_reports (comment_id);
 
 create or replace function public.feed_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -41,6 +43,7 @@ begin
   new.created_at := now();
   return new;
 end $$;
+revoke all on function public.feed_guard() from public, anon, authenticated;
 drop trigger if exists feed_guard on public.feed_comments;
 create trigger feed_guard before insert on public.feed_comments for each row execute function public.feed_guard();
 drop trigger if exists feed_guard on public.feed_likes;
@@ -94,6 +97,6 @@ begin
   delete from public.feed_reports where comment_id = p_id;
 end $$;
 
-revoke all on function public.feed_counts(), public.feed_moderate(uuid, boolean) from public;
+revoke all on function public.feed_counts(), public.feed_moderate(uuid, boolean) from public, anon;
 grant execute on function public.feed_counts() to anon, authenticated;
 grant execute on function public.feed_moderate(uuid, boolean) to authenticated;

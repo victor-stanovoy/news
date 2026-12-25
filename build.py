@@ -2105,7 +2105,7 @@ class Site:
         if self.community_on():
             li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
         if self.feed_on():
-            li.append("<li><b>Discover.</b> Your age confirmation, the things you like and what you have already seen are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link.</li>")
+            li.append("<li><b>Discover.</b> Your age confirmation, the things you like, what you have already seen, your daily streak and quiz score are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link.</li>")
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
@@ -2180,11 +2180,16 @@ class Site:
         return bool((self.cfg.get("feed") or {}).get("enabled")) and not self.embed and not self.locked()
 
     def feed_data(self, out_dir):
-        own = [feed.item("read", feed.topic_of(a.category + " " + a.title), feed._clean(a.excerpt, 200), title=a.title,
-                         source=f"{MAIN_NAME} \u00b7 {a.category}", url=f"../a/{a.slug}.html",
-                         img=a.image_raw if str(a.image_raw or "").startswith("https://") else "",
-                         credit=image_credit(a.image_raw, self.cfg["site_name"], self.cfg.get("base_url", "")) if a.image_raw else "")
-               for a in [a for a in self.arts if not a.is_embed and not a.quick][:12]]
+        own = []
+        newest = sorted((a for a in self.arts if not a.is_embed), key=lambda a: a.date, reverse=True)
+        for rank, a in enumerate(newest[:40]):
+            src = self.img(a.image_raw, "../")
+            if src.startswith("data:"):   # pictures pasted into the data would bloat the feed
+                src = ""
+            it = feed.item("read", feed.topic_of(a.category + " " + a.title), feed._clean(a.excerpt, 200), title=a.title,
+                           source=f"{MAIN_NAME} \u00b7 {a.category}", url=f"../a/{a.slug}.html", img=src,
+                           credit=image_credit(a.image_raw, self.cfg["site_name"], self.cfg.get("base_url", "")) if src else "")
+            own.append(dict(it, ours=True, rank=rank))
         items = feed.curate(own, self.now, out_dir=out_dir)
         return {"items": items, "stories": feed.stories(items, self.now)}
 

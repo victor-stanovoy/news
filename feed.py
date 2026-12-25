@@ -27,6 +27,16 @@ CACHE = ROOT / "data" / "feed-cache"   # pictures and their credits, kept betwee
 WIKI = "https://en.wikipedia.org/w/api.php?"
 PICTURE_BUDGET = 150     # seconds spent fetching new pictures in one build; the rest follow next hour
 MAX_DYK = 220
+# pictures for items that have none of their own; captioned "Illustration" so nobody takes them for the subject
+ILLUSTRATIONS = {
+    "space": ("Orion Nebula", "Saturn", "Andromeda Galaxy"), "science": ("Snowflake", "Aurora", "Crystal"),
+    "nature": ("Monarch butterfly", "Giant sequoia", "Coral reef"), "history": ("Colosseum", "Petra", "Machu Picchu"),
+    "philosophy": ("The School of Athens", "The Thinker", "Parthenon"), "maths": ("Mandelbrot set", "Abacus", "Nautilus"),
+    "mind": ("Neuron", "Human brain", "Labyrinth"), "language": ("Rosetta Stone", "Cuneiform", "Book of Kells"),
+    "technology": ("Astrolabe", "Difference engine", "Lighthouse"), "economics": ("Coin", "Silk Road", "Amsterdam"),
+    "art": ("The Starry Night", "The Great Wave off Kanagawa", "Alhambra"), "literature": ("Library", "Printing press", "Manuscript"),
+    "oddities": ("Cabinet of curiosities", "Kaleidoscope", "Compass"),
+}
 # left out of the automatic picks: grim subjects (readers are 14+) and sport, pop culture and party politics
 GRIM = re.compile(r"\b(murder|kill|rape|raped|sex|sexual|suicide|massacre|execut|porn|genocid|abus|assault|lynch|tortur|behead|stabb)", re.I)
 FLUFF = re.compile(r"\b(footballer|football|cricketer|cricket|baseball|basketball|hockey|wrestl|rugby|golfer|tennis|athlete|olympic|singer|rapper|album|"
@@ -130,7 +140,7 @@ TOPICS = (  # first match wins; word beginnings
     ("economics", "econom|currency|coin|bank|merchant|trade\\b|company|businessman|businesswoman"),
     ("literature", "novel|poem|poet|writer|author|book|play\\b|playwright|manuscript|journalist"),
     ("art", "paint|sculpt|composer|artist|architect|building|museum|opera|photograph|film|theatre|designer|symphony"),
-    ("science", "physic|chemi|scientist|element|mineral|biolog|medic|disease|surgeon|geolog|botanist|zoolog|research|laboratory"),
+    ("science", "physic|chemi|scien|element|mineral|biolog|medic|disease|surgeon|geolog|botanist|zoolog|research|laboratory"),
     ("technology", "software|computer|engine|locomotive|aircraft|ship\\b|bridge|inventor|telephone|radio|railway|canal|machine|technolog"),
     ("history", "centur|war\\b|ancient|medieval|king\\b|queen|emperor|historian|archaeolog|battle|dynasty|empire|castle|church|temple|historic|roman|kingdom|\\d{3,4}"),
 )
@@ -138,6 +148,9 @@ TOPICS = (  # first match wins; word beginnings
 
 def topic_of(description, default="history"):
     d = description.lower()
+    first = d.split(" ", 1)[0]
+    if any(first == t for t, _ in TOPICS):   # an article's own section says it best
+        return first
     for topic, words in TOPICS:
         if re.search(r"\b(?:" + words + ")", d):
             return topic
@@ -148,19 +161,25 @@ class _Hooks(HTMLParser):
     """The "... that X?" lines of Wikipedia's Did you know archive, each with the article it links in bold."""
     def __init__(self):
         super().__init__()
-        self.out, self.text, self.page, self.bold = [], None, "", 0
+        self.out, self.text, self.page, self.bold, self.last = [], None, "", 0, ""
 
     def handle_starttag(self, tag, attrs):
         if tag == "li":
-            self.text, self.page, self.bold = [], "", 0
+            self.text, self.page, self.bold, self.last = [], "", 0, ""
         elif tag == "b":
             self.bold += 1
-        elif tag == "a" and self.bold and not self.page:
+            self.page = self.page or self.last   # bold written inside the link
+        elif tag == "a" and not self.page:
+            self.last = ""
             href = dict(attrs).get("href") or ""
             if href.startswith("/wiki/") and ":" not in href[6:8]:
-                self.page = urllib.parse.unquote(href[6:]).split("#")[0]
+                self.last = urllib.parse.unquote(href[6:]).split("#")[0]
+                if self.bold:
+                    self.page = self.last
 
     def handle_endtag(self, tag):
+        if tag == "a":
+            self.last = ""
         if tag == "b" and self.bold:
             self.bold -= 1
         elif tag == "li" and self.text is not None:
@@ -193,8 +212,12 @@ def _api(**params):
 
 
 def did_you_know():
-    d = _api(action="parse", page="Wikipedia:Recent additions", prop="text")
-    return parse_hooks(d["parse"]["text"])[:MAX_DYK]   # the newest come first
+    d = _api(action="parse", page="Wikipedia:Recent additions", prop="text", redirects="1")
+    text = d["parse"]["text"]
+    out = parse_hooks(text)[:MAX_DYK]   # the newest come first
+    if not out:   # say what came back, so the build log shows why
+        print(f"Discover: no hooks in {len(text)} characters ({text.count('<li')} list items): {_clean(text, 300)}")
+    return out
 
 
 def page_info(titles):
@@ -256,7 +279,11 @@ def add_pictures(items, out_dir):
         index = json.loads(index_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         index = {}
-    new = sorted({it["page"] for it in items if it.get("page") and it["page"] not in index})
+    for it in items:   # a quote gets a portrait of the person who said it
+        if it["type"] == "quote" and not it.get("page"):
+            it["page"] = re.sub(r"^(Often attributed to|Attributed to|Paraphrase of) ", "", it["source"]).split(",")[0].split(";")[0]
+    spare = {p for pages in ILLUSTRATIONS.values() for p in pages}
+    new = sorted(({it["page"] for it in items if it.get("page")} | spare) - set(index))
     online = not os.environ.get("SPARK_FEED_OFFLINE")
     if new and online:
         info = page_info(new)
@@ -266,14 +293,12 @@ def add_pictures(items, out_dir):
     t0, fails, added = time.time(), 0, 0
     out_dir.mkdir(parents=True, exist_ok=True)
     used = {}
-    for it in items:
-        meta = index.get(it.get("page", ""))
-        if not meta:
-            continue
-        if it["topic"] == "oddities":
-            it["topic"] = topic_of(meta.get("desc", ""), "oddities")
+
+    def picture(meta):
+        """The picture's file name in the site, fetching it first if needed; "" if it is not to be had."""
+        nonlocal fails, added
         if not meta.get("thumb"):
-            continue
+            return ""
         name = _id(meta["thumb"]) + ".jpg"
         path = CACHE / name
         if not path.exists() and online and fails < 8 and time.time() - t0 < PICTURE_BUDGET:
@@ -283,9 +308,28 @@ def add_pictures(items, out_dir):
                 time.sleep(0.1)   # go easy on Wikimedia
             except Exception:
                 fails += 1
-        if path.exists():
-            (out_dir / name).write_bytes(path.read_bytes())
-            it["img"], it["credit"], used[name] = "img/" + name, meta["credit"], True
+        if not path.exists():
+            return ""
+        (out_dir / name).write_bytes(path.read_bytes())
+        used[name] = True
+        return name
+
+    # illustrations first: there are few, and every item without its own picture leans on them
+    drawn = {p: picture(index.get(p, {})) for p in sorted(spare)}
+    for it in items:
+        meta = index.get(it.get("page", ""), {})
+        if it["topic"] == "oddities":
+            it["topic"] = topic_of(meta.get("desc", ""), "oddities")
+        if it.get("img"):
+            continue
+        name = picture(meta)
+        if name:
+            it["img"], it["credit"] = "img/" + name, meta["credit"]
+            continue
+        choice = [p for p in ILLUSTRATIONS.get(it["topic"], ()) if drawn.get(p)]
+        if choice:
+            p = choice[int(it["id"], 16) % len(choice)]
+            it["img"], it["credit"] = "img/" + drawn[p], f"Illustration: {p} \u00b7 {index[p]['credit']}"
     index_file.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
     for old in CACHE.glob("*.jpg"):
         if old.name not in used and time.time() - old.stat().st_mtime > 14 * 86400:
@@ -298,12 +342,16 @@ def stories(items, now, size=6):
     day, by_topic = now.strftime("%Y-%m-%d"), {}
     for it in items:
         by_topic.setdefault(it["topic"], []).append(it)
-    out = []
+    out, news = [], [x for x in items if x.get("ours")]
+    news.sort(key=lambda x: x.get("rank", 0))
     for topic, pool in sorted(by_topic.items()):
         pool = sorted(pool, key=lambda x: (not x.get("img"), _id(day, x["id"])))[:size]
         out.append({"topic": topic, "ids": [x["id"] for x in pool],
                     "cover": next((x["img"] for x in pool if x.get("img")), "")})
     random.Random(day).shuffle(out)
+    if news:   # SparkNews' own story always comes first: the newest articles
+        out.insert(0, {"topic": "sparknews", "ids": [x["id"] for x in news[:size]],
+                       "cover": next((x["img"] for x in news if x.get("img")), "")})
     return {"day": day, "topics": out}
 
 

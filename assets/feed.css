@@ -28,6 +28,16 @@ html,body.fdapp{height:100%;overflow:hidden}
 .fd .fd-chip{align-self:flex-start;flex:none;margin:8px 12px;background:var(--head);border-color:var(--head)}
 .fd .fd-chip[hidden]{display:none}
 
+.fd-day{display:flex;align-items:center;gap:10px;padding:5px 14px 7px;font-size:12px;border-top:1px solid rgba(255,255,255,.12);white-space:nowrap}
+.fd-goal{flex:1;height:4px;background:rgba(255,255,255,.22)}
+.fd-goal b{display:block;height:100%;background:var(--spark);transition:width .4s}
+.fd-opts{display:flex;flex-direction:column;gap:9px;margin-top:22px}
+.fd .fd-opt{text-align:left;padding:13px 16px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:600}
+.fd .fd-opt.right{background:#fff;color:var(--head);border-color:#fff}
+.fd .fd-opt.wrong{background:var(--accent);border-color:var(--accent)}
+.fd .fd-opt[disabled]{cursor:default;opacity:1}
+.fd-card.fd-quiz{grid-template-rows:minmax(0,1fr)}
+.fd-card.fd-quiz .fd-inner{grid-column:1/-1}
 .fd-media{margin:0;position:relative;min-height:0;overflow:hidden;background:var(--soft)}
 .fd-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .fd-media figcaption{position:absolute;right:0;bottom:0;max-width:100%;padding:2px 8px;font-size:10px;line-height:1.5;background:rgba(0,0,0,.66);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -129,4 +139,5 @@ html,body.fdapp{height:100%;overflow:hidden}
 .ico-nature{--m:url(icons/nature.svg)}.ico-history{--m:url(icons/history.svg)}.ico-philosophy{--m:url(icons/philosophy.svg)}.ico-maths{--m:url(icons/maths.svg)}.ico-mind{--m:url(icons/mind.svg)}
 .ico-language{--m:url(icons/language.svg)}.ico-technology{--m:url(icons/technology.svg)}.ico-economics{--m:url(icons/economics.svg)}.ico-art{--m:url(icons/art.svg)}.ico-literature{--m:url(icons/literature.svg)}
 .ico-share{--m:url(icons/share.svg)}.ico-expand{--m:url(icons/expand.svg)}
+.ico-spark{--m:url(icons/sparkle.svg)}
 .ico-oddities{--m:url(icons/oddities.svg)}
