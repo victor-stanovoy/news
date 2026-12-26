@@ -127,7 +127,7 @@ body.cmapp{background:var(--bg)}
 .cm-back{font-size:30px;line-height:1;padding:0 8px 4px 0;color:var(--muted)}
 .cm-back:hover{color:var(--ink)}
 .cm-brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:800;letter-spacing:-.4px}
-.cm-logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--spark),#8d0f2c);color:#fff;font-size:16px}
+.cm-logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--spark);color:#fff;font-size:16px}
 .cm-h{font-size:28px;margin:22px 0 14px}
 .cm-nav{display:none}
 @media (max-width:720px){
@@ -221,3 +221,8 @@ body.cmapp{background:var(--bg)}
 .cm-nav a.on{color:var(--accent)}
 .cmapp .cm{padding-bottom:96px}
 @media (max-width:400px){.cm-brand{font-size:17px;gap:6px}.cm-top>.cm-row .btn{padding-left:8px;padding-right:8px;font-size:13px}}
+/* the same dark top bar as the feed, edge to edge */
+.cmapp .cm-top{background:var(--head);color:#fff;border:0;margin:0 calc(50% - 50vw) 8px;padding:10px max(14px,calc(50vw - 346px))}
+.cmapp .cm-top .cm-back,.cmapp .cm-top .cm-brand{color:#fff}
+.cmapp .cm-top .cm-back{background:transparent}
+:root[data-season] .cmapp .cm-top{border-bottom:3px solid var(--season-accent)}

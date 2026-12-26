@@ -463,7 +463,7 @@
       h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
       h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
 
-    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['analytics', 'Analytics', '#/analytics'], ['social', 'Social posts', '#/social'], ['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['doodles', 'Doodles', '#/doodles'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
+    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['moderation', 'Moderation', '#/moderation'], ['analytics', 'Analytics', '#/analytics'], ['social', 'Social posts', '#/social'], ['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['doodles', 'Doodles', '#/doodles'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
     tabsEl = h('nav', { class: 'tabs', 'aria-label': 'Workspaces' }, windows.map(function (w) {
       return h('button', { class: 'tab', type: 'button', 'data-v': w[0], onclick: function () { guard(function () { if (location.hash === w[2] || (w[0] === 'articles' && !location.hash)) route(); else location.hash = w[2]; }); } },
         w[1], w[0] === 'radio' || w[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null);
@@ -682,6 +682,17 @@
       loadScript('../assets/series-editor.js?v=' + ((cfg.ver || {}).series || '')).then(function () {
         if (view !== 'series') return;
         stage.replaceChildren(window.SparkSeries.mount({ h: h, field: field, toast: toast, sb: sb, errText: errText }));
+      }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
+      return;
+    }
+    if (location.hash === '#/moderation') {
+      if (!canPublish()) { location.hash = ''; return; }
+      if (dashCleanup) { dashCleanup(); dashCleanup = null; }
+      current = null; dirty = false; view = 'moderation';
+      stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
+      loadScript('../assets/moderation-editor.js?v=' + ((cfg.ver || {}).moderation || '')).then(function () {
+        if (view !== 'moderation') return;
+        stage.replaceChildren(window.SparkModeration.mount({ h: h, toast: toast, sb: sb, errText: errText, role: me.role }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }

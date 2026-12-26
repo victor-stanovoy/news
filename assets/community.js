@@ -4,6 +4,13 @@
   'use strict';
   var root = document.getElementById('community-app'); if (!root) return;
   var conf = {}; try { conf = JSON.parse(document.getElementById('community-data').textContent); } catch (e) {}
+  /* the same seasonal look as the feed */
+  (function () {
+    var c = conf.seasonal;
+    if (!c || c.enabled !== true || !c.theme || c.theme === 'off' || !c.start || !c.end) return;
+    var today = new Date().toLocaleDateString('sv-SE');
+    if (today >= c.start && today <= c.end) document.documentElement.dataset.season = c.theme;
+  })();
   if (!window.supabase || !conf.url) { root.textContent = 'The community is not available right now.'; return; }
   var sb = window.supabase.createClient(conf.url, conf.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   var user = null, me = null, role = null, turn = 0, leave = null;
@@ -605,6 +612,7 @@
         box.replaceChildren(rows.length ? postList(posts().in('id', rows.map(function (r) { return r.target; })).order('published_at', { ascending: false }), 'Nothing saved.') : empty('Nothing saved yet.'));
       }).catch(fail);
     } else out.push(settings());
+    if (isStaff()) out.push(h('p', { 'class': 'cm-muted' }, h('a', { href: '../editor/index.html#/moderation', text: 'Moderation is in the editor panel' })));
     return out;
   }
 
@@ -689,37 +697,13 @@
       btn('Not now, sign out', function () { sb.auth.signOut().then(function () { go('#/'); }); }, 'link'));
   }
 
-  function moderationPage() {
-    if (!isStaff()) return [empty('Only editors and admins can see this.')];
-    var reports = h('div', {}, empty('Loading…'));
-    function load() {
-      q(sb.rpc('community_report_queue')).then(function (rows) {
-        reports.replaceChildren.apply(reports, rows.length ? rows.map(function (r) {
-          return h('article', { 'class': 'cm-post' }, h('b', { text: r.target_type + ': ' + (r.excerpt || '(removed)') }), h('p', { text: r.reason }), h('p', { 'class': 'cm-muted', text: ago(r.created_at) }),
-            h('div', { 'class': 'cm-row' },
-              r.post_id ? h('a', { 'class': 'cm-btn small', href: '#/p/' + r.post_id, text: 'Open' }) : null,
-              btn(r.target_type === 'profile' ? 'Block member' : 'Hide it', function () { moderate(r.target_type, r.target_id, true, load); }, 'small danger'),
-              btn('Dismiss', function () { q(sb.rpc('community_report_close', { p_id: r.id })).then(load).catch(fail); }, 'small')));
-        }) : [empty('No open reports.')]);
-      }).catch(function (e) { reports.replaceChildren(empty(errText(e))); });
-    }
-    load();
-    var out = [h('h1', { text: 'Moderation' }), h('h2', { text: 'Reports' }), reports];
-    if (role === 'admin') out.push(h('h2', { text: 'Waiting for the main website' }),
-      postList(posts().eq('allow_main_site', true).is('site_published_at', null).order('published_at', { ascending: false }).limit(100), 'No posts are waiting.'));
-    return out;
-  }
-
   /* ---------- shell and routing ---------- */
   function topBar() {
     return h('header', { 'class': 'cm-top' },
       h('div', { 'class': 'cm-lead' }, h('a', { 'class': 'cm-back', href: conf.home || '../index.html', 'aria-label': 'Back to ' + (conf.site || 'the news site'), title: 'Back to ' + (conf.site || 'the news site') }, ico('chevron-left')),
         h('a', { 'class': 'cm-brand', href: conf.feed ? FEED : '#/' }, h('span', { 'class': 'cm-logo', 'aria-hidden': 'true' }, ico('spark')), h('span', {}, 'Community'))),
       h('div', { 'class': 'cm-row' },
-        isStaff() ? h('a', { 'class': 'cm-btn small', href: '#/moderation', text: 'Moderation' }) : null,
-        h('a', { 'class': 'cm-btn small main cm-writebtn', href: '#/write', text: '+ Write' }),
-        me ? h('a', { href: '#/me', 'aria-label': 'Your profile' }, avatar(me))
-          : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
+        me ? null : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
   }
   function bottomNav(hash) {
     var items = [[conf.feed ? FEED : '#/', 'home', 'Home'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
@@ -733,6 +717,7 @@
   var FEED = '../feed/index.html';
   function route() {
     if (conf.feed && ready && /^(#\/?|#\/(following|top|sparknews|k\/.*))?$/.test(location.hash)) { location.replace(FEED); return; }
+    if (location.hash === '#/moderation') { location.replace('../editor/index.html#/moderation'); return; }
     var hash = location.hash;
     if (hash && hash.indexOf('#/') !== 0) hash = '';          /* e.g. the sign-in link's own #access_token */
     if (leave && hash !== shown) { if (!leave()) { history.replaceState(null, '', shown); return; } }
@@ -741,7 +726,7 @@
     var parts = hash.slice(2).split('/'), page = parts[0], arg = parts[1];
     var view = page === 'p' ? postPage(arg) : page === 'u' ? profilePage(arg) : page === 'write' ? writePage(arg, parts[2])
       : page === 'me' ? mePage(arg) : page === 'login' ? loginPage() : page === 'join' ? joinPage()
-      : page === 'moderation' ? moderationPage() : page === 'k' ? feed('', arg) : feed(page);
+      : page === 'k' ? feed('', arg) : feed(page);
     if (view == null) return;                                 /* that page sent us somewhere else */
     fill.apply(null, [root, topBar(), h('main', { 'class': 'cm-main' }, [].concat(view).filter(Boolean)), bottomNav(hash)]);
     window.scrollTo(0, 0);

@@ -196,37 +196,6 @@
         .catch(function (err) { send.disabled = false; fail(err); });
     } }, choices, note, h('p', { 'class': 'fd-hint', text: 'Sent without your name. Please leave out personal details.' }), send));
   }
-  /* editors: the open suggestions, with a fix that reaches every reader */
-  function queue() {
-    var d = sheet('Waiting for you'), box = h('div', { 'class': 'fd-clist' }); d.appendChild(box);
-    d.appendChild(h('p', { 'class': 'fd-note' }, h('a', { href: '../community/index.html#/moderation', text: 'Reports about members\u2019 posts, stories and comments' })));
-    function btn(label, fn) { return h('button', { type: 'button', text: label, onclick: function () { fn().then(refresh).catch(fail); } }); }
-    function refresh() {
-      Promise.all([
-        canPost ? q(sb.from('feed_posts').select('id,item,kind,topic,body,source,status,created_at').eq('status', 'pending').order('created_at').limit(100)) : [],
-        q(sb.from('feed_feedback').select('id,item,reason,note,snippet').eq('handled', false).order('created_at').limit(100))
-      ]).then(function (res) {
-        box.replaceChildren();
-        if (!res[0].length && !res[1].length) box.appendChild(h('p', { 'class': 'fd-c', text: 'Nothing waiting.' }));
-        res[0].forEach(function (p) {
-          var act = function (status) { return function () { return q(sb.rpc('feed_post_act', { p_id: p.id, p_status: status })).then(function () {
-            if (status === 'approved' && !byId[p.item]) { var it = asItem(p); byId[it.id] = it; items.unshift(it); }
-          }); }; };
-          box.appendChild(h('div', { 'class': 'fd-c' }, h('b', { text: 'New ' + p.kind + ' \u00b7 ' + p.topic }), h('p', { text: p.body }),
-            p.source ? h('p', { text: 'Source: ' + p.source }) : null, btn('Approve', act('approved')), btn('Reject', act('removed'))));
-        });
-        res[1].forEach(function (r) {
-          var it = byId[r.item];
-          var act = function (action) { return function () { return q(sb.rpc('feed_act', { p_id: r.id, p_action: action })).then(function () { if (it && action !== 'dismiss') fixHere(it, action === 'hide' ? 'wrong' : 'pic'); }); }; };
-          box.appendChild(h('div', { 'class': 'fd-c' }, h('b', { text: REASONS[r.reason] || r.reason }),
-            r.item ? h('p', { text: it ? (it.title || it.text) : r.snippet }) : null, r.note ? h('p', { text: 'Note: ' + r.note }) : null,
-            r.item ? btn('Remove post', act('hide')) : null, r.item ? btn('Remove picture', act('nopic')) : null, btn('Dismiss', act('dismiss'))));
-        });
-      }).catch(fail);
-    }
-    refresh();
-  }
-
   /* ---------- progress: a level for every topic you explore ---------- */
   function progress() {
     var d = sheet('Your progress'), box = h('div', { 'class': 'fd-clist' }), day = today(); d.appendChild(box);
@@ -856,13 +825,12 @@
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     root.replaceChildren(h('div', { 'class': 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
+        h('button', { type: 'button', 'class': 'fd-ib fd-idea', 'aria-label': 'Send an idea', title: 'Send an idea', onclick: function () { suggest(null); } }, ico('bulb')),
         document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), tabs),
       chip, list,
       h('nav', { 'class': 'fd-nav', 'aria-label': 'Community' }, meter,
         nav('home', 'Home', home), nav('shuffle', 'Surprise', surprise), conf.community && dbReady ? nav('plus', 'Create', function () { compose(); }) : null, nav('trophy', goal, progress),
-        nav('bulb', 'Idea', function () { suggest(null); }),
-        conf.community && dbReady ? nav('user', me ? 'Your profile' : user ? 'Finish joining' : 'Sign in', function () { location.href = '../community/index.html#/' + (me ? 'me' : user ? 'join' : 'login'); }) : null,
-        staff && dbReady ? nav('flag', 'Review', queue) : null)));
+        conf.community && dbReady ? nav('user', me ? 'Your profile' : user ? 'Finish joining' : 'Sign in', function () { location.href = '../community/index.html#/' + (me ? 'me' : user ? 'join' : 'login'); }) : null)));
     watch(); ringBar(); paintDay();
     render(); list.focus({ preventScroll: true });
   }
