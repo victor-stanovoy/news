@@ -714,7 +714,7 @@
   function topBar() {
     return h('header', { 'class': 'cm-top' },
       h('div', { 'class': 'cm-lead' }, h('a', { 'class': 'cm-back', href: conf.home || '../index.html', 'aria-label': 'Back to ' + (conf.site || 'the news site'), title: 'Back to ' + (conf.site || 'the news site') }, ico('chevron-left')),
-        h('a', { 'class': 'cm-brand', href: '#/' }, h('span', { 'class': 'cm-logo', 'aria-hidden': 'true' }, ico('spark')), h('span', {}, 'Community'))),
+        h('a', { 'class': 'cm-brand', href: conf.feed ? FEED : '#/' }, h('span', { 'class': 'cm-logo', 'aria-hidden': 'true' }, ico('spark')), h('span', {}, 'Community'))),
       h('div', { 'class': 'cm-row' },
         isStaff() ? h('a', { 'class': 'cm-btn small', href: '#/moderation', text: 'Moderation' }) : null,
         h('a', { 'class': 'cm-btn small main cm-writebtn', href: '#/write', text: '+ Write' }),
@@ -722,14 +722,17 @@
           : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
   }
   function bottomNav(hash) {
-    var items = [['#/', 'home', 'Home'], ['#/following', 'star', 'Following'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
+    var items = [[conf.feed ? FEED : '#/', 'home', 'Home'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
     return h('nav', { 'class': 'cm-nav', 'aria-label': 'Community' }, items.map(function (it) {
-      var on = it[0] === '#/' ? (hash === '' || hash === '#/' || /^#\/(top|sparknews|k\/)/.test(hash)) : hash.indexOf(it[0]) === 0;
+      var on = it[0] === '#/' ? (hash === '' || hash === '#/' || /^#\/(top|sparknews|k\/)/.test(hash)) : it[0].charAt(0) === '#' && hash.indexOf(it[0]) === 0 && !(it[1] === 'user' && hash === '#/me/saved');
       return h('a', { href: it[0], 'class': (on ? 'on ' : '') + (it[1] === 'plus' ? 'plus' : ''), 'aria-current': on ? 'page' : null }, ico(it[1]), h('small', { text: it[2] }));
     }));
   }
-  var shown = '';
+  var shown = '', ready = false;
+  /* the community's front page is Discover: one feed, one place. This app keeps the account, writing and profile screens. */
+  var FEED = '../feed/index.html';
   function route() {
+    if (conf.feed && ready && /^(#\/?|#\/(following|top|sparknews|k\/.*))?$/.test(location.hash)) { location.replace(FEED); return; }
     var hash = location.hash;
     if (hash && hash.indexOf('#/') !== 0) hash = '';          /* e.g. the sign-in link's own #access_token */
     if (leave && hash !== shown) { if (!leave()) { history.replaceState(null, '', shown); return; } }
@@ -761,7 +764,7 @@
     user = session && session.user || null;
     return refresh().then(function () {
       if (user && !me && !/^#\/(join|p\/|u\/)/.test(location.hash)) history.replaceState(null, '', '#/join');
-      route(); tidy();
+      ready = true; route(); tidy();
     }).catch(function (e) { root.replaceChildren(empty(errText(e))); });
   }
   window.addEventListener('hashchange', route);

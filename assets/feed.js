@@ -56,7 +56,7 @@
     age.addEventListener('change', check); ok.addEventListener('change', check);
     var d = h('dialog', { 'class': 'fd-gate', 'aria-labelledby': 'fd-gate-h' },
       h('h2', { id: 'fd-gate-h', text: 'Before you start' }),
-      h('p', { text: 'Discover is a feed of facts, quotes and reading tips, with comments written by readers.' }),
+      h('p', { text: 'The community feed mixes posts and stories by members with facts, quotes and reading tips about science and culture.' }),
       h('label', {}, age, h('span', { text: 'I am at least 14 years old.' })),
       h('label', {}, ok, h('span', {}, 'I agree that my likes, what I have seen and this answer are saved on this device, and I have read the ',
         h('a', { href: '../privacy/index.html', target: '_blank', rel: 'noopener', text: 'privacy notice' }),
@@ -199,6 +199,7 @@
   /* editors: the open suggestions, with a fix that reaches every reader */
   function queue() {
     var d = sheet('Waiting for you'), box = h('div', { 'class': 'fd-clist' }); d.appendChild(box);
+    d.appendChild(h('p', { 'class': 'fd-note' }, h('a', { href: '../community/index.html#/moderation', text: 'Reports about members\u2019 posts, stories and comments' })));
     function btn(label, fn) { return h('button', { type: 'button', text: label, onclick: function () { fn().then(refresh).catch(fail); } }); }
     function refresh() {
       Promise.all([
@@ -341,7 +342,13 @@
     if (me) jobs.push(
       rows(sb.from('community_follows').select('target,who:community_profiles!community_follows_target_fkey' + WHO), function (list) { list.forEach(function (r) { people[r.target] = true; if (r.who) authors[r.target] = r.who; }); }),
       rows(sb.from('community_topic_follows').select('topic'), function (list) { list.forEach(function (r) { state.topics[r.topic] = true; }); save(); }));
-    return Promise.all(jobs);
+    return Promise.all(jobs).then(function () {
+      if (!me) return;
+      var byPost = {}; memberPosts.forEach(function (i) { byPost[i.cid] = i; });
+      return Promise.all([['community_post_likes', state.liked], ['community_saves', state.saved]].map(function (t) {
+        return rows(sb.from(t[0]).select('target'), function (list) { list.forEach(function (r) { var i = byPost[r.target]; if (i) t[1][i.id] = i; }); });
+      })).then(save);
+    });
   }
   function joinSheet(why) {
     var d = sheet(why), out = !user;
@@ -416,7 +423,7 @@
     } }, kinds, about, title, body, shown, file, add,
       h('details', { 'class': 'fd-guide', open: true }, h('summary', { text: 'Community guidelines' }), h('ul', {}, ...GUIDE.map(function (g) { return h('li', { text: g }); }))),
       h('label', { 'class': 'fd-agree' }, agree, h('span', {}, 'This is about science or culture and follows the ', h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'guidelines' }), '.')),
-      send));
+      send, h('a', { href: '../community/index.html#/write/new/article', text: 'Write a long article instead' })));
   }
   /* report, or for the author and editors remove, something a member shared */
   function reportMember(it, closed) {
@@ -844,16 +851,18 @@
     var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Back to ' + conf.site });
     logo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + String(conf.spark).replace(/[^A-Za-z0-9 .-]/g, '') + '"/></svg>';
     logo.appendChild(h('span', {}, h('b', { text: conf.left }), conf.right));
-    logo.appendChild(h('small', { text: conf.slogan || 'Discover' }));
+    logo.appendChild(h('small', { text: conf.slogan || 'Community' }));
     list = h('main', { 'class': 'fd-list', tabindex: '0' });
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     root.replaceChildren(h('div', { 'class': 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
         document.documentElement.requestFullscreen ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Full screen', title: 'Full screen', onclick: fullscreen }, ico('expand')) : null), tabs),
       chip, list,
-      h('nav', { 'class': 'fd-nav', 'aria-label': 'Discover' }, meter,
+      h('nav', { 'class': 'fd-nav', 'aria-label': 'Community' }, meter,
         nav('home', 'Home', home), nav('shuffle', 'Surprise', surprise), conf.community && dbReady ? nav('plus', 'Create', function () { compose(); }) : null, nav('trophy', goal, progress),
-        nav('bulb', 'Idea', function () { suggest(null); }), staff && dbReady ? nav('flag', 'Review', queue) : null)));
+        nav('bulb', 'Idea', function () { suggest(null); }),
+        conf.community && dbReady ? nav('user', me ? 'Your profile' : user ? 'Finish joining' : 'Sign in', function () { location.href = '../community/index.html#/' + (me ? 'me' : user ? 'join' : 'login'); }) : null,
+        staff && dbReady ? nav('flag', 'Review', queue) : null)));
     watch(); ringBar(); paintDay();
     render(); list.focus({ preventScroll: true });
   }

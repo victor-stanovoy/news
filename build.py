@@ -2107,7 +2107,7 @@ class Site:
         if self.community_on():
             li.append('<li><b>Community.</b> If you join, we store your account and what you post. Details, your rights and how to delete everything are in the <a href="../community/rules.html#privacy">community privacy notice</a>.</li>')
         if self.feed_on():
-            li.append("<li><b>Discover.</b> Your age confirmation, the things you like or save, what you have already seen, your daily streak, quiz score and posts you have hidden are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link. Suggestions and anonymous posts you send are stored without your name and checked by our editors; an approved post is public. To have yours removed, report it or email us.</li>")
+            li.append("<li><b>Community feed.</b> Your age confirmation, the things you like or save, what you have already seen, your daily streak, quiz score and posts you have hidden are saved in your browser. If you are a community member, your likes, comments and reports are also stored with your account; others see only totals and your comments. Deleting your community account removes them. The items and their pictures from Wikimedia Commons are collected when the website is built, so your browser does not contact their sources unless you open a link. Suggestions and anonymous posts you send are stored without your name and checked by our editors; an approved post is public. To have yours removed, report it or email us.</li>")
         if self.hide_names():
             li.append("<li><b>Our team.</b> Names of individual authors and editors are not published on this site; articles are credited to the newsroom.</li>")
         ad_items = [x for x in (cfg.get("ads") or {}).get("items", []) if (cfg.get("ads") or {}).get("enabled")]
@@ -2202,14 +2202,14 @@ class Site:
         data = json.dumps({"url": url if db else "", "key": key if db else "", "community": db, "rev": BUILD_REV, "spark": SPARK_PATH,
                            "site": self.cfg["site_name"], "slogan": self.cfg["tagline"], "left": self.cfg["logo_left"], "right": self.cfg["logo_right"],
                            "seasonal": self.cfg.get("seasonal_theme")}, ensure_ascii=False).replace("</", "<\\/")
-        hd = self.head("Discover", "../", desc="Facts, quotes and reading recommendations for curious people, one full screen at a time.", path="feed/index.html")
+        hd = self.head("Community", "../", desc=f"The {self.cfg['site_name']} community: science and culture posts, stories, facts and reading tips. Follow topics and people, like and comment.", path="feed/index.html")
         hd = hd.replace('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"', 1)
         m_head, m_top, m_tail = self.maint_parts("../")
         supa = '<script src="../assets/vendor/supabase.js" defer></script>' if db else ""
         return (hd.replace("</head>", m_head + "</head>", 1)
                 + f'<body class="fdapp">{m_top}<link rel="stylesheet" href="../assets/feed.css?v={asset_ver("feed.css")}">'
-                f'<div id="feed-app"><p class="wrap">Loading Discover&hellip;</p></div>'
-                f'<noscript><p class="wrap">Discover needs JavaScript. <a href="../index.html">Back to the news</a></p></noscript>'
+                f'<div id="feed-app"><p class="wrap">Loading the community&hellip;</p></div>'
+                f'<noscript><p class="wrap">The community needs JavaScript. <a href="../index.html">Back to the news</a></p></noscript>'
                 f'<script type="application/json" id="feed-data">{data}</script>{supa}'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
@@ -2252,7 +2252,7 @@ class Site:
         """The community as its own app: no news header or footer, its own bar, and it can be added to a phone's home screen."""
         url, key = db_settings(self.cfg)
         data = json.dumps({"url": url, "key": key, "version": COMMUNITY_TERMS, "contact": self.cfg["privacy"].get("contact", ""),
-                           "site": self.cfg["site_name"], "home": "../index.html"}, ensure_ascii=False).replace("</", "<\\/")
+                           "site": self.cfg["site_name"], "home": "../index.html", "feed": self.feed_on()}, ensure_ascii=False).replace("</", "<\\/")
         meta = ('<link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes">'
                 '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Community">')
         hd = self.head("Community", "../", desc=f"The {self.cfg['site_name']} community: posts, stories and conversations by readers.", path="community/index.html", meta=meta)
@@ -2266,7 +2266,8 @@ class Site:
 
     def community_manifest(self):
         name = self.cfg["site_name"] + " Community"
-        return json.dumps({"name": name, "short_name": "Community", "start_url": "./index.html", "scope": "./", "display": "standalone",
+        start, scope = ("../feed/index.html", "../") if self.feed_on() else ("./index.html", "./")
+        return json.dumps({"name": name, "short_name": "Community", "start_url": start, "scope": scope, "display": "standalone",
                            "background_color": "#ffffff", "theme_color": "#110c4a",
                            "icons": [{"src": "../assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                                      {"src": "../assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}, ensure_ascii=False)
@@ -2327,7 +2328,9 @@ class Site:
         netbar = (f'<div class="netbar"><div class="wrap"><a href="{esc(main_base or "https://www.sparknews.cc")}/">&lsaquo; {esc(MAIN_NAME)}</a>'
                   f'<span>Student media, powered by {esc(MAIN_NAME)}</span></div></div>') if self.embed else ""
         commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}community/index.html">Community</a>' if self.community_on() else ""
-        feedlink = f'<a href="{root}feed/index.html">Discover</a>' if self.feed_on() else ""
+        if self.feed_on():          # the community and the feed are one place
+            commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}feed/index.html">Community</a>'
+        feedlink = ""
         qn_ = self.cfg.get("quick_name") or "Sparks"
         sparklink = (f'<a class="sparklink{" on" if active == "sparks" else ""}" href="{root}sparks/index.html">{esc(qn_)}</a>'
                      if any(a.quick and not a.is_embed for a in self.arts) else "")
