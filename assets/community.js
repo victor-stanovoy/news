@@ -267,8 +267,20 @@
     }, STEP);
     show(0);
   }
+  var TOPICS = ['science', 'space', 'nature', 'maths', 'technology', 'mind', 'history', 'philosophy', 'language', 'literature', 'art', 'economics'];
+  var columns = null;
+  function has(column) { return sb.from('community_posts').select(column).limit(1).then(function (r) { return !r.error; }, function () { return false; }); }
+  function probe() { return columns ? Promise.resolve() : Promise.all([has('topic'), has('kind')]).then(function (r) { columns = { topic: r[0], kind: r[1] }; }); }
+  function topicPick(value) {
+    var s = h('select', { 'aria-label': 'Topic', hidden: !(columns && columns.topic) }, h('option', { value: '', text: 'Choose a science or culture topic\u2026' }),
+      TOPICS.map(function (t) { return h('option', { value: t, text: t.charAt(0).toUpperCase() + t.slice(1) }); }));
+    s.value = value || '';
+    return s;
+  }
+  var RULE = 'Science and culture only: history, ideas, language, books, art and discoveries. Say where facts come from.';
   function newStory() {
     var theme = 0, image = null, saved = false;
+    var topic = topicPick();
     var text = h('textarea', { rows: 4, maxlength: 500, placeholder: 'A thought, a quote, a note to your readers…' });
     var pick = h('select', {}, h('option', { value: '', text: 'No post linked' }));
     q(sb.from('community_posts').select('id,title').eq('author_id', me.user_id).eq('status', 'published').order('published_at', { ascending: false }).limit(30))
@@ -277,13 +289,15 @@
       return h('button', { type: 'button', 'class': 't' + n, 'aria-label': 'Colour ' + (n + 1), 'aria-pressed': n === 0, onclick: function (e) { theme = n; [].forEach.call(swatches.children, function (c) { c.setAttribute('aria-pressed', c === e.target); }); } });
     }));
     var note = h('small', { 'class': 'cm-muted' });
-    var d = dialog('New story', field('Text', text), swatches,
+    var d = dialog('New story', topic, h('p', { 'class': 'cm-muted', text: RULE }), field('Text', text), swatches,
       btn('Add a picture', function () { pickImage(function (u) { removeFiles([image]); image = u; note.textContent = 'Picture added.'; toast('Picture added.'); }); }, 'small'), note,
       field('Link to one of your posts', pick),
       h('p', { 'class': 'cm-muted', text: 'Everyone can see your story for 24 hours.' }),
       btn('Share story', function () {
         if (!text.value.trim() && !image) { toast('Write something or add a picture.', true); return; }
-        q(sb.from('community_stories').insert({ author_id: user.id, body: text.value.trim(), image_url: image, theme: theme, post_id: pick.value || null }))
+        var story = { author_id: user.id, body: text.value.trim(), image_url: image, theme: theme, post_id: pick.value || null };
+        if (columns && columns.topic) { if (!topic.value) { toast('Please choose a topic.', true); return; } story.topic = topic.value; }
+        q(sb.from('community_stories').insert(story))
           .then(function () { saved = true; d.close(); toast('Story shared.'); route(); }).catch(fail);
       }, 'main'));
     d.addEventListener('close', function () { if (!saved) removeFiles([image]); });
@@ -479,6 +493,7 @@
       body.addEventListener('input', paintCount); paintCount();
       var preview = h('div', { 'class': 'cm-article', hidden: true });
       var allow = h('input', { type: 'checkbox' }); allow.checked = !!p.allow_main_site;
+      var topic = topicPick(p.topic);
       var coverBox = h('div', { 'class': 'cm-coverbox' }), picBox = h('div', { 'class': 'cm-picbox' });
       function paintCover() {
         coverBox.replaceChildren(cover && imageOk(cover) ? h('img', { src: cover, alt: 'Cover picture' }) : '',
@@ -522,7 +537,10 @@
         } else if (!t) { toast('Please give your post a title.', true); title.focus(); return; }
         var row = { title: t, subtitle: isArticle ? (sub.value.trim() || null) : null, body: pbody, cover_url: isArticle ? cover : null, status: status,
           allow_main_site: kind === 'note' || kind === 'link' ? false : allow.checked, link_url: kind === 'link' ? url.value.trim() : null };
-        var req = p.id ? sb.from('community_posts').update(row).eq('id', p.id) : sb.from('community_posts').insert(Object.assign({ author_id: user.id, kind: kind }, row));
+        if (columns && columns.topic) { if (!topic.value) { toast('Please choose a topic.', true); topic.focus(); return; } row.topic = topic.value; }
+        var fresh = { author_id: user.id };
+        if (columns && columns.kind) fresh.kind = kind; else delete row.link_url;
+        var req = p.id ? sb.from('community_posts').update(row).eq('id', p.id) : sb.from('community_posts').insert(Object.assign(fresh, row));
         q(req.select('id').single()).then(function (r) {
           dirty = false; saved = true;
           if (p.cover_url && p.cover_url !== cover && body.value.indexOf(p.cover_url) < 0) removeFiles([p.cover_url]);
@@ -548,7 +566,7 @@
         h('p', { 'class': 'cm-kindhead' }, h('a', { href: '#/write' }, ico('chevron-left'), ' Types'), h('b', {}, ' ', ico(KINDS[kind].icon), ' ' + KINDS[kind].label)),
         h('details', { 'class': 'cm-tips' }, h('summary', { text: 'Tips for a good ' + KINDS[kind].label.toLowerCase() }), h('p', { text: TIPS[kind] })),
         isArticle ? coverBox : null, kind === 'photo' ? picBox : null,
-        kind === 'note' ? null : title, isArticle ? sub : null, kind === 'link' ? url : null, tools, body, count, preview,
+        topic, h('p', { 'class': 'cm-muted', text: RULE }), kind === 'note' ? null : title, isArticle ? sub : null, kind === 'link' ? url : null, tools, body, count, preview,
         canSite ? check(allow, 'SparkNews admins may also publish this on the main website. I can withdraw this at any time, which takes it down again.') : null,
         h('p', { 'class': 'cm-muted' }, 'Only post what you have the right to share, and no private information about other people. ', h('a', { href: 'rules.html', text: 'Community rules' })),
         h('div', { 'class': 'cm-row' }, btn(p.status === 'published' ? 'Update' : kind === 'note' ? 'Post note' : 'Publish', function () { save('published'); }, 'main'),
@@ -727,7 +745,7 @@
   }
   function refresh() {
     if (!user) { me = null; role = null; return Promise.resolve(); }
-    return q(sb.rpc('community_me')).then(function (r) { me = r.profile; role = r.role; })
+    return probe().then(function () { return q(sb.rpc('community_me')); }).then(function (r) { me = r.profile; role = r.role; })
       .catch(function (e) { me = null; role = null; if (/community_me|schema cache/.test(errText(e))) throw new Error('The community is not switched on yet (supabase/community.sql has not been run).'); throw e; });
   }
   /* my own expired stories (and their pictures) are erased the next time I visit */

@@ -2277,6 +2277,7 @@ class Site:
         mail = f'<a href="mailto:{esc(contact)}">{esc(contact)}</a>' if contact else 'the address in our <a href="../impressum/index.html">Impressum</a>'
         body = (f'<link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}"><div class="cm-rules">'
                 f'<p><a href="index.html">&lsaquo; Community</a></p><h1>Community rules and privacy</h1><p>Version {COMMUNITY_TERMS}</p>'
+                '<h2>What belongs here</h2><p>Posts and stories are about science and culture: nature, space, technology, maths, the mind, history, philosophy, language, literature, art and economics. Say where a fact comes from. Editors remove what does not belong.</p>'
                 '<h2>Rules</h2><ul>'
                 '<li>You must be at least 14 years old.</li>'
                 '<li>Be respectful. No harassment, hate, threats, sexual content involving anyone, or incitement to violence.</li>'
