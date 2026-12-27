@@ -330,21 +330,45 @@ def add_pictures(items, out_dir):
     print(f"Discover: {len(used)} pictures ({added} new, {fails} failed)")
 
 
-def stories(items, now, size=6):
-    """One story per topic per day: a few of its items, pictures first, a different selection tomorrow."""
-    day, by_topic = now.strftime("%Y-%m-%d"), {}
+def stories(items, now, size=3, history=None):
+    """The day's stories, one per topic, shown for 24 hours. They are made only of fresh finds: nothing from
+    SparkNews itself, nothing hand-kept, and nothing that has been a story before. Story items are marked
+    so the app keeps them out of the posts. What has been used is remembered between builds."""
+    path = Path(history) if history else CACHE / "stories.json"
+    try:
+        past = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        past = {}
+    day = now.strftime("%Y-%m-%d")
+    used = {i for d, ids in past.items() if d != day for i in ids}
+    today = set(past.get(day, []))
+    by_topic = {}
     for it in items:
-        by_topic.setdefault(it["topic"], []).append(it)
-    out, news = [], [x for x in items if x.get("ours")]
-    news.sort(key=lambda x: x.get("rank", 0))
+        if not it.get("ours") and not it.get("picked") and it["id"] not in used:
+            by_topic.setdefault(it["topic"], []).append(it)
+    out = []
     for topic, pool in sorted(by_topic.items()):
-        pool = sorted(pool, key=lambda x: (not x.get("img"), _id(day, x["id"])))[:size]
+        # what is already in today's story stays for the whole day; only free places are filled
+        pool = sorted(pool, key=lambda x: (x["id"] not in today, not x.get("img"), _id(day, x["id"])))[:size]
+        for x in pool:
+            x["story"] = True
         out.append({"topic": topic, "ids": [x["id"] for x in pool],
                     "cover": next((x["img"] for x in pool if x.get("img")), "")})
     random.Random(day).shuffle(out)
-    if news:   # SparkNews' own story always comes first: the newest articles
-        out.insert(0, {"topic": "sparknews", "ids": [x["id"] for x in news[:size]],
-                       "cover": next((x["img"] for x in news if x.get("img")), "")})
+    for it in items:   # an earlier day's story never comes back
+        if it["id"] in used and not it.get("ours") and not it.get("picked"):
+            it["story"] = True
+    print(f"Discover: {sum(len(s['ids']) for s in out)} fresh items in today's stories")
+    past[day] = sorted(today | {i for s in out for i in s["ids"]})
+    for old in sorted(past)[:-120]:
+        del past[old]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(past), encoding="utf-8")
+    except OSError:
+        print("Discover: could not remember today's stories")
+    for it in items:
+        it.pop("picked", None)
     return {"day": day, "topics": out}
 
 
@@ -411,8 +435,8 @@ def curate(own, now, extra=None, out_dir=None):
             pool.append(it)
     if out_dir:
         add_pictures(pool, out_dir)
-    day = now.strftime("%Y-%m-%d")
-    # a little daily chance, so the order is not the same every day
+    day, hour = now.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d-%H")
+    # what is kept is decided once a day (so the day's stories stay put); the order is curated again every hour
     pool.sort(key=lambda x: -(score(x) + int(_id(day, x["id"])[:4], 16) / 0xffff * 2))
     before = len(pool)
     pool = distinct(pool)
@@ -420,9 +444,9 @@ def curate(own, now, extra=None, out_dir=None):
     weakest = {x["id"] for x in auto[int(len(auto) * 0.7):]}     # the weakest third of the automatic picks stays out
     pool = [x for x in pool if x["id"] not in weakest]
     print(f"Discover: {len(pool)} of {before} posts kept, {sum(1 for x in pool if x.get('img'))} with a picture of their subject")
+    pool.sort(key=lambda x: -(score(x) + int(_id(hour, x["id"])[:4], 16) / 0xffff * 3))
     for it in pool:
         it.pop("page", None)
-        it.pop("picked", None)
     out = []
     while pool:
         recent = out[-2:]

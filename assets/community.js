@@ -279,12 +279,12 @@
   function has(column) { return sb.from('community_posts').select(column).limit(1).then(function (r) { return !r.error; }, function () { return false; }); }
   function probe() { return columns ? Promise.resolve() : Promise.all([has('topic'), has('kind')]).then(function (r) { columns = { topic: r[0], kind: r[1] }; }); }
   function topicPick(value) {
-    var s = h('select', { 'aria-label': 'Topic', hidden: !(columns && columns.topic) }, h('option', { value: '', text: 'Choose a science or culture topic\u2026' }),
+    var s = h('select', { 'aria-label': 'Topic', hidden: !(columns && columns.topic) }, h('option', { value: '', text: 'Topic (optional)' }),
       TOPICS.map(function (t) { return h('option', { value: t, text: t.charAt(0).toUpperCase() + t.slice(1) }); }));
     s.value = value || '';
     return s;
   }
-  var RULE = 'Science and culture only: history, ideas, language, books, art and discoveries. Say where facts come from.';
+  var RULE = 'Share what you like, kindly: ideas, questions, photos, culture, science and everyday discoveries. Say where facts come from.';
   function newStory() {
     var theme = 0, image = null, saved = false;
     var topic = topicPick();
@@ -706,7 +706,8 @@
         me ? null : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
   }
   function bottomNav(hash) {
-    var items = [[conf.feed ? FEED : '#/', 'home', 'Home'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
+    var items = conf.feed ? [[FEED, 'home', 'Home'], [FEED + '#search', 'search', 'Search'], [FEED + '#create', 'plus', 'Create'], [FEED + '#saved', 'bookmark', 'Saved'], [FEED + '#me', 'user', 'Profile']]
+      : [['#/', 'home', 'Home'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
     return h('nav', { 'class': 'cm-nav', 'aria-label': 'Community' }, items.map(function (it) {
       var on = it[0] === '#/' ? (hash === '' || hash === '#/' || /^#\/(top|sparknews|k\/)/.test(hash)) : it[0].charAt(0) === '#' && hash.indexOf(it[0]) === 0 && !(it[1] === 'user' && hash === '#/me/saved');
       return h('a', { href: it[0], 'class': (on ? 'on ' : '') + (it[1] === 'plus' ? 'plus' : ''), 'aria-current': on ? 'page' : null }, ico(it[1]), h('small', { text: it[2] }));
@@ -718,6 +719,8 @@
   function route() {
     if (conf.feed && ready && /^(#\/?|#\/(following|top|sparknews|k\/.*))?$/.test(location.hash)) { location.replace(FEED); return; }
     if (location.hash === '#/moderation') { location.replace('../editor/index.html#/moderation'); return; }
+    var old = conf.feed && ready && /^#\/(me|me\/saved|u\/([a-z0-9_]+))$/.exec(location.hash);
+    if (old) { location.replace(FEED + (old[2] ? '#u/@' + old[2] : old[1] === 'me' ? '#me' : '#saved')); return; }
     var hash = location.hash;
     if (hash && hash.indexOf('#/') !== 0) hash = '';          /* e.g. the sign-in link's own #access_token */
     if (leave && hash !== shown) { if (!leave()) { history.replaceState(null, '', shown); return; } }

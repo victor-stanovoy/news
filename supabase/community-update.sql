@@ -1,5 +1,5 @@
 -- Run once in the Supabase SQL Editor (needs community.sql). Safe to run again.
--- Post types (never installed before), then topics on posts and stories and topic follows.
+-- Post types (never installed before), then optional topics on posts and stories, and topic follows.
 
 -- SparkNews COMMUNITY, part 2: post types (article, note, photo, link, question) and the "Community promotion" setting.
 -- Paste into Supabase > SQL Editor > New query > Run. Safe to run again. Needs supabase/community.sql first.
@@ -53,17 +53,10 @@ alter table public.community_stories add constraint community_stories_topic_chec
 grant insert (topic) on public.community_stories to authenticated;
 grant update (topic) on public.community_posts to authenticated;
 
-create or replace function public.community_topic_guard()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if new.topic is null then raise exception 'Please choose a science or culture topic'; end if;
-  return new;
-end $$;
-revoke execute on function public.community_topic_guard() from public, anon, authenticated;
+-- a topic is optional: members may post about other things too
 drop trigger if exists community_topic_guard on public.community_posts;
-create trigger community_topic_guard before insert on public.community_posts for each row execute function public.community_topic_guard();
 drop trigger if exists community_topic_guard on public.community_stories;
-create trigger community_topic_guard before insert on public.community_stories for each row execute function public.community_topic_guard();
+drop function if exists public.community_topic_guard();
 
 create table if not exists public.community_topic_follows (
   user_id uuid not null references public.community_profiles (user_id) on delete cascade,
