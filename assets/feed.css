@@ -286,3 +286,9 @@ html,body.fdapp{height:100%;overflow:hidden}
 .fd-sheet .fd-swatches button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line)}
 .fd-storycard{width:auto;height:min(46dvh,460px)}
 .fd-sheet .fd-storycard textarea:focus{outline:0}
+/* tapping or holding a story never highlights or selects it */
+.fd-story,.fd-story *,.fd-storycard{-webkit-tap-highlight-color:transparent}
+.fd-story,.fd-story *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fd-story img{-webkit-user-drag:none}
+.fd-story ::selection{background:transparent}
+.fd-story:focus,.fd-story:focus-visible,.fd-stage:focus,.fd-slide:focus{outline:0}
