@@ -286,11 +286,20 @@
   function asMember(r, table) {
     var story = table === 'stories', a = r.author || {}, first = !story && String(r.body || '').match(/!\[[^\]]*\]\((https:[^ )]+)\)/);
     var img = story ? r.image_url : r.cover_url || (first && first[1]) || '';
+    var isMovie = function (u) { return /\.(mp4|webm|mov)$/i.test(u || ''); }, pics = [], alts = [], clip = '';
+    if (story) { if (isMovie(img)) { clip = img; img = ''; } }
+    else String(r.body || '').replace(/!\[([^\]]*)\]\((https:[^ )]+)\)/g, function (_, alt, u) { if (ownPicture(u)) { if (isMovie(u)) clip = u; else { pics.push(u); alts.push(alt); } } });
     var text = plain(story ? r.body : r.subtitle || r.body);
     var title = !story && r.title && r.title !== 'Photo' && text.indexOf(r.title) !== 0 ? r.title : '';
     var it = { id: (story ? 's' : 'm') + r.id.replace(/-/g, '').slice(0, 15), type: 'member', cid: r.id, table: table, topic: r.topic || 'community', title: title,
       text: text.length > 280 ? text.slice(0, 280).replace(/\s+\S*$/, '') + '\u2026' : text, img: ownPicture(img) ? img : '', author: a,
       source: a.handle ? '@' + a.handle : 'Member', url: story ? '' : '../community/index.html#/p/' + r.id, at: r.published_at || r.created_at };
+    if (clip && ownPicture(clip)) it.video = clip;
+    if (pics.length > 1) { it.slides = pics; it.alts = alts; }
+    if (/\/card-[a-z0-9]+\.jpg$/.test(it.img)) {
+      it.card = true;   /* the words are already part of the picture */
+      if (story) it.alt = it.text; else if (title && alts[0] && alts[0].indexOf(title.slice(0, 20)) === 0) it.title = '';
+    }
     if (a.user_id) authors[a.user_id] = a;
     counts[it.id] = { likes: r.like_count || 0, comments: r.comment_count || 0 };
     return it;
@@ -326,96 +335,46 @@
       h('a', { 'class': 'fd-btn', href: '../community/index.html#/' + (out ? 'login' : 'join'), text: out ? 'Sign in or join' : 'Join the community' }),
       canPost && why === 'Create' ? h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Send an anonymous post instead', onclick: function () { d.close(); composeAnon(); } }) : null));
   }
-  function upload(file) {
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.reject(new Error('Please choose a JPG, PNG or WebP picture.'));
-    return new Promise(function (ok, no) {
-      var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {   /* redrawn here, which also removes the location and camera data in the file */
-        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) { if (b) ok(b); else no(new Error('Could not read that picture.')); }, 'image/jpeg', 0.85);
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); };
-      img.src = url;
-    }).then(function (blob) {
-      var path = user.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.jpg';
-      return q(sb.storage.from('community').upload(path, blob, { contentType: 'image/jpeg' })).then(function () { return sb.storage.from('community').getPublicUrl(path).data.publicUrl; });
-    });
-  }
-  var GUIDE = ['Share what you like: ideas, questions, photos, books, places, projects, science, culture and everyday discoveries.', 'Say where a fact comes from. No rumours presented as fact.',
-    'Be kind. No harassment, hate, sexual content or violence.', 'Only your own words and pictures, or ones you may share. No pictures of other people without permission.', 'No spam, hidden adverts or personal details.'];
+  /* the editor is loaded the first time somebody creates something */
+  var composerReady;
   function compose(start) {
     if (!me || me.banned) return me ? toast('Your account is blocked from writing.') : joinSheet('Create');
-    if (start === 'story') return storyComposer();
-    var d = sheet('Create'), type = 'post', picture = '';
-    var kinds = h('div', { 'class': 'fd-two', role: 'group', 'aria-label': 'What to share' }, ...[['post', 'Post'], ['story', 'Story, 24 hours']].map(function (o) {
-      return h('button', { type: 'button', 'class': 'fd-btn ghost', 'data-kind': o[0], 'aria-pressed': String(o[0] === type), text: o[1], onclick: function () { if (o[0] === 'story') { d.close(); storyComposer(); } } });
-    }));
-    var about = !hasTopics ? null : h('select', { 'aria-label': 'Topic' }, h('option', { value: '', text: 'Topic (optional)' }), ...TOPICS.map(function (t) { return h('option', { value: t, text: cap(t) }); }));
-    var title = h('input', { type: 'text', maxlength: 140, 'aria-label': 'Headline', placeholder: 'Headline (optional)' });
-    var body = h('textarea', { rows: 4, 'aria-label': 'Text', placeholder: 'What did you discover?' });
-    var shown = h('div', { 'class': 'fd-preview' }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-    var add = h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Add a picture', onclick: function () { file.click(); } });
-    var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Share' });
-    file.addEventListener('change', function () {
-      if (!file.files[0]) return; send.disabled = true; toast('Uploading picture\u2026');
-      upload(file.files[0]).then(function (u) { picture = u; shown.replaceChildren(h('img', { src: u, alt: 'Your picture' })); }).catch(fail).then(function () { send.disabled = false; });
+    composerReady = composerReady || new Promise(function (ok, no) {
+      var mine = document.querySelector('script[src*="feed.js"]');
+      var tag = h('script', { src: mine ? mine.getAttribute('src').replace('feed.js', 'composer.js') : '../assets/composer.js' });
+      tag.onload = ok; tag.onerror = function () { composerReady = null; tag.remove(); no(new Error('The editor could not load. Please try again.')); };
+      document.head.appendChild(tag);
     });
-    function paint() {
-      [].forEach.call(kinds.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.kind === type)); });
-      title.hidden = type === 'story'; body.maxLength = type === 'story' ? 500 : hasKinds ? 4000 : 4000;
-    }
-    paint();
-    d.appendChild(h('form', { 'class': 'fd-suggest', onsubmit: function (e) {
-      e.preventDefault();
-      var text = body.value.trim();
-      if (!text && !picture) return toast('Write something or add a picture.');
-      send.disabled = true;
-      var table = type === 'story' ? 'stories' : 'posts', row = { author_id: user.id };
-      if (about && about.value) row.topic = about.value;
-      if (type === 'story') { row.body = text.slice(0, 500); row.image_url = picture || null; }
-      else {
-        row.title = title.value.trim() || text.replace(/\s+/g, ' ').slice(0, 80) || 'Photo';
-        row.body = picture ? '![](' + picture + ')' + (text ? '\n\n' + text : '') : text;
-        row.cover_url = picture || null; row.status = 'published';
-        if (hasKinds) row.kind = picture ? 'photo' : text.length > 600 ? 'article' : 'note';
-      }
-      q(sb.from('community_' + table).insert(row).select('*, author:community_profiles!community_' + table + '_author_id_fkey' + WHO).single()).then(function (r) {
-        var it = asMember(r, table); byId[it.id] = it; d.close();
-        if (table === 'stories') { memberStories.push(it); ringBar(); toast('Your story is up for 24 hours.'); }
-        else { items.unshift(it); toast('Posted.'); home(); }
-      }).catch(function (err) { send.disabled = false; fail(err); });
-    } }, kinds, about, title, body, shown, file, add,
-      h('details', { 'class': 'fd-guide' }, h('summary', { text: 'Community guidelines' }), h('ul', {}, ...GUIDE.map(function (g) { return h('li', { text: g }); }))),
-      h('p', { 'class': 'fd-hint', text: 'By sharing you follow the guidelines above.' }),
-      send, h('a', { href: '../community/index.html#/write/new/article', text: 'Write a long article instead' })));
+    composerReady.then(function () {
+      window.SparkComposer.open({ h: h, ico: ico, q: q, sb: sb, user: user, toast: toast, fail: fail, cap: cap, TOPICS: TOPICS, hasTopics: hasTopics, hasKinds: hasKinds, who: WHO, home: home,
+        done: function (row, table) {
+          var it = asMember(row, table); byId[it.id] = it;
+          if (table === 'stories') { memberStories.push(it); ringBar(); } else items.unshift(it);
+        } }, start);
+    }).catch(fail);
   }
-  /* a story is made on a full card, the way it will look: words on a colour, or on your picture */
-  function storyComposer() {
-    var d = sheet('New story'), picture = '', theme = 1;
-    var text = h('textarea', { maxlength: 500, rows: 4, 'aria-label': 'Your story', placeholder: 'Type something\u2026' });
-    var card_ = h('div', { 'class': 'fd-storycard s1' }, text);
-    var file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-    var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Share to your story' });
-    var swatches = h('div', { 'class': 'fd-swatches', role: 'group', 'aria-label': 'Background' }, ...[0, 1, 2, 3, 4, 5].map(function (n) {
-      return h('button', { type: 'button', 'class': 's' + n, 'aria-label': 'Background ' + (n + 1), onclick: function () { theme = n; card_.className = 'fd-storycard s' + n + (picture ? ' pic' : ''); } });
-    }));
-    file.addEventListener('change', function () {
-      if (!file.files[0]) return; send.disabled = true; toast('Uploading picture\u2026');
-      upload(file.files[0]).then(function (u) { picture = u; card_.classList.add('pic'); card_.style.backgroundImage = 'url("' + encodeURI(u) + '")'; }).catch(fail).then(function () { send.disabled = false; });
-    });
-    d.appendChild(h('form', { 'class': 'fd-suggest', onsubmit: function (e) {
-      e.preventDefault();
-      var words = text.value.trim();
-      if (!words && !picture) return toast('Write something or add a picture.');
-      send.disabled = true;
-      q(sb.from('community_stories').insert({ author_id: user.id, body: words, image_url: picture || null, theme: theme }).select('*, author:community_profiles!community_stories_author_id_fkey' + WHO).single()).then(function (r) {
-        var it = asMember(r, 'stories'); byId[it.id] = it; memberStories.push(it); d.close(); ringBar(); toast('Your story is up for 24 hours.');
-      }).catch(function (err) { send.disabled = false; fail(err); });
-    } }, card_, swatches, h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Add a picture', onclick: function () { file.click(); } }), file, send,
-      h('p', { 'class': 'fd-hint' }, 'Disappears after 24 hours. By sharing you follow the ', h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'guidelines' }), '.')));
+  /* several pictures side by side, swiped like a slide show */
+  function carousel(list_, alts) {
+    var track = h('div', { 'class': 'fd-track', tabindex: '0', 'aria-label': 'Slides, swipe to see more' }, ...list_.map(function (u, i) { return h('img', { src: u, alt: alts[i] || 'Slide ' + (i + 1), loading: 'lazy' }); }));
+    var count = h('span', { 'class': 'fd-count', text: '1/' + list_.length });
+    var dots = h('div', { 'class': 'fd-dots', 'aria-hidden': 'true' }, ...list_.map(function (_, i) { return h('i', { 'class': i ? '' : 'on' }); }));
+    function now() { return Math.round(track.scrollLeft / (track.clientWidth || 1)); }
+    track.addEventListener('scroll', function () {
+      var n = now(); count.textContent = (n + 1) + '/' + list_.length;
+      [].forEach.call(dots.children, function (d, i) { d.className = i === n ? 'on' : ''; });
+    }, { passive: true });
+    function arrow(cls, step, label) { return h('button', { type: 'button', 'class': 'fd-arrow ' + cls, 'aria-label': label, text: step < 0 ? '\u2039' : '\u203a', onclick: function () { track.scrollTo({ left: (now() + step) * track.clientWidth, behavior: 'smooth' }); } }); }
+    return h('div', {}, h('div', { 'class': 'fd-slides' }, track, count, arrow('prev', -1, 'Previous slide'), arrow('next', 1, 'Next slide')), dots);
+  }
+  /* videos in the posts start silently when they are on screen */
+  var videoWatch = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { var p = e.target.play(); if (p) p.catch(function () {}); } else e.target.pause(); });
+  }, { threshold: 0.6 }) : null;
+  function movie(it) {
+    var v = h('video', { src: it.video, poster: it.img || null, loop: true, playsinline: true, preload: 'none', controls: !videoWatch });
+    v.muted = true; if (videoWatch) videoWatch.observe(v);
+    var sound = h('button', { type: 'button', 'class': 'fd-sound', text: 'Sound off', onclick: function () { v.muted = !v.muted; sound.textContent = v.muted ? 'Sound off' : 'Sound on'; if (v.paused) v.play().catch(function () {}); } });
+    return h('div', { 'class': 'fd-vid' }, v, sound);
   }
   /* report, or for the author and editors remove, something a member shared */
   function reportMember(it, closed) {
@@ -477,7 +436,7 @@
       if (it.cid && me) q(state.saved[it.id] ? sb.from('community_saves').insert({ user_id: user.id, target: it.cid }) : sb.from('community_saves').delete().eq('user_id', user.id).eq('target', it.cid)).catch(function () {});
     }, 'save');
     keep.classList.add('end'); paintSave(keep, it);
-    var media = picture(it);
+    var media = it.video ? movie(it) : it.slides ? carousel(it.slides, it.alts) : picture(it);
     var words = it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null;
     var board = media ? null : poster(it, words);
     var inner = h('div', { 'class': 'fd-inner' }, liked.likesEl,
@@ -656,7 +615,9 @@
       var name = s.name;
       var media = picture(it);
       var deco = media ? null : ico(it.topic); if (deco) deco.className += ' fd-mark';
-      var slide = h('div', { 'class': 'fd-slide ' + it.type + (media ? ' pic' : ' look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0)) + ' in-' + (how || 'fade') }, media || deco,
+      var clip = it.video ? h('video', { src: it.video, playsinline: true, loop: true }) : null;
+      if (clip) { media = clip; deco = null; var p = clip.play(); if (p) p.catch(function () { clip.muted = true; clip.play().catch(function () {}); }); }
+      var slide = h('div', { 'class': 'fd-slide ' + it.type + (it.card ? ' card' : '') + (media ? ' pic' : ' look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0)) + ' in-' + (how || 'fade') }, media || deco,
         h('div', { 'class': 'fd-caption' },
           h('span', { 'class': 'fd-sticker' }, ico(it.topic), it.ours ? conf.site : it.cid ? it.author.display_name : KINDS[it.type]),
           it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
@@ -705,9 +666,12 @@
     function tick(now) {
       raf = requestAnimationFrame(tick);
       var dt = Math.min(100, now - (last || now)); last = now;
-      var it = slides[n]; if (still || !it || paused || held || document.hidden || document.querySelector('.fd-sheet')) return;
+      var it = slides[n], clip = stage.querySelector('video');
+      var stop = !it || paused || held || document.hidden || document.querySelector('.fd-sheet');
+      if (clip) { if (stop) clip.pause(); else if (clip.paused) clip.play().catch(function () {}); }
+      if (still || stop) return;
       done += dt;
-      var need = 5000 + 35 * (it.text || '').length, fill = chrome.querySelectorAll('.fd-bars b')[n];
+      var need = clip && clip.duration ? clip.duration * 1000 : 5000 + 35 * (it.text || '').length, fill = chrome.querySelectorAll('.fd-bars b')[n];
       if (fill) fill.style.transform = 'scaleX(' + Math.min(1, done / need) + ')';
       if (done >= need) step(1);
     }

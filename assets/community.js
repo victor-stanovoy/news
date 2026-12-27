@@ -91,7 +91,8 @@
     String(body || '').replace(/\r/g, '').split(/\n[ \t]*\n/).forEach(function (b) {
       b = b.replace(/^[ \t\n]+|[ \t\n]+$/g, ''); if (!b) return;
       var m = b.match(/^!\[([^\]\n]{0,150})\]\(([^ )\n]+)\)$/);
-      if (m && imageOk(m[2])) out.appendChild(h('figure', {}, h('img', { src: m[2], alt: m[1], loading: 'lazy' })));
+      if (m && imageOk(m[2]) && /\.(mp4|webm|mov)$/i.test(m[2])) out.appendChild(h('figure', {}, h('video', { src: m[2], controls: true, playsinline: true, preload: 'metadata', style: 'width:100%' })));
+      else if (m && imageOk(m[2])) out.appendChild(h('figure', {}, h('img', { src: m[2], alt: m[1], loading: 'lazy' })));
       else if (/^## [^\n]+$/.test(b)) out.appendChild(inline(b.slice(3), h('h2')));
       else if (/^(> ?[^\n]*)(\n> ?[^\n]*)*$/.test(b)) out.appendChild(h('blockquote', {}, inline(b.replace(/(^|\n)> ?/g, '$1'), h('p'))));
       else if (/^(- [^\n]*)(\n- [^\n]*)*$/.test(b)) out.appendChild(h('ul', {}, b.split('\n').map(function (l) { return inline(l.slice(2), h('li')); })));
@@ -323,7 +324,7 @@
   function kindOf(p) { return KINDS[p && p.kind] ? p.kind : 'article'; }
   function splitPhoto(body) {      /* a photo post keeps its pictures as image lines, then the caption */
     var pics = [], rest = [];
-    String(body || '').replace(/\r/g, '').split(/\n[ \t]*\n/).forEach(function (b) { b = b.trim(); var m = b.match(IMG_LINE); if (m && imageOk(m[2])) pics.push(m[2]); else if (b) rest.push(b); });
+    String(body || '').replace(/\r/g, '').split(/\n[ \t]*\n/).forEach(function (b) { b = b.trim(); var m = b.match(IMG_LINE); if (m && imageOk(m[2]) && !/\.(mp4|webm|mov)$/i.test(m[2])) pics.push(m[2]); else if (b) rest.push(b); });
     return { pics: pics, caption: rest.join('\n\n') };
   }
   function domain(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
