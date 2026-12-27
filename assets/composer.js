@@ -1,184 +1,364 @@
-/* SparkNews Community: the post and story editor. Loaded when somebody presses Create.
+/* SparkNews Community: the post and story editor, in three steps: choose, edit, share.
    Every slide is drawn on a canvas, so what is on screen is exactly what gets posted. */
 (function () {
   'use strict';
   window.SparkComposer = { open: open };
 
-  var TYPES = [['photo', 'Photo'], ['text', 'Text'], ['quote', 'Quote'], ['question', 'Question'], ['list', 'List'], ['fact', 'Fact'], ['video', 'Video']];
-  var HINTS = { photo: 'Words on your photo (optional)', text: 'Type something\u2026', quote: 'The quote', question: 'Ask something\u2026', list: 'One item per line', fact: 'Did you know\u2026', video: '' };
-  var SECOND = { quote: 'Who said it', list: 'Title of the list', fact: 'Source', question: 'Small line underneath (optional)' };
-  var COLOURS = ['#f7f3ea', '#ffffff', '#110c4a', '#1b1b1f', '#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#8fd3c1'];
+  var W = 1080, MAX_SLIDES = 10, MAX_LAYERS = 30, MAX_VIDEO = 20 * 1024 * 1024, MAX_SECONDS = 60;
+  var COLOURS = ['#000000', '#ffffff', '#f7f3ea', '#110c4a', '#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#8fd3c1'];
   var FONTS = [['Modern', '"Figtree",system-ui,sans-serif', 800], ['Classic', 'Georgia,"Newsreader",serif', 500], ['Typewriter', '"Courier New",monospace', 700], ['Hand', '"Segoe Print","Bradley Hand",cursive', 700], ['Poster', 'Impact,"Arial Narrow",sans-serif', 400]];
-  var FILTERS = [['Original', ''], ['Mono', 'grayscale(1) contrast(1.1)'], ['Warm', 'sepia(.35) saturate(1.3)'], ['Cool', 'hue-rotate(15deg) saturate(.9) brightness(1.05)'], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Fade', 'contrast(.85) brightness(1.12) saturate(.8)']];
-  var STICKERS = ['\u2728', '\u2764\ufe0f', '\ud83d\udd25', '\ud83d\udca1', '\ud83c\udf0d', '\ud83d\udd2d', '\ud83c\udf3f', '\ud83d\udcda', '\ud83c\udfa8', '\ud83c\udfb5', '\ud83d\ude02', '\ud83e\udd14'];
-  var GUIDE = ['Share what you like: ideas, questions, photos, videos, books, places, projects, science, culture and everyday discoveries.', 'Say where a fact comes from. No rumours presented as fact.',
-    'Be kind. No harassment, hate, sexual content or violence.', 'Only your own words, pictures and videos, or ones you may share. Nobody else without their permission.', 'No spam, hidden adverts or personal details.'];
-  var MAX_SLIDES = 10, MAX_VIDEO = 20 * 1024 * 1024, MAX_SECONDS = 60;
+  var FILTERS = [['Normal', ''], ['Mono', 'grayscale(1) contrast(1.1)'], ['Warm', 'sepia(.35) saturate(1.3)'], ['Cool', 'hue-rotate(15deg) saturate(.9) brightness(1.05)'], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Fade', 'contrast(.85) brightness(1.12) saturate(.8)']];
+  var EMOJI = [['Smileys', '😀 😂 🥹 😊 😍 🤩 😎 🤔 🤯 😴 😭 😡 🥳 🤓 🫠 👀 🙌 👏 👍 👎 🤝 🙏 💪 🫶'],
+    ['Nature', '🌍 🌙 ☀️ ⭐ ✨ ⚡ 🔥 🌈 ❄️ 🌊 🌋 🌿 🌵 🌸 🍄 🍂 🐝 🦋 🐙 🐢 🦉 🐋 🐈 🐕'],
+    ['Things', '💡 🔭 🔬 🧪 🧬 🛰️ 🚀 🧠 📚 📖 ✏️ 🖋️ 🎨 🎭 🎵 🎬 📷 🏛️ 🗺️ ⏳ 🧩 ♟️ 🏆 🎁'],
+    ['Life', '☕ 🍎 🍕 🍜 🍰 ⚽ 🏀 🚲 ✈️ 🚆 🏔️ 🏖️ 🏠 🎉 💬 ❓ ❗ ✅ ❌ ➡️ ❤️ 💛 💙 🖤']];
+  /* line icons on a 24 x 24 grid, used both for the buttons here and as stickers */
+  var ICONS = {
+    heart: 'M12 20s-8-4.9-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6.1-8 11-8 11z', star: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.500l6.300-.8z',
+    bolt: 'M13 2L5 14h6l-1 8 8-12h-6z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+    check: 'M4 12.5l5 5L20 6.500', cross: 'M6 6l12 12M18 6L6 18', right: 'M4 12h15M13 6l6 6-6 6', up: 'M12 20V5M6 11l6-6 6 6', pin: 'M12 21s7-6.2 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7.5a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z',
+    music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM20 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', camera: 'M3 8h4l2-3h6l2 3h4v12H3zM12 10.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z', book: 'M3 5c3-1.500 6-1.500 9 .5 3-2 6-2 9-.5v14c-3-1.500-6-1.500-9 .5-3-2-6-2-9-.5zM12 5.500v14',
+    globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 2.500 3.800 5.500 3.800 9s-.8 6.500-3.800 9c-3-2.500-3.800-5.500-3.800-9S9 5.500 12 3z', leaf: 'M5 19C4 9 11 4 20 4c0 10-6 16-15 15zM5 19l8-8', flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.700 3h10.600a2 2 0 0 0 1.700-3l-5-9V3M8 15h8',
+    bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z', chat: 'M4 5h16v11H10l-5 4v-4H4z', eye: 'M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', cloud: 'M7 18a5 5 0 0 1-.5-10 6 6 0 0 1 11.500 1.500A4.300 4.300 0 0 1 17.500 18z', drop: 'M12 3s6 7 6 11.500a6 6 0 0 1-12 0C6 10 12 3 12 3z', mountain: 'M2 20L9 7l4 7 3-4 6 10z', trophy: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1.500 4.500 3.500 4.500M17 6h3c0 3-1.500 4.500-3.500 4.500M12 14v4M8 21h8', flag: 'M5 21V4M5 5h12l-2 4 2 4H5'
+  };
+  /* icons only used by the editor's own buttons */
+  var UI = { back: 'M15 4l-8 8 8 8', close: ICONS.cross, trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 2.500 6 2.500 8 0M9 9.500v.1M15 9.500v.1',
+    image: 'M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4M15.500 8.500v.1', filter: 'M9 4a6 6 0 1 0 0 12A6 6 0 0 0 9 4zM15 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', plus: 'M12 5v14M5 12h14', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', shapes: ICONS.star };
+  var START = [['photo', 'Photos', 'image'], ['video', 'Video', 'video'], ['text', 'Text', null, 'Aa'], ['quote', 'Quote', null, '“ ”'], ['question', 'Question', null, '?'], ['list', 'List', null, '1.'], ['fact', 'Did you know', 'bulb']];
+  var GUIDE = ['Share anything you like: ideas, questions, photos, videos, books, places, projects.', 'If you state a fact, say where it is from.',
+    'Be kind. No harassment, hate, sexual content or violence.', 'Use your own words, pictures and videos, or ones you may share. Ask before you post other people.', 'No spam, hidden adverts or personal details.'];
+
+  function text(words, o) { return Object.assign({ kind: 'text', text: words || '', font: 0, colour: '', box: false, align: 'center', size: 1, x: .5, y: .5, r: 0 }, o || {}); }
+  function hint(words, o) { return text('', Object.assign({ hint: words }, o)); }
+  function preset(type) {
+    var sl = { colour: 3, layers: [], img: null, video: null, filter: 0, zoom: 1, px: 0, py: 0 };
+    if (type === 'quote') { sl.colour = 2; sl.layers = [hint('“Tap to add the quote”', { font: 1, size: 1.1, y: .45 }), hint('Who said it', { size: .55, y: .68 })]; }
+    else if (type === 'question') { sl.colour = 4; sl.layers = [text('?', { size: 2.6, y: .3 }), hint('Ask something', { y: .55 })]; }
+    else if (type === 'list') { sl.colour = 7; sl.layers = [hint('Title of your list', { y: .2 }), hint('1. Tap to write\n2. One item per line', { size: .7, y: .55, align: 'left', font: 0 })]; }
+    else if (type === 'fact') { sl.colour = 8; sl.layers = [text('Did you know?', { size: .55, y: .24, box: true }), hint('Tap to add the fact', { y: .5 }), hint('Source', { size: .42, y: .8 })]; }
+    return sl;
+  }
 
   function open(ctx, start) {
-    var h = ctx.h, ico = ctx.ico, toast = ctx.toast;
-    var kind = start === 'story' ? 'story' : 'post', slides = [], at = 0, panel = 'type', busy = false;
+    var h = ctx.h, toast = ctx.toast;
+    var kind = start === 'story' ? 'story' : 'post', step = 'choose', slides = [], at = 0, chosen = null, busy = false;
     var d = h('dialog', { 'class': 'sc', 'aria-label': 'Create' });
-    var canvas = h('canvas', { 'class': 'sc-canvas', 'aria-label': 'Preview of your slide' }), g = canvas.getContext('2d');
-    var video = h('video', { 'class': 'sc-video', controls: true, playsinline: true, hidden: true });
-    var strip = h('div', { 'class': 'sc-strip' }), tools = h('div', { 'class': 'sc-tools' }), body = h('div', { 'class': 'sc-panel' }), fields = h('div', { 'class': 'sc-fields' });
-    var caption = h('textarea', { rows: 2, maxlength: 2000, 'aria-label': 'Caption', placeholder: 'Write a caption\u2026' });
-    var about = !ctx.hasTopics ? null : h('select', { 'aria-label': 'Topic' }, h('option', { value: '', text: 'Topic (optional)' }), ...ctx.TOPICS.map(function (t) { return h('option', { value: t, text: ctx.cap(t) }); }));
+    var canvas = h('canvas', { 'class': 'sc-canvas', 'aria-label': 'Your slide. Tap something to select it, drag to move it.' });
+    var video = h('video', { 'class': 'sc-video', controls: true, playsinline: true });
+    var caption = h('textarea', { rows: 3, maxlength: 2000, 'aria-label': 'Caption', placeholder: 'Write a caption…' });
+    var about = !ctx.hasTopics ? null : h('select', { 'aria-label': 'Topic' }, h('option', { value: '', text: 'No topic' }), ...ctx.TOPICS.map(function (t) { return h('option', { value: t, text: ctx.cap(t) }); }));
     var photos = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true });
+    var cut = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
     var movie = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', hidden: true });
-    var share = h('button', { type: 'button', 'class': 'sc-share', text: 'Share', onclick: publish });
-    var kinds = h('div', { 'class': 'sc-kinds', role: 'group', 'aria-label': 'What to make' }, ...[['post', 'Post'], ['story', 'Story']].map(function (k) {
-      return h('button', { type: 'button', 'data-kind': k[0], text: k[1], onclick: function () { kind = k[0]; paint(); } });
-    }));
+    var page = h('div', { 'class': 'sc-page' }), stage, strip, extra, bin, shareButton;
 
-    function blank(type) { return { type: type || 'text', text: '', second: '', colour: type === 'photo' ? 3 : 2, font: type === 'quote' ? 1 : 0, align: 'center', size: 1, x: .5, y: .5, ink: '', filter: 0, fit: 'cover', stickers: [], img: null, video: null }; }
+    function svg(path) {
+      var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', path); s.appendChild(p); return s;
+    }
+    function button(cls, label, fn, inside) { return h('button', { type: 'button', 'class': cls, 'aria-label': label, title: label, onclick: fn }, inside || label); }
+    function tool(icon, label, fn, letters) { return button('sc-tool', label, fn, letters ? h('b', { text: letters }) : svg(UI[icon] || ICONS[icon])); }
     function s() { return slides[at]; }
-    function ratio() { return kind === 'story' ? [1080, 1920] : [1080, 1350]; }
-    function ink(sl) {
-      if (sl.ink) return sl.ink;
+    function height() { return kind === 'story' ? 1920 : 1350; }
+    function auto(sl) {
       if (sl.img) return '#ffffff';
       var n = parseInt(COLOURS[sl.colour].slice(1), 16);
       return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#14122b' : '#ffffff';
     }
-    function wrap(c, text, width) {
+    function lines(c, words, width) {
       var out = [];
-      text.split('\n').forEach(function (para) {
+      words.split('\n').forEach(function (para) {
         var line = '';
         para.split(' ').forEach(function (word) {
           var next = line ? line + ' ' + word : word;
           if (c.measureText(next).width <= width || !line) line = next; else { out.push(line); line = word; }
-          while (c.measureText(line).width > width && line.length > 1) {   /* one very long word is broken */
-            var cut = line.length - 1; while (cut > 1 && c.measureText(line.slice(0, cut)).width > width) cut--;
-            out.push(line.slice(0, cut)); line = line.slice(cut);
+          while (c.measureText(line).width > width && line.length > 1) {
+            var n = line.length - 1; while (n > 1 && c.measureText(line.slice(0, n)).width > width) n--;
+            out.push(line.slice(0, n)); line = line.slice(n);
           }
         });
         out.push(line);
       });
       return out;
     }
-    function draw(sl, cv) {
-      var size = ratio(), W = size[0], H = size[1], c = cv.getContext('2d');
+    /* draws one layer around its own middle and remembers the area it covers */
+    function layer(c, sl, l, H, preview) {
+      var cx = l.x * W, cy = l.y * H, w = 0, ht = 0;
+      c.save(); c.translate(cx, cy); c.rotate(l.r * Math.PI / 180);
+      if (l.kind === 'emoji') {
+        w = ht = 180 * l.size; c.font = (150 * l.size) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(l.e, 0, 8 * l.size);
+      } else if (l.kind === 'icon') {
+        w = ht = 200 * l.size; c.scale(w / 24, w / 24); c.translate(-12, -12);
+        c.strokeStyle = l.colour || auto(sl); c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(ICONS[l.name]));
+      } else if (l.kind === 'pic') {
+        w = 400 * l.size; ht = w * l.img.height / l.img.width; c.drawImage(l.img, -w / 2, -ht / 2, w, ht);
+      } else {
+        var words = l.text || (preview ? l.hint : '');
+        if (words) {
+          var font = FONTS[l.font], px = 76 * l.size;
+          c.font = font[2] + ' ' + px + 'px ' + font[1]; c.textBaseline = 'middle';
+          var rows = lines(c, words, W - 140), lh = px * 1.3, wide = rows.reduce(function (m, r) { return Math.max(m, c.measureText(r).width); }, 0);
+          w = wide + 40; ht = rows.length * lh + 16;
+          var colour = l.colour || auto(sl);
+          if (!l.text) c.globalAlpha = .5;
+          rows.forEach(function (r, i) {
+            var y = -ht / 2 + 8 + lh * (i + .5), rw = c.measureText(r).width, x = l.align === 'left' ? -wide / 2 : l.align === 'right' ? wide / 2 - rw : -rw / 2;
+            if (l.box) { c.fillStyle = colour; c.fillRect(x - 18, y - lh / 2, rw + 36, lh + 1); c.fillStyle = /^#(f|e|8f)/i.test(colour) ? '#14122b' : '#ffffff'; }
+            else { c.fillStyle = colour; if (sl.img) { c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 12; } }
+            c.textAlign = 'left'; c.fillText(r, x, y); c.shadowBlur = 0;
+          });
+        }
+      }
+      c.restore();
+      l.box_ = { x: cx - w / 2, y: cy - ht / 2, w: w, h: ht };
+    }
+    function draw(sl, cv, preview) {
+      var H = height(), c = cv.getContext('2d');
       cv.width = W; cv.height = H;
       c.fillStyle = COLOURS[sl.colour]; c.fillRect(0, 0, W, H);
       if (sl.img) {
-        var k = Math[sl.fit === 'cover' ? 'max' : 'min'](W / sl.img.width, H / sl.img.height), w = sl.img.width * k, ht = sl.img.height * k;
-        c.save(); if ('filter' in c) c.filter = FILTERS[sl.filter][1] || 'none'; c.drawImage(sl.img, (W - w) / 2, (H - ht) / 2, w, ht); c.restore();
-        if (sl.text) { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(0, 0, W, H); }
+        var k = Math.max(W / sl.img.width, H / sl.img.height) * sl.zoom, w = sl.img.width * k, ht = sl.img.height * k;
+        c.save(); if ('filter' in c) c.filter = FILTERS[sl.filter][1] || 'none'; c.drawImage(sl.img, (W - w) / 2 + sl.px * W, (H - ht) / 2 + sl.py * H, w, ht); c.restore();
       }
-      var font = FONTS[sl.font], parts = [], text = sl.text;
-      var base = (text.length > 260 ? 46 : text.length > 120 ? 60 : text.length > 50 ? 76 : 96) * sl.size;
-      function part(words, px, weight, alpha) {
-        if (!words) return;
-        c.font = weight + ' ' + px + 'px ' + font[1];
-        wrap(c, words, W - 160).forEach(function (line) { parts.push({ t: line, px: px, w: weight, a: alpha || 1 }); });
+      sl.layers.forEach(function (l) { layer(c, sl, l, H, preview); });
+      if (preview && chosen && chosen !== 'photo' && sl.layers.indexOf(chosen) >= 0) {
+        var b = chosen.box_; c.save(); c.setLineDash([16, 12]); c.lineWidth = 4; c.strokeStyle = '#fff'; c.shadowColor = '#000'; c.shadowBlur = 6; c.strokeRect(b.x, b.y, b.w, b.h); c.restore();
       }
-      if (sl.type === 'question' && text) part('?', base * 2.4, font[2]);
-      if (sl.type === 'quote' && text) part('\u201c' + text + '\u201d', base, font[2]);
-      else if (sl.type === 'list') { part(sl.second, base * 1.1, font[2]); part(text.split('\n').filter(Boolean).map(function (l, i) { return (i + 1) + '.  ' + l; }).join('\n'), base * .72, 600); }
-      else if (sl.type === 'fact' && text) { part('DID YOU KNOW', base * .42, 800, .75); part(text, base, font[2]); }
-      else part(text, base, font[2]);
-      if (sl.type === 'quote' && sl.second) part('\u2014 ' + sl.second, base * .52, 600, .85);
-      if (sl.type === 'fact' && sl.second) part('Source: ' + sl.second, base * .4, 600, .75);
-      if (sl.type === 'question' && sl.second) part(sl.second, base * .5, 600, .85);
-      var total = parts.reduce(function (n, p) { return n + p.px * 1.28; }, 0);
-      var y = Math.max(60, Math.min(H - total - 60, H * sl.y - total / 2));
-      var x = sl.align === 'left' ? 80 + (sl.x - .5) * W : sl.align === 'right' ? W - 80 + (sl.x - .5) * W : W * sl.x;
-      c.textAlign = sl.align; c.textBaseline = 'top'; c.fillStyle = ink(sl);
-      if (sl.img) { c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 14; }
-      parts.forEach(function (p) { c.globalAlpha = p.a; c.font = p.w + ' ' + p.px + 'px ' + font[1]; c.fillText(p.t, x, y); y += p.px * 1.28; });
-      c.globalAlpha = 1; c.shadowBlur = 0; c.textAlign = 'center'; c.textBaseline = 'middle';
-      sl.stickers.forEach(function (st) { c.font = '150px system-ui,sans-serif'; c.fillText(st.e, st.x * W, st.y * H); });
-      if (!text && !sl.img && !sl.stickers.length && cv === canvas) { c.fillStyle = ink(sl); c.globalAlpha = .45; c.font = '600 52px ' + font[1]; c.fillText(sl.type === 'photo' ? 'Add a photo below' : HINTS[sl.type] || '', W / 2, H / 2); c.globalAlpha = 1; }
     }
     function redraw() {
-      var sl = s(), isVideo = sl.type === 'video';
-      video.hidden = !(isVideo && sl.video); canvas.hidden = !video.hidden;
-      if (sl.video && video.src !== sl.video.url) video.src = sl.video.url;
-      if (!canvas.hidden) draw(sl, canvas);
-      var mini = strip.children[at] && strip.children[at].querySelector('canvas');
-      if (mini) { var m = mini.getContext('2d'); mini.width = 108; mini.height = 108 * ratio()[1] / 1080; if (canvas.hidden) { m.fillStyle = '#000'; m.fillRect(0, 0, mini.width, mini.height); m.fillStyle = '#fff'; m.font = '40px sans-serif'; m.fillText('\u25b6', 36, mini.height / 2); } else m.drawImage(canvas, 0, 0, mini.width, mini.height); }
+      if (step !== 'edit') return;
+      var sl = s(); if (!sl.video) draw(sl, canvas, true);
+      var mini = strip && strip.children[at] && strip.children[at].querySelector('canvas');
+      if (mini) thumb(sl, mini);
+    }
+    function thumb(sl, mini) {
+      var m = mini.getContext('2d'); mini.width = 108; mini.height = Math.round(108 * height() / W);
+      if (sl.video) { if (sl.video.poster) m.drawImage(sl.video.poster, 0, 0, mini.width, mini.height); else { m.fillStyle = '#222'; m.fillRect(0, 0, mini.width, mini.height); } return; }
+      var full = document.createElement('canvas'); draw(sl, full, true); m.drawImage(full, 0, 0, mini.width, mini.height);
     }
 
-    /* drag the words, or a sticker, anywhere on the slide */
-    var drag = null;
-    function point(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; }
+    /* ---------- touching the slide: select, drag, pinch to resize and turn, drop on the bin to delete ---------- */
+    var fingers = {}, drag = null, pinch = null;
+    function point(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, cx: e.clientX, cy: e.clientY }; }
+    function hit(p) {
+      var x = p.x * W, y = p.y * height(), list = s().layers;
+      for (var i = list.length - 1; i >= 0; i--) { var b = list[i].box_; if (b && x >= b.x - 30 && x <= b.x + b.w + 30 && y >= b.y - 30 && y <= b.y + b.h + 30) return list[i]; }
+      return null;
+    }
+    function two() { var k = Object.keys(fingers); if (k.length < 2) return null; var a = fingers[k[0]], b = fingers[k[1]]; return { d: Math.hypot(a.cx - b.cx, a.cy - b.cy), a: Math.atan2(b.cy - a.cy, b.cx - a.cx) * 180 / Math.PI }; }
     canvas.addEventListener('pointerdown', function (e) {
-      var p = point(e), hit = null;
-      s().stickers.forEach(function (st) { if (Math.abs(st.x - p.x) < .09 && Math.abs(st.y - p.y) < .07) hit = st; });
-      drag = { what: hit || s(), dx: (hit || s()).x - p.x, dy: (hit || s()).y - p.y };
-      canvas.setPointerCapture(e.pointerId);
+      var p = point(e); fingers[e.pointerId] = p; canvas.setPointerCapture(e.pointerId);
+      var t = two();
+      if (t) { var what = chosen && chosen !== 'photo' ? chosen : s().img ? s() : null; if (what) pinch = { what: what, d: t.d, a: t.a, size: what.size || what.zoom, r: what.r || 0 }; drag = null; return; }
+      var l = hit(p);
+      chosen = l || (s().img ? 'photo' : null);
+      drag = chosen ? { l: l, x: p.x, y: p.y, ox: l ? l.x : s().px, oy: l ? l.y : s().py, moved: false } : null;
+      paintExtra(); redraw();
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (!drag) return; var p = point(e);
-      drag.what.x = Math.max(.05, Math.min(.95, p.x + drag.dx)); drag.what.y = Math.max(.05, Math.min(.95, p.y + drag.dy)); redraw();
+      if (!fingers[e.pointerId]) return;
+      var p = point(e); fingers[e.pointerId] = p;
+      var t = two();
+      if (t && pinch) {
+        if (pinch.what.kind) { pinch.what.size = Math.max(.25, Math.min(5, pinch.size * t.d / pinch.d)); pinch.what.r = pinch.r + t.a - pinch.a; }
+        else pinch.what.zoom = Math.max(.3, Math.min(4, pinch.size * t.d / pinch.d));
+        return redraw();
+      }
+      if (!drag) return;
+      var dx = p.x - drag.x, dy = p.y - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > .012) drag.moved = true;
+      if (!drag.moved) return;
+      if (drag.l) {
+        drag.l.x = Math.max(0, Math.min(1, drag.ox + dx)); drag.l.y = Math.max(0, Math.min(1, drag.oy + dy));
+        var r = bin.getBoundingClientRect(); bin.hidden = false; drag.over = p.cy > r.top - 24 && Math.abs(p.cx - (r.left + r.width / 2)) < 70; bin.classList.toggle('on', drag.over);
+      } else { s().px = drag.ox + dx; s().py = drag.oy + dy; }
+      redraw();
     });
-    canvas.addEventListener('pointerup', function () { drag = null; });
-    canvas.addEventListener('pointercancel', function () { drag = null; });
-
-    function chip(label, on, fn, attrs) { var b = h('button', Object.assign({ type: 'button', 'class': 'sc-chip', 'aria-pressed': String(!!on), text: label, onclick: fn }, attrs || {})); return b; }
-    function set(key, value) { s()[key] = value; paintPanel(); redraw(); }
-    function paintPanel() {
-      var sl = s(), row = [];
-      if (panel === 'type') row = TYPES.map(function (t) { return chip(t[1], sl.type === t[0], function () { setType(t[0]); }, { 'data-type': t[0] }); });
-      if (panel === 'colour') row = COLOURS.map(function (c, i) { return h('button', { type: 'button', 'class': 'sc-dot', style: 'background:' + c, 'aria-label': 'Background ' + (i + 1), 'aria-pressed': String(sl.colour === i), onclick: function () { set('colour', i); } }); });
-      if (panel === 'font') {
-        row = FONTS.map(function (f, i) { return chip(f[0], sl.font === i, function () { set('font', i); }); });
-        row.push(chip('Align: ' + sl.align, false, function () { set('align', { left: 'center', center: 'right', right: 'left' }[sl.align]); }), chip('A\u2212', false, function () { set('size', Math.max(.5, sl.size - .15)); }), chip('A+', false, function () { set('size', Math.min(1.8, sl.size + .15)); }));
-        ['', '#ffffff', '#14122b', '#f4d35e', '#ff5a7a'].forEach(function (c) { row.push(c ? h('button', { type: 'button', 'class': 'sc-dot', style: 'background:' + c, 'aria-label': 'Text colour ' + c, 'aria-pressed': String(sl.ink === c), onclick: function () { set('ink', c); } }) : chip('Auto colour', !sl.ink, function () { set('ink', ''); })); });
-      }
-      if (panel === 'photo') {
-        row = [chip(sl.img ? 'Change photo' : 'Add photos', false, function () { photos.click(); })];
-        if (sl.img) row = row.concat(FILTERS.map(function (f, i) { return chip(f[0], sl.filter === i, function () { set('filter', i); }); }), chip(sl.fit === 'cover' ? 'Show whole photo' : 'Fill the frame', false, function () { set('fit', sl.fit === 'cover' ? 'contain' : 'cover'); }), chip('Remove photo', false, function () { set('img', null); }));
-      }
-      if (panel === 'sticker') row = STICKERS.map(function (e) { return chip(e, false, function () { if (s().stickers.length < 8) s().stickers.push({ e: e, x: .3 + Math.random() * .4, y: .12 + Math.random() * .12 }); redraw(); }, { 'aria-label': 'Sticker ' + e }); }).concat(chip('Clear', false, function () { s().stickers = []; redraw(); }));
-      body.replaceChildren.apply(body, row);
-      [].forEach.call(tools.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.panel === panel)); b.hidden = s().type === 'video' && b.dataset.panel !== 'type'; });
+    function lift(e) {
+      delete fingers[e.pointerId];
+      if (Object.keys(fingers).length < 2) pinch = null;
+      if (!drag) return;
+      var was = drag; drag = null; bin.hidden = true;
+      if (was.over) return remove(was.l);
+      if (e.type === 'pointerup' && !was.moved && was.l && was.l.kind === 'text') write(was.l);
     }
-    function paintFields() {
-      var sl = s(), out = [];
-      if (sl.type === 'video') out.push(h('button', { type: 'button', 'class': 'fd-btn ghost', text: sl.video ? 'Choose another video' : 'Choose a video', onclick: function () { movie.click(); } }),
-        h('p', { 'class': 'fd-hint', text: 'Up to 60 seconds and 20 MB. The file is uploaded as it is, including anything your camera saved in it, such as the location.' }));
-      else {
-        var text = h('textarea', { rows: sl.type === 'list' ? 3 : 2, maxlength: 400, 'aria-label': 'Words on the slide', placeholder: HINTS[sl.type] });
-        text.value = sl.text; text.addEventListener('input', function () { sl.text = text.value; redraw(); });
-        out.push(text);
-        if (SECOND[sl.type]) {
-          var two = h('input', { type: 'text', maxlength: 100, 'aria-label': SECOND[sl.type], placeholder: SECOND[sl.type] });
-          two.value = sl.second; two.addEventListener('input', function () { sl.second = two.value; redraw(); }); out.push(two);
-        }
+    canvas.addEventListener('pointerup', lift);
+    canvas.addEventListener('pointercancel', lift);
+    function remove(l) {
+      var sl = s();
+      if (l === 'photo') sl.img = null; else sl.layers = sl.layers.filter(function (x) { return x !== l; });
+      chosen = null; paintExtra(); redraw();
+    }
+    function add(l) {
+      if (s().layers.length >= MAX_LAYERS) return toast('That is as much as one slide holds.');
+      s().layers.push(l); chosen = l; closeTray(); paintExtra(); redraw();
+    }
+
+    /* ---------- writing, on top of the slide ---------- */
+    function write(l) {
+      var fresh = !l, was = l;
+      l = Object.assign(text(), l || {});
+      var area = h('textarea', { rows: 3, maxlength: 400, 'aria-label': 'Your words', placeholder: l.hint || 'Type…' });
+      area.value = l.text;
+      var fonts = h('div', { 'class': 'sc-fonts' }), dots = h('div', { 'class': 'sc-dots' });
+      var align = button('sc-tool', 'Alignment', function () { l.align = { left: 'center', center: 'right', right: 'left' }[l.align]; look(); }, svg('M4 6h16M7 12h10M4 18h16'));
+      var boxed = button('sc-tool', 'Highlight', function () { l.box = !l.box; look(); }, h('b', { text: 'A' }));
+      var size = h('input', { type: 'range', min: '35', max: '220', 'aria-label': 'Text size', 'class': 'sc-size' });
+      size.value = l.size * 100; size.addEventListener('input', function () { l.size = size.value / 100; look(); });
+      function look() {
+        var colour = l.colour || '#ffffff';
+        area.style.fontFamily = FONTS[l.font][1]; area.style.fontWeight = FONTS[l.font][2]; area.style.textAlign = l.align; area.style.fontSize = Math.max(14, Math.min(44, 26 * l.size)) + 'px';
+        area.style.color = l.box ? (/^#(f|e|8f)/i.test(colour) ? '#14122b' : '#fff') : colour; area.style.background = l.box ? colour : 'transparent';
+        boxed.setAttribute('aria-pressed', String(l.box));
+        [].forEach.call(fonts.children, function (b, i) { b.setAttribute('aria-pressed', String(i === l.font)); });
+        [].forEach.call(dots.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.c === l.colour)); });
       }
-      fields.replaceChildren.apply(fields, out);
+      FONTS.forEach(function (f, i) { fonts.appendChild(button('sc-font', f[0], function () { l.font = i; look(); area.focus(); })); fonts.lastChild.style.fontFamily = f[1]; });
+      [''].concat(COLOURS).forEach(function (c) {
+        var b = button('sc-dot' + (c ? '' : ' auto'), c ? 'Colour ' + c : 'Automatic colour', function () { l.colour = c; look(); }, ' '); b.dataset.c = c; if (c) b.style.background = c; dots.appendChild(b);
+      });
+      var over = h('div', { 'class': 'sc-write' });
+      function done() {
+        l.text = area.value.replace(/\s+$/, ''); over.remove();
+        var list = s().layers;
+        if (!l.text && !l.hint) { s().layers = list.filter(function (x) { return x !== was; }); chosen = null; }
+        else if (fresh) add(l); else { Object.assign(was, l); chosen = was; }
+        paintExtra(); redraw();
+      }
+      over.appendChild(h('div', { 'class': 'sc-bar' }, align, boxed, button('sc-next', 'Done', done)));
+      over.appendChild(size); over.appendChild(area); over.appendChild(fonts); over.appendChild(dots);
+      over.done = done; d.appendChild(over); look(); area.focus();
+    }
+
+    /* ---------- the bottom sheet for emoji, icons, filters and backgrounds ---------- */
+    var tray = null;
+    function closeTray() { if (tray) { tray.remove(); tray = null; } }
+    function openTray(title, content) {
+      closeTray();
+      tray = h('div', { 'class': 'sc-tray' }, h('div', { 'class': 'sc-bar' }, h('b', { text: title }), button('sc-tool', 'Close', closeTray, svg(UI.close))), content);
+      d.appendChild(tray);
+    }
+    function emojiTray() {
+      var own = h('input', { type: 'text', 'aria-label': 'Type any emoji or symbol', placeholder: 'Or type any emoji or symbol', maxlength: 16 });
+      var go = button('sc-next', 'Add', function () { var v = own.value.trim(); if (v) add({ kind: 'emoji', e: v, size: 1, x: .5, y: .5, r: 0 }); });
+      openTray('Emoji', h('div', { 'class': 'sc-scroll' }, h('div', { 'class': 'sc-own' }, own, go),
+        ...EMOJI.map(function (g) { return h('div', {}, h('p', { text: g[0] }), h('div', { 'class': 'sc-grid' }, ...g[1].split(' ').map(function (e) { return button('', e, function () { add({ kind: 'emoji', e: e, size: 1, x: .5, y: .5, r: 0 }); }); }))); })));
+    }
+    function iconTray() {
+      openTray('Icons', h('div', { 'class': 'sc-scroll' }, h('div', { 'class': 'sc-grid' }, ...Object.keys(ICONS).map(function (n) { return button('', n, function () { add({ kind: 'icon', name: n, colour: '', size: 1, x: .5, y: .5, r: 0 }); }, svg(ICONS[n])); }))));
+    }
+    function filterTray() {
+      if (!s().img) return toast('Filters work on a photo. Add one with the picture button.');
+      openTray('Filters', h('div', { 'class': 'sc-row' }, ...FILTERS.map(function (f, i) {
+        var m = h('canvas', { width: 90, height: 90 }), g = m.getContext('2d'), img = s().img, k = Math.max(90 / img.width, 90 / img.height);
+        if ('filter' in g) g.filter = f[1] || 'none'; g.drawImage(img, (90 - img.width * k) / 2, (90 - img.height * k) / 2, img.width * k, img.height * k);
+        return button('sc-filter', f[0], function () { s().filter = i; redraw(); }, h('span', {}, m, f[0]));
+      })));
+    }
+    function colourTray() {
+      openTray('Background', h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c, i) { var b = button('sc-dot', 'Background ' + (i + 1), function () { s().colour = i; redraw(); }, ' '); b.style.background = c; return b; })));
+    }
+
+    /* what can be done with whatever is selected */
+    function paintExtra() {
+      if (step !== 'edit') return;
+      var sl = s(), out = [];
+      if (sl.video) out.push(button('sc-link', 'Choose another video', function () { movie.click(); }), h('small', { text: 'Uploaded as it is, including any location your camera saved in it.' }));
+      else if (chosen && chosen !== 'photo') {
+        var size = h('input', { type: 'range', min: '25', max: '400', 'aria-label': 'Size' }), turn = h('input', { type: 'range', min: '-180', max: '180', 'aria-label': 'Turn' });
+        size.value = chosen.size * 100; turn.value = chosen.r;
+        size.addEventListener('input', function () { chosen.size = size.value / 100; redraw(); });
+        turn.addEventListener('input', function () { chosen.r = Number(turn.value); redraw(); });
+        out.push(h('label', {}, 'Size', size), h('label', {}, 'Turn', turn));
+        if (chosen.kind === 'text') out.push(button('sc-link', 'Edit', function () { write(chosen); }));
+        if (chosen.kind === 'icon') out.push(h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c) { var b = button('sc-dot', 'Colour ' + c, function () { chosen.colour = c; redraw(); }, ' '); b.style.background = c; return b; })));
+        out.push(button('sc-link', 'Duplicate', function () { var copy = Object.assign({}, chosen, { x: Math.min(1, chosen.x + .06), y: Math.min(1, chosen.y + .06) }); delete copy.hint; add(copy); }),
+          button('sc-link red', 'Delete', function () { remove(chosen); }));
+      } else if (sl.img) {
+        var zoom = h('input', { type: 'range', min: '30', max: '300', 'aria-label': 'Zoom photo' }); zoom.value = sl.zoom * 100;
+        zoom.addEventListener('input', function () { sl.zoom = zoom.value / 100; redraw(); });
+        out.push(h('label', {}, 'Zoom', zoom), button('sc-link red', 'Delete photo', function () { remove('photo'); }));
+      } else out.push(h('small', { text: 'Tap an item to change or delete it.' }));
+      extra.replaceChildren.apply(extra, out);
     }
     function paintStrip() {
       strip.replaceChildren.apply(strip, slides.map(function (sl, i) {
-        return h('button', { type: 'button', 'class': 'sc-mini', 'aria-label': 'Slide ' + (i + 1), 'aria-pressed': String(i === at), onclick: function () { at = i; paint(); } }, h('canvas', {}));
+        var m = h('canvas', {}); thumb(sl, m);
+        return h('button', { type: 'button', 'class': 'sc-mini', 'aria-label': 'Slide ' + (i + 1), 'aria-pressed': String(i === at), onclick: function () { at = i; chosen = null; go('edit'); } }, m);
       }));
-      var keep = at;
-      slides.forEach(function (sl, i) { if (i !== keep) { at = i; redraw(); } }); at = keep;
-      if (slides.length < MAX_SLIDES) strip.appendChild(h('button', { type: 'button', 'class': 'sc-mini sc-add', 'aria-label': 'Add a slide', onclick: function () { slides.push(blank(s().type === 'video' ? 'text' : s().type)); at = slides.length - 1; slides[at].colour = slides[at - 1].colour; slides[at].font = slides[at - 1].font; paint(); } }, ico('plus')));
-      if (slides.length > 1) {
-        strip.appendChild(h('button', { type: 'button', 'class': 'sc-chip', text: 'Move left', disabled: at === 0, onclick: function () { slides.splice(at - 1, 0, slides.splice(at, 1)[0]); at--; paint(); } }));
-        strip.appendChild(h('button', { type: 'button', 'class': 'sc-chip', text: 'Delete slide', onclick: function () { slides.splice(at, 1); at = Math.min(at, slides.length - 1); paint(); } }));
-      }
-    }
-    function paint() {
-      [].forEach.call(kinds.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.kind === kind)); });
-      share.textContent = kind === 'story' ? 'Add to story' : 'Share';
-      caption.hidden = kind === 'story' && s().type !== 'video';
-      paintStrip(); paintFields(); paintPanel(); redraw();
-    }
-    function setType(type) {
-      var sl = s(); if (sl.type === type) return;
-      sl.type = type; if (type === 'quote') sl.font = 1;
-      if (type === 'video') movie.click(); else if (type === 'photo' && !sl.img) photos.click();
-      paint();
+      if (slides.length < MAX_SLIDES) strip.appendChild(button('sc-mini add', 'Add a slide', function () { var n = preset('text'); n.colour = s().colour; slides.push(n); at = slides.length - 1; chosen = null; go('edit'); }, svg(UI.plus)));
+      if (at > 0) strip.appendChild(tool('back', 'Move this slide earlier', function () { slides.splice(at - 1, 0, slides.splice(at, 1)[0]); at--; go('edit'); }));
+      strip.appendChild(tool('trash', 'Delete this slide', function () {
+        if (!empty(s()) && !window.confirm('Delete this slide?')) return;
+        slides.splice(at, 1); chosen = null;
+        if (!slides.length) return go('choose');
+        at = Math.min(at, slides.length - 1); go('edit');
+      }));
     }
 
+    /* ---------- the three steps ---------- */
+    function header(left, title, right) { return h('div', { 'class': 'sc-bar' }, left, h('b', { text: title }), right || h('span')); }
+    function leave() { if (slides.every(empty) && !caption.value || window.confirm('Discard what you made?')) d.close(); }
+    function go(next) {
+      step = next; closeTray(); video.pause();
+      if (step === 'choose') {
+        page.replaceChildren(header(tool('close', 'Close', leave), kind === 'story' ? 'New story' : 'New post'),
+          h('div', { 'class': 'sc-choose' }, ...START.map(function (t) {
+            return button('sc-start', t[1], function () { begin(t[0]); }, h('span', {}, t[2] ? svg(UI[t[2]] || ICONS[t[2]]) : h('i', { text: t[3] }), t[1]));
+          })),
+          h('div', { 'class': 'sc-kinds', role: 'group', 'aria-label': 'What to make' }, ...[['post', 'POST'], ['story', 'STORY']].map(function (k) {
+            var b = button('', k[1], function () { kind = k[0]; go('choose'); }); b.dataset.kind = k[0]; b.setAttribute('aria-pressed', String(kind === k[0])); return b;
+          })));
+      } else if (step === 'edit') {
+        var sl = s();
+        stage = h('div', { 'class': 'sc-stage' });
+        strip = h('div', { 'class': 'sc-strip' }); extra = h('div', { 'class': 'sc-extra' });
+        bin = h('div', { 'class': 'sc-bin', hidden: true }, svg(UI.trash));
+        if (sl.video) { video.src = sl.video.url; stage.appendChild(video); }
+        else {
+          stage.appendChild(canvas);
+          stage.appendChild(h('div', { 'class': 'sc-side' }, tool(null, 'Add text', function () { write(); }, 'Aa'), tool('smile', 'Add emoji', emojiTray), tool('shapes', 'Add an icon', iconTray),
+            tool('image', sl.img ? 'Add a picture on top' : 'Add a photo', function () { (s().img ? cut : photos).click(); }), tool('filter', 'Filters', filterTray),
+            button('sc-tool', 'Background colour', colourTray, h('i', { 'class': 'sc-wheel' }))));
+          stage.appendChild(bin);
+        }
+        page.replaceChildren(header(tool('back', 'Back', function () { go('choose'); }), slides.length > 1 ? (at + 1) + ' of ' + slides.length : '', button('sc-next', 'Next', next_)), stage, extra, strip);
+        paintStrip(); paintExtra(); redraw();
+      } else share();
+    }
+    function begin(type) {
+      if (type === 'photo') return photos.click();
+      if (type === 'video') return movie.click();
+      /* coming back to this step adds to what is there */
+      var n = preset(type);
+      if (slides.length >= MAX_SLIDES) return go('edit');
+      slides.push(n); at = slides.length - 1; chosen = null; go('edit');
+      if (type === 'text') write();
+    }
+    function next_() {
+      if (!slides.some(function (sl) { return !empty(sl); })) return toast('Add some words, a photo or a video first.');
+      if (kind === 'post' && slides.length > 1 && slides.some(function (sl) { return sl.video; })) return toast('A video is posted on its own. Delete the other slides or the video.');
+      chosen = null; go('share');
+    }
+    function share() {
+      var use = slides.filter(function (sl) { return !empty(sl); }), video_ = use.some(function (sl) { return sl.video; });
+      shareButton = button('sc-share', kind === 'story' ? 'Add to your story' : 'Share', publish);
+      page.replaceChildren(header(tool('back', 'Back to editing', function () { go('edit'); }), kind === 'story' ? 'Your story' : 'New post'),
+        h('div', { 'class': 'sc-last' },
+          h('div', { 'class': 'sc-row' }, ...use.map(function (sl) { var m = h('canvas', { 'class': 'sc-thumb' }); thumb(sl, m); return m; })),
+          kind === 'post' || video_ ? caption : null, about,
+          h('div', { 'class': 'sc-rules' }, h('h3', { text: 'Before you share' }), h('ul', {}, ...GUIDE.map(function (g) { return h('li', { text: g }); })),
+            h('p', {}, h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'Read the full community rules' }))),
+          shareButton, kind === 'post' ? h('a', { 'class': 'sc-long', href: '../community/index.html#/write/new/article', text: 'Writing something long? Use the article editor' }) : null));
+    }
+
+    /* ---------- files ---------- */
     function loadImage(file) {
       return new Promise(function (ok, no) {
         if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return no(new Error('Please choose JPG, PNG or WebP pictures.'));
         var img = new Image(), url = URL.createObjectURL(file);
-        img.onload = function () {   /* shrunk here; drawing it also leaves the camera and location data behind */
+        img.onload = function () {   /* redrawn here, which leaves the camera and location data behind */
           var k = Math.min(1, 1920 / Math.max(img.width, img.height)), c = document.createElement('canvas');
           c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           URL.revokeObjectURL(url); ok(c);
@@ -191,13 +371,18 @@
       var files = [].slice.call(photos.files || [], 0, MAX_SLIDES); photos.value = '';
       if (!files.length) return;
       Promise.all(files.map(loadImage)).then(function (list) {
+        var here = step === 'edit' && !s().video && !s().img;   /* the picture button fills the slide in front of you */
         list.forEach(function (img, i) {
-          if (i && slides.length >= MAX_SLIDES) return;
-          if (i) { slides.push(blank('photo')); at = slides.length - 1; }
-          s().img = img; s().type = 'photo';
+          var sl = here && !i ? s() : null;
+          if (!sl) { if (slides.length >= MAX_SLIDES) return; sl = preset('photo'); slides.push(sl); if (!i) at = slides.length - 1; }
+          sl.img = img;
         });
-        panel = 'photo'; paint();
+        chosen = null; go('edit');
       }).catch(ctx.fail);
+    });
+    cut.addEventListener('change', function () {
+      var file = cut.files && cut.files[0]; cut.value = '';
+      if (file) loadImage(file).then(function (img) { add({ kind: 'pic', img: img, size: 1, x: .5, y: .5, r: 0 }); }).catch(ctx.fail);
     });
     movie.addEventListener('change', function () {
       var file = movie.files && movie.files[0]; movie.value = '';
@@ -209,39 +394,39 @@
       probe.onerror = function () { toast('This browser cannot read that video. An MP4 works best.'); };
       probe.onloadedmetadata = function () {
         if (probe.duration > MAX_SECONDS + 1) return toast('Videos can be up to 60 seconds.');
-        var sl = s(); sl.type = 'video'; sl.video = { file: file, url: url, poster: null };
+        var clip = { file: file, url: url, poster: null };
         probe.onseeked = function () {
           var c = document.createElement('canvas'), k = Math.min(1, 1080 / Math.max(probe.videoWidth, probe.videoHeight, 1));
           c.width = Math.round(probe.videoWidth * k) || 1080; c.height = Math.round(probe.videoHeight * k) || 1080;
-          c.getContext('2d').drawImage(probe, 0, 0, c.width, c.height); sl.video.poster = c;
+          c.getContext('2d').drawImage(probe, 0, 0, c.width, c.height); clip.poster = c;
+          if (step === 'edit') paintStrip();
         };
+        if (step === 'edit' && s().video) s().video = clip;
+        else { if (slides.length >= MAX_SLIDES) return; var sl = preset('video'); sl.video = clip; slides.push(sl); at = slides.length - 1; }
+        chosen = null; go('edit');
         probe.currentTime = Math.min(.2, probe.duration || 0);
-        paint();
       };
       probe.src = url;
     });
 
     /* ---------- publishing ---------- */
+    function written(sl) { return sl.layers.filter(function (l) { return l.kind === 'text' && l.text && l.text !== '?' && l.text !== 'Did you know?'; }).map(function (l) { return l.text; }).join(' · ').replace(/[\[\]()\n]+/g, ' ').trim(); }
+    function empty(sl) { return !sl.video && !sl.img && !sl.layers.some(function (l) { return l.kind !== 'text' || (l.text && l.text !== '?' && l.text !== 'Did you know?'); }); }
     function blobOf(cv) { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('Could not prepare the picture.')); }, 'image/jpeg', .86); }); }
     function put(blob, prefix, ext, type) {
       var path = ctx.user.id + '/' + prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + ext;
-      return ctx.q(ctx.sb.storage.from('community').upload(path, blob, { contentType: type })).then(function () { return ctx.sb.storage.from('community').getPublicUrl(path).data.publicUrl; }, function (e) {
-        if (/^video/.test(type) && /mime|not supported|exceeded|too large/i.test(e.message || '')) throw new Error('Video uploads are not switched on for this site yet.');
-        throw e;
-      });
+      return ctx.q(ctx.sb.storage.from('community').upload(path, blob, { contentType: type })).then(function () { return ctx.sb.storage.from('community').getPublicUrl(path).data.publicUrl; });
     }
     function uploadSlide(sl) {
-      if (sl.type === 'video') {
+      if (sl.video) {
         var v = sl.video, ext = v.file.type === 'video/webm' ? 'webm' : v.file.type === 'video/quicktime' ? 'mov' : 'mp4';
         return put(v.file, 'v-', ext, v.file.type).then(function (url) {
           return blobOf(v.poster || document.createElement('canvas')).then(function (b) { return put(b, 'poster-', 'jpg', 'image/jpeg'); }).then(function (poster) { return { video: url, image: poster }; });
         });
       }
-      var cv = document.createElement('canvas'); draw(sl, cv);
+      var cv = document.createElement('canvas'); draw(sl, cv, false);
       return blobOf(cv).then(function (b) { return put(b, 'card-', 'jpg', 'image/jpeg'); }).then(function (url) { return { image: url }; });
     }
-    function words(sl) { return [sl.type === 'list' ? sl.second : sl.text, sl.type === 'list' ? sl.text : sl.second].filter(Boolean).join(' \u00b7 ').replace(/[\[\]()\n]+/g, ' ').trim(); }
-    function empty(sl) { return sl.type === 'video' ? !sl.video : !sl.text.trim() && !sl.img && !sl.stickers.length; }
     function insert(table, row) {
       return ctx.q(ctx.sb.from('community_' + table).insert(row).select('*, author:community_profiles!community_' + table + '_author_id_fkey' + ctx.who).single())
         .then(function (r) { ctx.done(r, table); });
@@ -249,44 +434,42 @@
     function publish() {
       if (busy) return;
       var use = slides.filter(function (sl) { return !empty(sl); });
-      if (!use.length) return toast('Add some words, a photo or a video first.');
-      if (kind === 'post' && use.length > 1 && use.some(function (sl) { return sl.type === 'video'; })) return toast('A video is posted on its own. Remove the other slides or the video.');
-      busy = true; share.disabled = true; share.textContent = 'Sharing\u2026';
-      var topic = about && about.value, text = caption.value.trim(), job;
+      busy = true; shareButton.disabled = true; shareButton.textContent = 'Sharing…';
+      var topic = about && about.value, words = caption.value.trim(), job;
       if (kind === 'story') {
         job = use.reduce(function (before, sl) {
           return before.then(function () {
             return uploadSlide(sl).then(function (u) {
-              var row = { author_id: ctx.user.id, body: (sl.type === 'video' ? text : words(sl)).slice(0, 500), image_url: u.video || u.image, theme: 1 };
+              var row = { author_id: ctx.user.id, body: (sl.video ? words : written(sl)).slice(0, 500), image_url: u.video || u.image, theme: 1 };
               if (topic) row.topic = topic;
               return insert('stories', row).then(function () { slides.splice(slides.indexOf(sl), 1); });   /* a retry does not post it twice */
             });
           });
         }, Promise.resolve());
       } else {
-        job = use.reduce(function (before, sl) { return before.then(function (all) { return uploadSlide(sl).then(function (u) { u.alt = words(sl).slice(0, 140); all.push(u); return all; }); }); }, Promise.resolve([])).then(function (up) {
+        job = use.reduce(function (before, sl) { return before.then(function (all) { return uploadSlide(sl).then(function (u) { u.alt = written(sl).slice(0, 140); all.push(u); return all; }); }); }, Promise.resolve([])).then(function (up) {
           var media = up.map(function (u) { return u.video ? '![video](' + u.video + ')' : '![' + u.alt + '](' + u.image + ')'; });
-          var first = use[0], title = (words(first) || text).replace(/\s+/g, ' ').slice(0, 80) || (first.type === 'video' ? 'Video' : 'Photo');
-          var row = { author_id: ctx.user.id, title: title, body: media.concat(text ? [text] : []).join('\n\n'), cover_url: up[0].image, status: 'published' };
+          var title = (written(use[0]) || words).replace(/\s+/g, ' ').slice(0, 80) || (use[0].video ? 'Video' : 'Photo');
+          var row = { author_id: ctx.user.id, title: title, body: media.concat(words ? [words] : []).join('\n\n'), cover_url: up[0].image, status: 'published' };
           if (topic) row.topic = topic;
           if (ctx.hasKinds) row.kind = 'photo';
           return insert('posts', row);
         });
       }
       job.then(function () { d.close(); toast(kind === 'story' ? 'Your story is up for 24 hours.' : 'Posted.'); if (kind === 'post') ctx.home(); })
-        .catch(function (e) { busy = false; share.disabled = false; if (!slides.length) slides.push(blank()); at = 0; paint(); ctx.fail(e); });
+        .catch(function (e) { busy = false; at = 0; if (slides.length) go('share'); else go('choose'); ctx.fail(e); });
     }
 
-    [['type', 'Type'], ['colour', 'Colour'], ['font', 'Text'], ['photo', 'Photo'], ['sticker', 'Stickers']].forEach(function (t) {
-      tools.appendChild(h('button', { type: 'button', 'data-panel': t[0], text: t[1], onclick: function () { panel = t[0]; paintPanel(); } }));
-    });
-    slides.push(blank('text'));
-    d.appendChild(h('header', {}, h('button', { type: 'button', 'class': 'sc-x', 'aria-label': 'Close', onclick: function () { if (slides.every(empty) && !caption.value || window.confirm('Discard what you made?')) d.close(); } }, ico('close')), kinds, share));
-    d.appendChild(h('div', { 'class': 'sc-main' }, h('div', { 'class': 'sc-stage' }, canvas, video), strip, tools, body, fields, h('div', { 'class': 'sc-fields' }, caption, about),
-      h('details', { 'class': 'fd-guide' }, h('summary', { text: 'Community guidelines' }), h('ul', {}, ...GUIDE.map(function (x) { return h('li', { text: x }); }))),
-      h('p', { 'class': 'fd-hint' }, 'By sharing you follow the guidelines. ', kind === 'post' ? h('a', { href: '../community/index.html#/write/new/article', text: 'Write a long article instead' }) : ''), photos, movie));
+    d.appendChild(page); d.appendChild(photos); d.appendChild(cut); d.appendChild(movie);
     d.addEventListener('close', function () { video.pause(); d.remove(); });
-    d.addEventListener('cancel', function (e) { if (!(slides.every(empty) && !caption.value)) e.preventDefault(); });
-    document.body.appendChild(d); d.showModal(); paint();
+    d.addEventListener('cancel', function (e) {   /* Escape closes what is on top first */
+      e.preventDefault();
+      var over = d.querySelector('.sc-write');
+      if (over) over.done(); else if (tray) closeTray(); else leave();
+    });
+    d.addEventListener('keydown', function (e) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && step === 'edit' && chosen && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); remove(chosen); }
+    });
+    document.body.appendChild(d); d.showModal(); go('choose');
   }
 })();
