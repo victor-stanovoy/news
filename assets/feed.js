@@ -108,16 +108,20 @@
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     function note(a, b, c) { d.appendChild(h('p', { 'class': 'fd-note' }, a, b ? h('a', { href: b, text: c }) : null)); }
     function refresh() {
-      q(sb.from(table).select('id,body,hidden,created_at,author_id,author:community_profiles!' + table + '_author_id_fkey(display_name)').eq(column, key).order('created_at').limit(300)).then(function (rows) {
+      var creator = it.cid && me && it.author.user_id === me.user_id;
+      q(sb.from(table).select('id,body,hidden,created_at,author_id' + (it.cid ? ',pinned' : '') + ',author:community_profiles!' + table + '_author_id_fkey(display_name)').eq(column, key).order('created_at').limit(300)).then(function (rows) {
+        rows.sort(function (a, b) { return !!b.pinned - !!a.pinned; });
         box.replaceChildren();
         if (!rows.length) box.appendChild(h('p', { 'class': 'fd-c', text: 'No comments yet. What do you make of it?' }));
         rows.forEach(function (r) {
           var own = me && r.author_id === me.user_id;
           function act(label, fn) { return h('button', { type: 'button', text: label, onclick: fn }); }
-          box.appendChild(h('div', { 'class': 'fd-c' },
+          box.appendChild(h('div', { 'class': 'fd-c' + (r.pinned ? ' pinned' : '') },
+            r.pinned ? h('small', { 'class': 'fd-pinned', text: 'Pinned by the author' }) : null,
             h('b', { text: r.author ? r.author.display_name : 'Former member' }),
             h('small', { text: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + (r.hidden ? ' · hidden' : '') }),
             h('p', { text: r.body }),
+            creator ? act(r.pinned ? 'Unpin' : 'Pin', function () { q(sb.rpc('community_pin_comment', { p_id: r.id, p_on: !r.pinned })).then(refresh).catch(fail); }) : null,
             own ? act('Delete', function () { if (confirm('Delete this comment?')) q(sb.from(table).delete().eq('id', r.id)).then(function () { bump(-1); refresh(); }).catch(fail); })
               : me ? act('Report', function () {
                 q(it.cid ? sb.from('community_reports').insert({ reporter_id: user.id, target_type: 'comment', target_id: r.id, reason: 'Reported in Discover' })
@@ -301,6 +305,7 @@
       if (story) it.alt = it.text; else if (title && alts[0] && alts[0].indexOf(title.slice(0, 20)) === 0) it.title = '';
     }
     if (a.user_id) authors[a.user_id] = a;
+    it.pinned = r.pinned_at || '';
     counts[it.id] = { likes: r.like_count || 0, comments: r.comment_count || 0 };
     return it;
   }
@@ -387,6 +392,9 @@
       items = items.filter(function (x) { return x.id !== it.id; }); memberStories = memberStories.filter(function (x) { return x.id !== it.id; });
       [].forEach.call(document.querySelectorAll('.fd-card[data-id="' + it.id + '"]'), function (el) { el.remove(); }); ringBar();
     }
+    if (it.author.user_id === me.user_id && type === 'post') box.appendChild(h('button', { type: 'button', 'class': 'fd-btn ghost', text: it.pinned ? 'Unpin from my profile' : 'Pin to my profile', onclick: function () {
+      q(sb.rpc('community_pin_post', { p_id: it.cid, p_on: !it.pinned })).then(function () { d.close(); it.pinned = it.pinned ? '' : new Date().toISOString(); toast(it.pinned ? 'Pinned to your profile.' : 'Unpinned.'); if (route) show(); }).catch(fail);
+    } }));
     if (it.author.user_id === me.user_id) box.appendChild(h('button', { type: 'button', 'class': 'fd-btn', text: 'Delete my ' + type, onclick: function () {
       if (confirm('Delete this ' + type + '?')) q(sb.from('community_' + it.table).delete().eq('id', it.cid)).then(function () { gone('Deleted.'); }).catch(fail);
     } }));
@@ -439,6 +447,7 @@
     var media = it.video ? movie(it) : it.slides ? carousel(it.slides, it.alts) : picture(it);
     var words = it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null;
     var board = media ? null : poster(it, words);
+    if (media && words && it.cid) words.prepend(h('b', { 'class': 'fd-by', text: it.author.handle || it.author.display_name || 'member' }), ' ');
     var inner = h('div', { 'class': 'fd-inner' }, liked.likesEl,
       media && it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
       media || it.title ? words : null,
@@ -567,7 +576,8 @@
       if (ids.length) out.push({ key: 't:' + t, topic: t, name: cap(t), ids: ids, cover: daily ? daily.cover : '' });
     });
     out.forEach(function (s) { s.stamp = s.ids.join(); });
-    return out.sort(function (a, b) { return (state.story[a.key] === a.stamp) - (state.story[b.key] === b.stamp); });   /* unseen first */
+    /* people before topics, and unseen first within each */
+    return out.sort(function (a, b) { return (!a.person - !b.person) || ((state.story[a.key] === a.stamp) - (state.story[b.key] === b.stamp)); });
   }
   function ringBar() {
     if (!bar) return;
@@ -714,14 +724,13 @@
 
   /* ---------- the curated feeds ---------- */
   /* every fourth card is one of the site's own articles: unread ones first, newest first */
+  /* what people share comes first, newest first (seen ones after unseen); the automatic posts follow */
   function weave(pool, old) {
-    var ours = pool.filter(function (i) { return i.ours; }), rest = pool.filter(function (i) { return !i.ours && i.type !== 'post' && i.type !== 'member'; }), out = [];
-    var posts = pool.filter(function (i) { return i.type === 'post' || i.type === 'member'; }).sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.at < b.at ? 1 : -1); });
-    posts.forEach(function (p, n) { rest.splice(Math.min(rest.length, 1 + n * 4), 0, p); });   /* newest reader posts near the top */
+    var shared = function (i) { return i.type === 'post' || i.type === 'member'; };
+    var posts = pool.filter(shared).sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.at < b.at ? 1 : -1); });
+    var ours = pool.filter(function (i) { return i.ours && !shared(i); }), rest = pool.filter(function (i) { return !i.ours && !shared(i); }), out = posts.slice();
     ours.sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.rank - b.rank); });
-    while (ours.length || rest.length) {
-      if (ours.length && (out.length % 4 === 0 || !rest.length)) out.push(ours.shift()); else out.push(rest.shift());
-    }
+    for (var n = 0; ours.length || rest.length; n++) out.push(ours.length && (n % 4 === 0 || !rest.length) ? ours.shift() : rest.shift());
     return out;
   }
   function pick() {
@@ -862,28 +871,123 @@
     return h('div', { 'class': 'fd-page' }, h('div', { 'class': 'fd-profile' }, face, stat(pool.length, 'posts')),
       h('h1', { text: cap(t) }), h('div', { 'class': 'fd-two' }, followButton('t:' + t)), grid(pool));
   }
+  /* ---------- profiles ---------- */
+  var ACCENTS = ['#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#14122b'];
+  var PROFILE_ICONS = {
+    grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', save: 'M6 3h12v18l-6-4-6 4z',
+    pin: 'M9 3h6l-1 6 4 4H6l4-4zM12 13v8', stack: 'M8 8h13v13H8zM16 8V3H3v13h5'
+  };
+  function line(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'fd-line'); p.setAttribute('d', PROFILE_ICONS[name]); s.appendChild(p); return s;
+  }
+  /* a picture for a profile: shrunk and re-saved here, which leaves camera and location data behind */
+  function sendPicture(file, max, prefix) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.reject(new Error('Please choose a JPG, PNG or WebP picture.'));
+    return new Promise(function (ok, no) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { if (b) ok(b); else no(new Error('Could not read that picture.')); }, 'image/jpeg', 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); };
+      img.src = url;
+    }).then(function (blob) {
+      var path = user.id + '/' + prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.jpg';
+      return q(sb.storage.from('community').upload(path, blob, { contentType: 'image/jpeg' })).then(function () { return sb.storage.from('community').getPublicUrl(path).data.publicUrl; });
+    });
+  }
+  function editProfile(p) {
+    var d = sheet('Edit profile'), draft = { banner_url: p.banner_url || null, avatar_url: p.avatar_url || null, accent: p.accent };
+    var banner = h('div', { 'class': 'fd-banner' }), face = h('div', { 'class': 'fd-editface' });
+    function paint() {
+      banner.style.background = ACCENTS[draft.accent || 0];
+      banner.replaceChildren(ownPicture(draft.banner_url) ? h('img', { src: draft.banner_url, alt: 'Your banner' }) : '');
+      face.replaceChildren(avatar({ avatar_url: draft.avatar_url, display_name: p.display_name }));
+      [].forEach.call(colours.children, function (b, i) { b.setAttribute('aria-pressed', String(i === (draft.accent || 0))); });
+    }
+    function picker(key, max, label) {
+      var input = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+      input.addEventListener('change', function () {
+        if (!input.files[0]) return; save_.disabled = true; toast('Uploading\u2026');
+        sendPicture(input.files[0], max, key === 'banner_url' ? 'banner-' : 'face-').then(function (u) { draft[key] = u; paint(); }).catch(fail).then(function () { save_.disabled = false; });
+      });
+      return h('div', { 'class': 'fd-pickrow' }, h('button', { type: 'button', 'class': 'fd-textbtn', text: 'Change ' + label, onclick: function () { input.click(); } }),
+        h('button', { type: 'button', 'class': 'fd-textbtn red', text: 'Remove', onclick: function () { draft[key] = null; paint(); } }), input);
+    }
+    var colours = h('div', { 'class': 'fd-swatches', role: 'group', 'aria-label': 'Profile colour' }, ...ACCENTS.map(function (c, i) {
+      return h('button', { type: 'button', style: 'background:' + c, 'aria-label': 'Colour ' + (i + 1), onclick: function () { draft.accent = i; paint(); } });
+    }));
+    var name = h('input', { type: 'text', maxlength: 50, required: true }), handle = h('input', { type: 'text', maxlength: 24, required: true, pattern: '[a-z0-9_]{3,24}' });
+    var bio = h('textarea', { rows: 3, maxlength: 300 }), link = h('input', { type: 'url', maxlength: 200, placeholder: 'https://' });
+    name.value = p.display_name; handle.value = p.handle; bio.value = p.bio || ''; link.value = p.link || '';
+    var save_ = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Save' });
+    function field(label, el) { return h('label', { 'class': 'fd-field' }, h('span', { text: label }), el); }
+    d.appendChild(h('form', { 'class': 'fd-suggest', onsubmit: function (e) {
+      e.preventDefault();
+      var row = { display_name: name.value.trim(), handle: handle.value.trim().toLowerCase(), bio: bio.value.trim() || null, link: link.value.trim() || null,
+        banner_url: draft.banner_url, avatar_url: draft.avatar_url, accent: draft.accent || 0 };
+      if (row.link && !/^https:\/\/[^\s<>"']+$/.test(row.link)) return toast('A link has to start with https://');
+      save_.disabled = true;
+      q(sb.from('community_profiles').update(row).eq('user_id', user.id).select('*').single()).then(function (fresh) {
+        me = Object.assign(me, fresh || row); authors[me.user_id] = me; d.close(); toast('Saved.'); show(); ringBar();
+      }).catch(function (err) { save_.disabled = false; if (err.code === '23505') toast('That username is taken.'); else fail(err); });
+    } }, banner, picker('banner_url', 1600, 'banner'), face, picker('avatar_url', 640, 'photo'), field('Name', name), field('Username', handle), field('Bio', bio), field('Link', link), h('p', { 'class': 'fd-hint', text: 'Profile colour' }), colours, save_,
+      h('a', { href: '../community/index.html#/me/settings', text: 'Privacy, sign out and account' })));
+    paint();
+  }
+  function shareProfile(p) {
+    var url = location.href.split('#')[0] + '#u/@' + p.handle;
+    if (navigator.share) navigator.share({ title: p.display_name, url: url }).catch(function () {});
+    else navigator.clipboard.writeText(url).then(function () { toast('Profile link copied.'); }, function () { toast(url); });
+  }
+  function tile(it) {
+    var mark = it.pinned ? 'pin' : it.video ? 'video' : it.slides ? 'stack' : '';
+    var label = it.title || it.text || it.alt || 'Post';
+    return h('button', { type: 'button', 'class': 'fd-tile2 tall look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0), 'aria-label': (it.pinned ? 'Pinned: ' : '') + label.slice(0, 90), onclick: function () { openPost(it); } },
+      it.img ? h('img', { src: it.img, alt: '', loading: 'lazy' }) : h('span', { text: label }), mark ? line(mark) : '');
+  }
+  function tiles(pool, none) { return pool.length ? h('div', { 'class': 'fd-grid' }, ...pool.map(tile)) : h('p', { 'class': 'fd-empty', text: none }); }
   function profilePage(who) {
     var box = h('div', { 'class': 'fd-page' }, h('p', { 'class': 'fd-empty', text: 'Loading\u2026' }));
     var own = who === 'me';
-    function note(text, link, label) { box.replaceChildren(h('p', { 'class': 'fd-empty' }, text), link ? h('a', { 'class': 'fd-btn', href: link, text: label }) : null || ''); }
+    function note(text, link, label) { box.replaceChildren(h('p', { 'class': 'fd-empty' }, text), link ? h('a', { 'class': 'fd-btn', href: link, text: label }) : ''); }
     if (own && !me) { note(user ? 'Finish joining to get your profile (age 14 and over).' : 'Sign in to get your profile, post and share stories.', '../community/index.html#/' + (user ? 'join' : 'login'), user ? 'Join the community' : 'Sign in or join'); return box; }
     if (!sb) { note('Profiles are not available right now.'); return box; }
-    var find = sb.from('community_profiles').select('user_id,handle,display_name,avatar_url,bio');
+    var find = sb.from('community_profiles').select('*');
     find = own ? find.eq('user_id', user.id) : who.charAt(0) === '@' ? find.eq('handle', who.slice(1)) : find.eq('user_id', who);
     q(find.maybeSingle()).then(function (p) {
       if (!p) return note('This profile does not exist.');
       var mine = me && p.user_id === me.user_id;
       return q(sb.from('community_posts').select('*, author:community_profiles!community_posts_author_id_fkey' + WHO).eq('author_id', p.user_id).eq('status', 'published').eq('hidden', false).order('published_at', { ascending: false }).limit(90)).then(function (rows) {
         var posts_ = rows.map(function (r) { var it = asMember(r, 'posts'); byId[it.id] = it; return it; });
-        var ring = storiesOf(p.user_id), likes = posts_.reduce(function (n, i) { return n + (counts[i.id] || {}).likes; }, 0);
+        posts_.sort(function (a, b) { return (b.pinned || '') < (a.pinned || '') ? -1 : (b.pinned || '') > (a.pinned || '') ? 1 : 0; });   /* pinned first, the rest stay newest first */
+        var ring = storiesOf(p.user_id), likes = posts_.reduce(function (n, i) { return n + ((counts[i.id] || {}).likes || 0); }, 0);
+        var accent = ACCENTS[p.accent || 0];
         var face = h(ring.length ? 'button' : 'span', { 'class': 'fd-big' + (ring.length ? ' ringed' : ''), 'aria-label': ring.length ? 'Watch the story' : null,
           onclick: ring.length ? function () { play([{ key: 'u:' + p.user_id, person: p, name: p.display_name, ids: ring.map(function (i) { return i.id; }), stamp: ring.map(function (i) { return i.id; }).join() }], 0); } : null }, avatar(p));
-        box.replaceChildren(h('div', { 'class': 'fd-profile' }, face, stat(posts_.length, 'posts'), stat(likes || 0, 'likes')),
-          h('h1', { text: p.display_name }), h('p', { 'class': 'fd-handle', text: '@' + p.handle }), p.bio ? h('p', { text: p.bio }) : '',
-          mine ? h('div', { 'class': 'fd-two' }, h('a', { 'class': 'fd-btn ghost', href: '../community/index.html#/me/settings', text: 'Edit profile' }),
-            h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'New story', onclick: function () { compose('story'); } }))
-            : h('div', { 'class': 'fd-two' }, followButton('u:' + p.user_id)),
-          grid(posts_, mine ? 'Your posts appear here.' : 'No posts yet.'),
+        if (ring.length) face.style.borderColor = accent;
+        var banner = h('div', { 'class': 'fd-banner', style: 'background:' + accent }, ownPicture(p.banner_url) ? h('img', { src: p.banner_url, alt: '' }) : '');
+        var views = [['grid', 'Posts', function () { return tiles(posts_, mine ? 'Share your first post.' : 'No posts yet.'); }],
+          ['video', 'Videos', function () { return tiles(posts_.filter(function (i) { return i.video; }), 'No videos yet.'); }]];
+        if (mine) views.push(['save', 'Saved', function () { return grid(kept(state.saved), 'Press the bookmark on anything you want to keep.'); }]);
+        var area = h('div'), bar_ = h('div', { 'class': 'fd-switch' }, ...views.map(function (v, n) {
+          return h('button', { type: 'button', 'aria-label': v[1], title: v[1], 'aria-pressed': String(!n), onclick: function (e) {
+            [].forEach.call(bar_.children, function (x) { x.setAttribute('aria-pressed', String(x === e.currentTarget)); }); area.replaceChildren(v[2]());
+          } }, line(v[0]));
+        }));
+        area.appendChild(views[0][2]());
+        var btn = function (label, fn) { return h('button', { type: 'button', 'class': 'fd-btn ghost', text: label, onclick: fn }); };
+        box.replaceChildren(
+          h('p', { 'class': 'fd-user' }, p.handle), banner,
+          h('div', { 'class': 'fd-profile' }, face, stat(posts_.length, 'posts'), stat(p.follower_count || 0, 'followers'), stat(likes, 'likes')),
+          h('div', { 'class': 'fd-bio' }, h('b', { text: p.display_name }), p.bio ? h('p', { text: p.bio }) : '',
+            p.link && /^https:\/\/[^\s<>"']+$/.test(p.link) ? h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer nofollow ugc', text: p.link.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') }) : ''),
+          h('div', { 'class': 'fd-two' }, mine ? btn('Edit profile', function () { editProfile(p); }) : followButton('u:' + p.user_id), btn('Share profile', function () { shareProfile(p); }), mine ? btn('New story', function () { compose('story'); }) : ''),
+          bar_, area,
           mine && staff ? h('p', { 'class': 'fd-note' }, h('a', { href: '../editor/index.html#/moderation', text: 'Moderation is in the editor panel' })) : '');
       });
     }).catch(function () { note('This profile could not be loaded.'); });
