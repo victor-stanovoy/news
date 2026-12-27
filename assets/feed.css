@@ -412,3 +412,19 @@ html,body.fdapp{height:100%;overflow:hidden}
 .fd-sheet .fd-swatches button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 .fd-by{margin-right:2px}
 .fd-pinned{display:block;font-weight:800}
+/* tiles: the picture always fills the tile */
+.fd .fd-tile2{position:relative;display:block}
+.fd-tile2>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fd-tile2>span{position:absolute;inset:0;margin:0;padding:8px;display:flex;align-items:center;justify-content:center;text-align:center}
+.fd-back{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.fd .fd-back button{background:none;border:0;font-size:28px;line-height:1;padding:2px 8px;color:var(--ink)}
+.fd-posts .fd-card{margin:0 0 8px}
+/* editor: history, more tools, adjustments */
+.sc-history{display:flex;justify-content:center;align-items:center;gap:2px}
+.sc .sc-ratio{font-size:12px;font-weight:800;border:1.5px solid #fff;border-radius:6px;padding:3px 7px;margin-left:6px}
+.sc-side{justify-content:safe center;gap:0;overflow-y:auto;scrollbar-width:none}
+.sc .sc-side .sc-tool{flex:none;height:40px}
+.sc-extra{max-height:30vh;overflow-y:auto}
+.sc-extra .sc-full{flex:1 1 100%;min-width:0}
+.sc-slider{display:flex;align-items:center;gap:10px;font-size:13px;padding:5px 4px}
+.sc-slider>span{width:84px}

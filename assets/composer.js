@@ -7,7 +7,12 @@
   var W = 1080, MAX_SLIDES = 10, MAX_LAYERS = 30, MAX_VIDEO = 20 * 1024 * 1024, MAX_SECONDS = 60;
   var COLOURS = ['#000000', '#ffffff', '#f7f3ea', '#110c4a', '#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#8fd3c1'];
   var FONTS = [['Modern', '"Figtree",system-ui,sans-serif', 800], ['Classic', 'Georgia,"Newsreader",serif', 500], ['Typewriter', '"Courier New",monospace', 700], ['Hand', '"Segoe Print","Bradley Hand",cursive', 700], ['Poster', 'Impact,"Arial Narrow",sans-serif', 400]];
-  var FILTERS = [['Normal', ''], ['Mono', 'grayscale(1) contrast(1.1)'], ['Warm', 'sepia(.35) saturate(1.3)'], ['Cool', 'hue-rotate(15deg) saturate(.9) brightness(1.05)'], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Fade', 'contrast(.85) brightness(1.12) saturate(.8)']];
+  /* a filter is a set of adjustments: brightness, contrast, saturation, warmth (worked out here, so it works on every phone) */
+  var FILTERS = [['Normal', 0, 0, 0, 0], ['Mono', 0, 10, -100, 0], ['Warm', 4, 0, 15, 35], ['Cool', 4, 0, -8, -30], ['Vivid', 0, 15, 45, 0], ['Fade', 14, -18, -20, 8], ['Noir', -8, 40, -100, 0], ['Sunset', 2, 8, 25, 55]];
+  var SLIDERS = [['Brightness', 'bright'], ['Contrast', 'contrast'], ['Saturation', 'sat'], ['Warmth', 'warm'], ['Vignette', 'vignette']];
+  var SHAPES = { rect: 'M4 6h16v12H4z', circle: ICONS_CIRCLE(), line: 'M4 20L20 4', arrow: 'M4 20L20 4M11 4h9v9' };
+  function ICONS_CIRCLE() { return 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'; }
+  var RATIOS = [['4:5', 1350], ['1:1', 1080], ['16:9', 608]];
   var EMOJI = [['Smileys', '😀 😂 🥹 😊 😍 🤩 😎 🤔 🤯 😴 😭 😡 🥳 🤓 🫠 👀 🙌 👏 👍 👎 🤝 🙏 💪 🫶'],
     ['Nature', '🌍 🌙 ☀️ ⭐ ✨ ⚡ 🔥 🌈 ❄️ 🌊 🌋 🌿 🌵 🌸 🍄 🍂 🐝 🦋 🐙 🐢 🦉 🐋 🐈 🐕'],
     ['Things', '💡 🔭 🔬 🧪 🧬 🛰️ 🚀 🧠 📚 📖 ✏️ 🖋️ 🎨 🎭 🎵 🎬 📷 🏛️ 🗺️ ⏳ 🧩 ♟️ 🏆 🎁'],
@@ -24,7 +29,7 @@
   };
   /* icons only used by the editor's own buttons */
   var UI = { back: 'M15 4l-8 8 8 8', close: ICONS.cross, trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', smile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 2.500 6 2.500 8 0M9 9.500v.1M15 9.500v.1',
-    image: 'M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4M15.500 8.500v.1', filter: 'M9 4a6 6 0 1 0 0 12A6 6 0 0 0 9 4zM15 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', plus: 'M12 5v14M5 12h14', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', shapes: ICONS.star };
+    image: 'M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4M15.500 8.500v.1', filter: 'M9 4a6 6 0 1 0 0 12A6 6 0 0 0 9 4zM15 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', plus: 'M12 5v14M5 12h14', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6', redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6', pen: 'M4 20l4-1L20 7l-3-3L5 16zM14 6l3 3', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6', square: 'M5 5h14v14H5z', video: 'M3 6h13v12H3zM16 10l5-3v10l-5-3', shapes: ICONS.star };
   var START = [['photo', 'Photos', 'image'], ['video', 'Video', 'video'], ['text', 'Text', null, 'Aa'], ['quote', 'Quote', null, '“ ”'], ['question', 'Question', null, '?'], ['list', 'List', null, '1.'], ['fact', 'Did you know', 'bulb']];
   var GUIDE = ['Share anything you like: ideas, questions, photos, videos, books, places, projects.', 'If you state a fact, say where it is from.',
     'Be kind. No harassment, hate, sexual content or violence.', 'Use your own words, pictures and videos, or ones you may share. Ask before you post other people.', 'No spam, hidden adverts or personal details.'];
@@ -32,7 +37,7 @@
   function text(words, o) { return Object.assign({ kind: 'text', text: words || '', font: 0, colour: '', box: false, align: 'center', size: 1, x: .5, y: .5, r: 0 }, o || {}); }
   function hint(words, o) { return text('', Object.assign({ hint: words }, o)); }
   function preset(type) {
-    var sl = { colour: 3, layers: [], img: null, video: null, filter: 0, zoom: 1, px: 0, py: 0 };
+    var sl = { colour: 3, layers: [], img: null, video: null, filter: 0, bright: 0, contrast: 0, sat: 0, warm: 0, vignette: 0, turn: 0, flip: false, zoom: 1, px: 0, py: 0, undo: [], redo: [] };
     if (type === 'quote') { sl.colour = 2; sl.layers = [hint('“Tap to add the quote”', { font: 1, size: 1.1, y: .45 }), hint('Who said it', { size: .55, y: .68 })]; }
     else if (type === 'question') { sl.colour = 4; sl.layers = [text('?', { size: 2.6, y: .3 }), hint('Ask something', { y: .55 })]; }
     else if (type === 'list') { sl.colour = 7; sl.layers = [hint('Title of your list', { y: .2 }), hint('1. Tap to write\n2. One item per line', { size: .7, y: .55, align: 'left', font: 0 })]; }
@@ -42,7 +47,7 @@
 
   function open(ctx, start) {
     var h = ctx.h, toast = ctx.toast;
-    var kind = start === 'story' ? 'story' : 'post', step = 'choose', slides = [], at = 0, chosen = null, busy = false;
+    var shape = 0, pen = null, kind = start === 'story' ? 'story' : 'post', step = 'choose', slides = [], at = 0, chosen = null, busy = false;
     var d = h('dialog', { 'class': 'sc', 'aria-label': 'Create' });
     var canvas = h('canvas', { 'class': 'sc-canvas', 'aria-label': 'Your slide. Tap something to select it, drag to move it.' });
     var video = h('video', { 'class': 'sc-video', controls: true, playsinline: true });
@@ -60,7 +65,33 @@
     function button(cls, label, fn, inside) { return h('button', { type: 'button', 'class': cls, 'aria-label': label, title: label, onclick: fn }, inside || label); }
     function tool(icon, label, fn, letters) { return button('sc-tool', label, fn, letters ? h('b', { text: letters }) : svg(UI[icon] || ICONS[icon])); }
     function s() { return slides[at]; }
-    function height() { return kind === 'story' ? 1920 : 1350; }
+    function height() { return kind === 'story' ? 1920 : RATIOS[shape][1]; }
+    /* undo and redo, per slide */
+    var KEPT = ['colour', 'img', 'filter', 'bright', 'contrast', 'sat', 'warm', 'vignette', 'turn', 'flip', 'zoom', 'px', 'py'];
+    function snap(sl) { var o = { layers: sl.layers.map(function (l) { var c = Object.assign({}, l); if (l.points) c.points = l.points.slice(); return c; }) }; KEPT.forEach(function (k) { o[k] = sl[k]; }); return o; }
+    function remember() { var sl = s(); sl.undo.push(snap(sl)); if (sl.undo.length > 40) sl.undo.shift(); sl.redo = []; }
+    function travel(from, to) { var sl = s(); if (!sl[from].length) return toast(from === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.'); sl[to].push(snap(sl)); Object.assign(sl, sl[from].pop()); chosen = null; closeTray(); paintExtra(); redraw(); }
+    /* the photo with its turn, flip and adjustments worked in; kept until one of them changes */
+    function photo(sl) {
+      var f = FILTERS[sl.filter], b = f[1] + sl.bright, k = f[2] + sl.contrast, sat = f[3] + sl.sat, warm = f[4] + sl.warm;
+      var key = [b, k, sat, warm, sl.turn, sl.flip].join();
+      if (sl.done && sl.done.from === sl.img && sl.done.key === key) return sl.done.canvas;
+      var img = sl.img, side = sl.turn % 180 !== 0, out = document.createElement('canvas'), g = out.getContext('2d');
+      out.width = side ? img.height : img.width; out.height = side ? img.width : img.height;
+      g.translate(out.width / 2, out.height / 2); g.rotate(sl.turn * Math.PI / 180); if (sl.flip) g.scale(-1, 1); g.drawImage(img, -img.width / 2, -img.height / 2);
+      if (b || k || sat || warm) {
+        var data = g.getImageData(0, 0, out.width, out.height), p = data.data, c = 1 + k / 100, m = 1 + sat / 100, add = b * 1.2, w = warm * .5;
+        for (var i = 0; i < p.length; i += 4) {
+          var grey = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114;
+          p[i] = (grey + (p[i] - grey) * m - 128) * c + 128 + add + w;
+          p[i + 1] = (grey + (p[i + 1] - grey) * m - 128) * c + 128 + add;
+          p[i + 2] = (grey + (p[i + 2] - grey) * m - 128) * c + 128 + add - w;
+        }
+        g.putImageData(data, 0, 0);
+      }
+      sl.done = { from: sl.img, key: key, canvas: out };
+      return out;
+    }
     function auto(sl) {
       if (sl.img) return '#ffffff';
       var n = parseInt(COLOURS[sl.colour].slice(1), 16);
@@ -85,8 +116,19 @@
     /* draws one layer around its own middle and remembers the area it covers */
     function layer(c, sl, l, H, preview) {
       var cx = l.x * W, cy = l.y * H, w = 0, ht = 0;
-      c.save(); c.translate(cx, cy); c.rotate(l.r * Math.PI / 180);
-      if (l.kind === 'emoji') {
+      if (l.kind === 'draw') {
+        c.save(); c.strokeStyle = l.colour; c.lineWidth = l.width; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+        l.points.forEach(function (p, i) { c[i ? 'lineTo' : 'moveTo'](p[0] * W, p[1] * H); });
+        if (l.points.length === 1) c.lineTo(l.points[0][0] * W + .1, l.points[0][1] * H);
+        c.stroke(); c.restore(); l.box_ = null; return;
+      }
+      c.save(); c.translate(cx, cy); c.rotate(l.r * Math.PI / 180); c.globalAlpha = l.alpha == null ? 1 : l.alpha;
+      if (l.kind === 'shape') {
+        w = ht = 400 * l.size; var u = w / 24; c.scale(u, u); c.translate(-12, -12);
+        var path = new Path2D(SHAPES[l.name]);
+        if (l.filled && (l.name === 'rect' || l.name === 'circle')) { c.fillStyle = l.colour || auto(sl); c.fill(path); }
+        else { c.strokeStyle = l.colour || auto(sl); c.lineWidth = 8 / u * Math.max(1, l.size * 1.4); c.lineCap = c.lineJoin = 'round'; c.stroke(path); }
+      } else if (l.kind === 'emoji') {
         w = ht = 180 * l.size; c.font = (150 * l.size) + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(l.e, 0, 8 * l.size);
       } else if (l.kind === 'icon') {
         w = ht = 200 * l.size; c.scale(w / 24, w / 24); c.translate(-12, -12);
@@ -101,7 +143,7 @@
           var rows = lines(c, words, W - 140), lh = px * 1.3, wide = rows.reduce(function (m, r) { return Math.max(m, c.measureText(r).width); }, 0);
           w = wide + 40; ht = rows.length * lh + 16;
           var colour = l.colour || auto(sl);
-          if (!l.text) c.globalAlpha = .5;
+          if (!l.text) c.globalAlpha *= .5;
           rows.forEach(function (r, i) {
             var y = -ht / 2 + 8 + lh * (i + .5), rw = c.measureText(r).width, x = l.align === 'left' ? -wide / 2 : l.align === 'right' ? wide / 2 - rw : -rw / 2;
             if (l.box) { c.fillStyle = colour; c.fillRect(x - 18, y - lh / 2, rw + 36, lh + 1); c.fillStyle = /^#(f|e|8f)/i.test(colour) ? '#14122b' : '#ffffff'; }
@@ -118,11 +160,21 @@
       cv.width = W; cv.height = H;
       c.fillStyle = COLOURS[sl.colour]; c.fillRect(0, 0, W, H);
       if (sl.img) {
-        var k = Math.max(W / sl.img.width, H / sl.img.height) * sl.zoom, w = sl.img.width * k, ht = sl.img.height * k;
-        c.save(); if ('filter' in c) c.filter = FILTERS[sl.filter][1] || 'none'; c.drawImage(sl.img, (W - w) / 2 + sl.px * W, (H - ht) / 2 + sl.py * H, w, ht); c.restore();
+        var img = photo(sl), k = Math.max(W / img.width, H / img.height) * sl.zoom, w = img.width * k, ht = img.height * k;
+        c.drawImage(img, (W - w) / 2 + sl.px * W, (H - ht) / 2 + sl.py * H, w, ht);
+      }
+      if (sl.vignette) {
+        var v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.hypot(W, H) / 2);
+        v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,' + sl.vignette / 120 + ')'); c.fillStyle = v; c.fillRect(0, 0, W, H);
       }
       sl.layers.forEach(function (l) { layer(c, sl, l, H, preview); });
-      if (preview && chosen && chosen !== 'photo' && sl.layers.indexOf(chosen) >= 0) {
+      if (preview && drag && drag.moved && drag.l) {   /* guides when something sits in the middle */
+        c.save(); c.strokeStyle = '#4aa8ff'; c.lineWidth = 3;
+        if (drag.l.x === .5) { c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.stroke(); }
+        if (drag.l.y === .5) { c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke(); }
+        c.restore();
+      }
+      if (preview && chosen && chosen !== 'photo' && chosen.box_ && sl.layers.indexOf(chosen) >= 0) {
         var b = chosen.box_; c.save(); c.setLineDash([16, 12]); c.lineWidth = 4; c.strokeStyle = '#fff'; c.shadowColor = '#000'; c.shadowBlur = 6; c.strokeRect(b.x, b.y, b.w, b.h); c.restore();
       }
     }
@@ -149,8 +201,9 @@
     function two() { var k = Object.keys(fingers); if (k.length < 2) return null; var a = fingers[k[0]], b = fingers[k[1]]; return { d: Math.hypot(a.cx - b.cx, a.cy - b.cy), a: Math.atan2(b.cy - a.cy, b.cx - a.cx) * 180 / Math.PI }; }
     canvas.addEventListener('pointerdown', function (e) {
       var p = point(e); fingers[e.pointerId] = p; canvas.setPointerCapture(e.pointerId);
+      if (pen) { remember(); pen.line = { kind: 'draw', colour: pen.colour, width: pen.width, points: [[p.x, p.y]] }; s().layers.push(pen.line); return redraw(); }
       var t = two();
-      if (t) { var what = chosen && chosen !== 'photo' ? chosen : s().img ? s() : null; if (what) pinch = { what: what, d: t.d, a: t.a, size: what.size || what.zoom, r: what.r || 0 }; drag = null; return; }
+      if (t) { var what = chosen && chosen !== 'photo' ? chosen : s().img ? s() : null; if (what) remember(); if (what) pinch = { what: what, d: t.d, a: t.a, size: what.size || what.zoom, r: what.r || 0 }; drag = null; return; }
       var l = hit(p);
       chosen = l || (s().img ? 'photo' : null);
       drag = chosen ? { l: l, x: p.x, y: p.y, ox: l ? l.x : s().px, oy: l ? l.y : s().py, moved: false } : null;
@@ -159,6 +212,7 @@
     canvas.addEventListener('pointermove', function (e) {
       if (!fingers[e.pointerId]) return;
       var p = point(e); fingers[e.pointerId] = p;
+      if (pen) { if (pen.line) { pen.line.points.push([p.x, p.y]); redraw(); } return; }
       var t = two();
       if (t && pinch) {
         if (pinch.what.kind) { pinch.what.size = Math.max(.25, Math.min(5, pinch.size * t.d / pinch.d)); pinch.what.r = pinch.r + t.a - pinch.a; }
@@ -169,8 +223,10 @@
       var dx = p.x - drag.x, dy = p.y - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > .012) drag.moved = true;
       if (!drag.moved) return;
+      if (!drag.saved) { remember(); drag.saved = true; }
       if (drag.l) {
-        drag.l.x = Math.max(0, Math.min(1, drag.ox + dx)); drag.l.y = Math.max(0, Math.min(1, drag.oy + dy));
+        var nx = Math.max(0, Math.min(1, drag.ox + dx)), ny = Math.max(0, Math.min(1, drag.oy + dy));
+        drag.l.x = Math.abs(nx - .5) < .02 ? .5 : nx; drag.l.y = Math.abs(ny - .5) < .015 ? .5 : ny;
         var r = bin.getBoundingClientRect(); bin.hidden = false; drag.over = p.cy > r.top - 24 && Math.abs(p.cx - (r.left + r.width / 2)) < 70; bin.classList.toggle('on', drag.over);
       } else { s().px = drag.ox + dx; s().py = drag.oy + dy; }
       redraw();
@@ -178,21 +234,22 @@
     function lift(e) {
       delete fingers[e.pointerId];
       if (Object.keys(fingers).length < 2) pinch = null;
+      if (pen) { pen.line = null; return; }
       if (!drag) return;
-      var was = drag; drag = null; bin.hidden = true;
+      var was = drag; drag = null; bin.hidden = true; redraw();
       if (was.over) return remove(was.l);
       if (e.type === 'pointerup' && !was.moved && was.l && was.l.kind === 'text') write(was.l);
     }
     canvas.addEventListener('pointerup', lift);
     canvas.addEventListener('pointercancel', lift);
     function remove(l) {
-      var sl = s();
+      var sl = s(); remember();
       if (l === 'photo') sl.img = null; else sl.layers = sl.layers.filter(function (x) { return x !== l; });
       chosen = null; paintExtra(); redraw();
     }
     function add(l) {
       if (s().layers.length >= MAX_LAYERS) return toast('That is as much as one slide holds.');
-      s().layers.push(l); chosen = l; closeTray(); paintExtra(); redraw();
+      remember(); s().layers.push(l); chosen = l; closeTray(); paintExtra(); redraw();
     }
 
     /* ---------- writing, on top of the slide ---------- */
@@ -223,7 +280,7 @@
         l.text = area.value.replace(/\s+$/, ''); over.remove();
         var list = s().layers;
         if (!l.text && !l.hint) { s().layers = list.filter(function (x) { return x !== was; }); chosen = null; }
-        else if (fresh) add(l); else { Object.assign(was, l); chosen = was; }
+        else if (fresh) add(l); else { remember(); Object.assign(was, l); chosen = was; }
         paintExtra(); redraw();
       }
       over.appendChild(h('div', { 'class': 'sc-bar' }, align, boxed, button('sc-next', 'Done', done)));
@@ -252,11 +309,44 @@
       if (!s().img) return toast('Filters work on a photo. Add one with the picture button.');
       openTray('Filters', h('div', { 'class': 'sc-row' }, ...FILTERS.map(function (f, i) {
         var m = h('canvas', { width: 90, height: 90 }), g = m.getContext('2d'), img = s().img, k = Math.max(90 / img.width, 90 / img.height);
-        if ('filter' in g) g.filter = f[1] || 'none'; g.drawImage(img, (90 - img.width * k) / 2, (90 - img.height * k) / 2, img.width * k, img.height * k);
-        return button('sc-filter', f[0], function () { s().filter = i; redraw(); }, h('span', {}, m, f[0]));
+        var small = document.createElement('canvas'); small.width = small.height = 90;
+        small.getContext('2d').drawImage(img, (90 - img.width * k) / 2, (90 - img.height * k) / 2, img.width * k, img.height * k);
+        g.drawImage(photo({ img: small, filter: i, bright: 0, contrast: 0, sat: 0, warm: 0, turn: 0, flip: false }), 0, 0);
+        return button('sc-filter', f[0], function () { remember(); s().filter = i; redraw(); }, h('span', {}, m, f[0]));
       })));
     }
+    function adjustTray() {
+      if (!s().img) return toast('Adjust works on a photo. Add one with the picture button.');
+      remember();
+      var sl = s();
+      openTray('Adjust photo', h('div', { 'class': 'sc-scroll' }, ...SLIDERS.map(function (a) {
+        var input = h('input', { type: 'range', min: a[1] === 'vignette' ? '0' : '-60', max: a[1] === 'vignette' ? '100' : '60', 'aria-label': a[0] });
+        input.value = sl[a[1]];
+        input.addEventListener('input', function () { sl[a[1]] = Number(input.value); redraw(); });
+        return h('label', { 'class': 'sc-slider' }, h('span', { text: a[0] }), input);
+      }), h('div', { 'class': 'sc-row' }, button('sc-link', 'Turn 90°', function () { sl.turn = (sl.turn + 90) % 360; redraw(); }), button('sc-link', 'Mirror', function () { sl.flip = !sl.flip; redraw(); }),
+        button('sc-link', 'Reset', function () { SLIDERS.forEach(function (a) { sl[a[1]] = 0; }); sl.turn = 0; sl.flip = false; adjustTray(); redraw(); }))));
+    }
+    function shapeTray() {
+      function put_(name, filled) { add({ kind: 'shape', name: name, filled: filled, colour: '', size: 1, x: .5, y: .5, r: 0 }); }
+      openTray('Shapes', h('div', { 'class': 'sc-row' }, ...[['rect', false], ['rect', true], ['circle', false], ['circle', true], ['line', false], ['arrow', false]].map(function (x) {
+        var icon = svg(SHAPES[x[0]]); if (x[1]) icon.style.fill = 'currentColor';
+        return button('sc-tool', (x[1] ? 'Solid ' : '') + x[0], function () { put_(x[0], x[1]); }, icon);
+      })));
+    }
+    /* drawing with a finger: everything else waits until Done */
+    function drawTray() {
+      pen = { colour: '#ffffff', width: 14, line: null }; chosen = null; paintExtra(); redraw();
+      var width = h('input', { type: 'range', min: '4', max: '70', 'aria-label': 'Brush size' }); width.value = pen.width;
+      width.addEventListener('input', function () { pen.width = Number(width.value); });
+      var dots = h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c) {
+        var b = button('sc-dot', 'Brush colour ' + c, function () { pen.colour = c; [].forEach.call(dots.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }, ' '); b.style.background = c; return b;
+      }));
+      extra.replaceChildren(h('label', {}, 'Brush', width), button('sc-link', 'Undo line', function () { travel('undo', 'redo'); }), button('sc-next', 'Done drawing', function () { pen = null; paintExtra(); redraw(); }), dots);
+      dots.classList.add('sc-full');
+    }
     function colourTray() {
+      remember();
       openTray('Background', h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c, i) { var b = button('sc-dot', 'Background ' + (i + 1), function () { s().colour = i; redraw(); }, ' '); b.style.background = c; return b; })));
     }
 
@@ -270,13 +360,19 @@
         size.value = chosen.size * 100; turn.value = chosen.r;
         size.addEventListener('input', function () { chosen.size = size.value / 100; redraw(); });
         turn.addEventListener('input', function () { chosen.r = Number(turn.value); redraw(); });
-        out.push(h('label', {}, 'Size', size), h('label', {}, 'Turn', turn));
+        var fade = h('input', { type: 'range', min: '15', max: '100', 'aria-label': 'Opacity' }); fade.value = (chosen.alpha == null ? 1 : chosen.alpha) * 100;
+        fade.addEventListener('input', function () { chosen.alpha = fade.value / 100; redraw(); });
+        [size, turn, fade].forEach(function (i) { i.addEventListener('pointerdown', remember); });
+        out.push(h('label', {}, 'Size', size), h('label', {}, 'Turn', turn), h('label', {}, 'Opacity', fade),
+          button('sc-link', 'To front', function () { remember(); var l = s().layers; l.push(l.splice(l.indexOf(chosen), 1)[0]); redraw(); }),
+          button('sc-link', 'To back', function () { remember(); var l = s().layers; l.unshift(l.splice(l.indexOf(chosen), 1)[0]); redraw(); }));
         if (chosen.kind === 'text') out.push(button('sc-link', 'Edit', function () { write(chosen); }));
-        if (chosen.kind === 'icon') out.push(h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c) { var b = button('sc-dot', 'Colour ' + c, function () { chosen.colour = c; redraw(); }, ' '); b.style.background = c; return b; })));
+        if (chosen.kind === 'icon' || chosen.kind === 'shape') out.push(h('div', { 'class': 'sc-row' }, ...COLOURS.map(function (c) { var b = button('sc-dot', 'Colour ' + c, function () { remember(); chosen.colour = c; redraw(); }, ' '); b.style.background = c; return b; })));
         out.push(button('sc-link', 'Duplicate', function () { var copy = Object.assign({}, chosen, { x: Math.min(1, chosen.x + .06), y: Math.min(1, chosen.y + .06) }); delete copy.hint; add(copy); }),
           button('sc-link red', 'Delete', function () { remove(chosen); }));
       } else if (sl.img) {
         var zoom = h('input', { type: 'range', min: '30', max: '300', 'aria-label': 'Zoom photo' }); zoom.value = sl.zoom * 100;
+        zoom.addEventListener('pointerdown', remember);
         zoom.addEventListener('input', function () { sl.zoom = zoom.value / 100; redraw(); });
         out.push(h('label', {}, 'Zoom', zoom), button('sc-link red', 'Delete photo', function () { remove('photo'); }));
       } else out.push(h('small', { text: 'Tap an item to change or delete it.' }));
@@ -301,7 +397,7 @@
     function header(left, title, right) { return h('div', { 'class': 'sc-bar' }, left, h('b', { text: title }), right || h('span')); }
     function leave() { if (slides.every(empty) && !caption.value || window.confirm('Discard what you made?')) d.close(); }
     function go(next) {
-      step = next; closeTray(); video.pause();
+      step = next; pen = null; drag = null; closeTray(); video.pause();
       if (step === 'choose') {
         page.replaceChildren(header(tool('close', 'Close', leave), kind === 'story' ? 'New story' : 'New post'),
           h('div', { 'class': 'sc-choose' }, ...START.map(function (t) {
@@ -319,11 +415,13 @@
         else {
           stage.appendChild(canvas);
           stage.appendChild(h('div', { 'class': 'sc-side' }, tool(null, 'Add text', function () { write(); }, 'Aa'), tool('smile', 'Add emoji', emojiTray), tool('shapes', 'Add an icon', iconTray),
-            tool('image', sl.img ? 'Add a picture on top' : 'Add a photo', function () { (s().img ? cut : photos).click(); }), tool('filter', 'Filters', filterTray),
+            tool('image', sl.img ? 'Add a picture on top' : 'Add a photo', function () { (s().img ? cut : photos).click(); }), tool('filter', 'Filters', filterTray), tool('sliders', 'Adjust the photo', adjustTray), tool('pen', 'Draw', drawTray), tool('square', 'Add a shape', shapeTray),
             button('sc-tool', 'Background colour', colourTray, h('i', { 'class': 'sc-wheel' }))));
           stage.appendChild(bin);
         }
-        page.replaceChildren(header(tool('back', 'Back', function () { go('choose'); }), slides.length > 1 ? (at + 1) + ' of ' + slides.length : '', button('sc-next', 'Next', next_)), stage, extra, strip);
+        var middle = h('span', { 'class': 'sc-history' }, tool('undo', 'Undo', function () { travel('undo', 'redo'); }), tool('redo', 'Redo', function () { travel('redo', 'undo'); }),
+          kind === 'post' ? button('sc-ratio', 'Shape of the post', function () { shape = (shape + 1) % RATIOS.length; go('edit'); }, h('span', { text: RATIOS[shape][0] })) : null);
+        page.replaceChildren(h('div', { 'class': 'sc-bar' }, tool('back', 'Back', function () { go('choose'); }), middle, button('sc-next', 'Next', next_)), stage, extra, strip);
         paintStrip(); paintExtra(); redraw();
       } else share();
     }

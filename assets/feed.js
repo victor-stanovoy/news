@@ -310,6 +310,7 @@
     return it;
   }
   var WHO = '(user_id,handle,display_name,avatar_url)';
+  var PROFILE = 'user_id,handle,display_name,avatar_url,bio,banner_url,link,accent,follower_count';   /* other columns are not readable */
   function has(table, column) { return sb.from(table).select(column).limit(1).then(function (r) { return !r.error; }); }
   function loadCommunity() {
     if (!conf.community) return Promise.resolve();
@@ -361,6 +362,8 @@
   /* several pictures side by side, swiped like a slide show */
   function carousel(list_, alts) {
     var track = h('div', { 'class': 'fd-track', tabindex: '0', 'aria-label': 'Slides, swipe to see more' }, ...list_.map(function (u, i) { return h('img', { src: u, alt: alts[i] || 'Slide ' + (i + 1), loading: 'lazy' }); }));
+    var first = track.firstChild;
+    first.addEventListener('load', function () { if (first.naturalWidth) track.style.aspectRatio = String(Math.max(0.8, Math.min(1.91, first.naturalWidth / first.naturalHeight))); });
     var count = h('span', { 'class': 'fd-count', text: '1/' + list_.length });
     var dots = h('div', { 'class': 'fd-dots', 'aria-hidden': 'true' }, ...list_.map(function (_, i) { return h('i', { 'class': i ? '' : 'on' }); }));
     function now() { return Math.round(track.scrollLeft / (track.clientWidth || 1)); }
@@ -481,6 +484,7 @@
     var fig = h('figure', { 'class': 'fd-media' }, img, it.credit ? h('figcaption', { text: it.credit }) : null);
     img.addEventListener('error', function () { fig.closest('.fd-card, .fd-slide').classList.remove('pic'); fig.remove(); });
     img.addEventListener('load', function () {
+      if (it.cid && fig.closest('.fd-card') && img.naturalWidth) fig.style.aspectRatio = String(Math.max(0.8, Math.min(1.91, img.naturalWidth / img.naturalHeight)));
       img.classList.add('on');   /* very wide or tall pictures (maps, portraits) are shown whole */
       var r = (img.naturalWidth / img.naturalHeight) / ((fig.clientWidth || 1) / (fig.clientHeight || 1));
       if (r > 1.9 || r < 0.55) img.style.objectFit = 'contain';
@@ -798,12 +802,21 @@
     if (location.hash.slice(1) === to) show(); else location.hash = to;
   }
   function live(i) { return !i.story && !state.hidden[i.id]; }
-  function openPost(it) { var d = sheet('Post'); d.classList.add('fd-post'); d.appendChild(h('div', { 'class': 'fd-clist' }, card(it))); }
+  var opened = null;
+  function openPost(it, pool) {
+    var all = pool && pool.indexOf(it) >= 0 ? pool : [it];
+    opened = all.slice(all.indexOf(it), all.indexOf(it) + 30);
+    go(route === 'post' ? '' : 'post');
+  }
+  function postPage() {
+    return h.apply(null, ['div', { 'class': 'fd-page fd-posts' }, h('div', { 'class': 'fd-back' },
+      h('button', { type: 'button', 'aria-label': 'Back', text: '\u2039', onclick: function () { history.back(); } }), h('b', { text: 'Posts' }))].concat(opened.map(card)));
+  }
   function grid(pool, none) {
     if (!pool.length) return h('p', { 'class': 'fd-empty', text: none || 'Nothing here yet.' });
     return h('div', { 'class': 'fd-grid' }, ...pool.slice(0, 90).map(function (it) {
       var label = it.title || it.text || 'Photo';
-      return h('button', { type: 'button', 'class': 'fd-tile2 look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0), 'aria-label': label.slice(0, 90), onclick: function () { openPost(it); } },
+      return h('button', { type: 'button', 'class': 'fd-tile2 look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0), 'aria-label': label.slice(0, 90), onclick: function () { openPost(it, pool); } },
         it.img ? h('img', { src: it.img, alt: '', loading: 'lazy' }) : h('span', { text: label }));
     }));
   }
@@ -932,7 +945,7 @@
         banner_url: draft.banner_url, avatar_url: draft.avatar_url, accent: draft.accent || 0 };
       if (row.link && !/^https:\/\/[^\s<>"']+$/.test(row.link)) return toast('A link has to start with https://');
       save_.disabled = true;
-      q(sb.from('community_profiles').update(row).eq('user_id', user.id).select('*').single()).then(function (fresh) {
+      q(sb.from('community_profiles').update(row).eq('user_id', user.id).select(PROFILE).single()).then(function (fresh) {
         me = Object.assign(me, fresh || row); authors[me.user_id] = me; d.close(); toast('Saved.'); show(); ringBar();
       }).catch(function (err) { save_.disabled = false; if (err.code === '23505') toast('That username is taken.'); else fail(err); });
     } }, banner, picker('banner_url', 1600, 'banner'), face, picker('avatar_url', 640, 'photo'), field('Name', name), field('Username', handle), field('Bio', bio), field('Link', link), h('p', { 'class': 'fd-hint', text: 'Profile colour' }), colours, save_,
@@ -944,10 +957,10 @@
     if (navigator.share) navigator.share({ title: p.display_name, url: url }).catch(function () {});
     else navigator.clipboard.writeText(url).then(function () { toast('Profile link copied.'); }, function () { toast(url); });
   }
-  function tile(it) {
+  function tile(it, n, pool) {
     var mark = it.pinned ? 'pin' : it.video ? 'video' : it.slides ? 'stack' : '';
     var label = it.title || it.text || it.alt || 'Post';
-    return h('button', { type: 'button', 'class': 'fd-tile2 tall look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0), 'aria-label': (it.pinned ? 'Pinned: ' : '') + label.slice(0, 90), onclick: function () { openPost(it); } },
+    return h('button', { type: 'button', 'class': 'fd-tile2 tall look' + (parseInt(String(it.id).slice(0, 2), 16) % 4 || 0), 'aria-label': (it.pinned ? 'Pinned: ' : '') + label.slice(0, 90), onclick: function () { openPost(it, pool); } },
       it.img ? h('img', { src: it.img, alt: '', loading: 'lazy' }) : h('span', { text: label }), mark ? line(mark) : '');
   }
   function tiles(pool, none) { return pool.length ? h('div', { 'class': 'fd-grid' }, ...pool.map(tile)) : h('p', { 'class': 'fd-empty', text: none }); }
@@ -957,7 +970,7 @@
     function note(text, link, label) { box.replaceChildren(h('p', { 'class': 'fd-empty' }, text), link ? h('a', { 'class': 'fd-btn', href: link, text: label }) : ''); }
     if (own && !me) { note(user ? 'Finish joining to get your profile (age 14 and over).' : 'Sign in to get your profile, post and share stories.', '../community/index.html#/' + (user ? 'join' : 'login'), user ? 'Join the community' : 'Sign in or join'); return box; }
     if (!sb) { note('Profiles are not available right now.'); return box; }
-    var find = sb.from('community_profiles').select('*');
+    var find = sb.from('community_profiles').select(PROFILE);
     find = own ? find.eq('user_id', user.id) : who.charAt(0) === '@' ? find.eq('handle', who.slice(1)) : find.eq('user_id', who);
     q(find.maybeSingle()).then(function (p) {
       if (!p) return note('This profile does not exist.');
@@ -1007,7 +1020,8 @@
     route = location.hash.slice(1);
     var parts = route.split('/'), page = parts[0], arg = decodeURIComponent(parts[1] || '');
     if (page === 'create') { history.replaceState(null, '', location.pathname); route = ''; show(); compose(); return; }
-    var view = page === 'search' ? searchPage() : page === 'saved' ? savedPage() : page === 'me' ? profilePage('me') : page === 'u' && arg ? profilePage(arg)
+    if (page === 'post' && !opened) { page = ''; route = ''; }
+    var view = page === 'post' ? postPage() : page === 'search' ? searchPage() : page === 'saved' ? savedPage() : page === 'me' ? profilePage('me') : page === 'u' && arg ? profilePage(arg)
       : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg) : null;
     if (!view) route = '';
     var tab = !route ? 'home' : page === 'search' || page === 't' ? 'search' : page === 'saved' ? 'ig-save' : 'user';

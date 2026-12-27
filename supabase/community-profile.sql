@@ -9,6 +9,7 @@ alter table public.community_profiles add constraint community_profiles_extras_c
   and (link is null or (char_length(link) <= 200 and link ~ '^https://[^[:space:]<>"'']+$'))
   and (accent is null or accent between 0 and 7));
 grant update (banner_url, link, accent) on public.community_profiles to authenticated;
+grant select (banner_url, link, accent) on public.community_profiles to anon, authenticated;   -- this table is read column by column
 
 -- the new columns below have no insert or update grant: only these two functions can set them
 alter table public.community_posts add column if not exists pinned_at timestamptz;
