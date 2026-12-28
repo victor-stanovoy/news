@@ -187,6 +187,7 @@
     var box = h('section', { 'class': 'cm-comments' }), list = h('div');
     function form(parent, done) {
       var t = h('textarea', { rows: 2, maxlength: 2000, placeholder: parent ? 'Write a reply…' : item.kind === 'question' ? 'Write an answer…' : 'Write a comment…', 'aria-label': parent ? 'Reply' : 'Comment' });
+      window.SparkFields.mention(t, sb);
       var send = btn(parent ? 'Reply' : item.kind === 'question' ? 'Answer' : 'Comment', function () {
         if (!member() || !t.value.trim()) return;
         var row = { author_id: user.id, body: t.value.trim(), parent_id: parent };
@@ -492,7 +493,7 @@
       var title = h('input', { 'class': isArticle ? 'cm-title' : 'cm-input', maxlength: 140, 'aria-label': 'Title', value: p.title || '',
         placeholder: kind === 'question' ? 'Your question' : kind === 'link' ? 'What is this link about?' : kind === 'photo' ? 'Title (optional)' : 'Title' });
       var sub = h('input', { 'class': 'cm-subin', maxlength: 200, placeholder: 'Add a subtitle…', 'aria-label': 'Subtitle', value: p.subtitle || '' });
-      var url = h('input', { type: 'url', maxlength: 500, placeholder: 'https://…', 'aria-label': 'Link', value: p.link_url || '' });
+      var url = window.SparkFields.link(h('input', { maxlength: 500, placeholder: 'example.org/page', 'aria-label': 'Link', value: p.link_url || '' }));
       var body = h('textarea', { 'class': isArticle ? 'cm-editor' : 'cm-short', rows: isArticle ? 18 : kind === 'note' ? 5 : 4, maxlength: isArticle || kind === 'question' ? 40000 : 600, 'aria-label': 'Text',
         placeholder: kind === 'note' ? 'What is on your mind?' : kind === 'photo' ? 'Write a caption…' : kind === 'link' ? 'Why is it worth reading?' : kind === 'question' ? 'Add details (optional)…' : 'Start writing…' });
       body.value = caption;
@@ -620,7 +621,8 @@
   function settings() {
     var avatarUrl = me.avatar_url;
     var name = h('input', { maxlength: 50, value: me.display_name });
-    var handle = h('input', { maxlength: 24, value: me.handle });
+    var handle = window.SparkFields.username(h('input', { maxlength: 24, value: me.handle }), { sb: sb, mine: me.user_id });
+    name.setAttribute('autocomplete', 'name');
     var bio = h('textarea', { rows: 3, maxlength: 300 }); bio.value = me.bio || '';
     var pic = h('div', { 'class': 'cm-row' }, avatar(me, 'lg'), btn('Change picture', function () { pickImage(function (u) { avatarUrl = u; pic.replaceChild(avatar({ avatar_url: u }, 'lg'), pic.firstChild); }); }, 'small'));
     return h('div', { 'class': 'cm-form' }, pic, field('Name', name), field('Username', handle), field('About you', bio),
@@ -678,7 +680,7 @@
     if (!user) { go('#/login'); return; }
     if (me) { go('#/'); return; }
     var name = h('input', { maxlength: 50, required: true, autocomplete: 'nickname' });
-    var handle = h('input', { maxlength: 24, required: true, pattern: '[A-Za-z0-9_]{3,24}', autocomplete: 'off' });
+    var handle = window.SparkFields.username(h('input', { maxlength: 24, required: true }), { sb: sb, mine: user.id, from: name });
     function box() { return h('input', { type: 'checkbox', required: true }); }
     var age = box(), terms = box(), privacy = box();
     return h('form', { 'class': 'cm-form', onsubmit: function (e) {
@@ -687,7 +689,7 @@
         .then(function () { return refresh(); }).then(function () { toast('Welcome!'); go('#/'); }).catch(fail);
     } }, h('h1', { text: 'Join the community' }),
       field('Your name', name, 'Shown on your posts. It does not have to be your real name.'),
-      field('Username', handle, '3 to 24 letters, numbers or _'),
+      field('Username', handle),
       h('div', { 'class': 'cm-consent' },
         h('h2', { text: 'Your consent' }),
         h('p', { text: 'What you post is public. We store your email address, your profile and what you write, like, save and follow. You can download or delete it all at any time.' }),

@@ -52,6 +52,7 @@
     var canvas = h('canvas', { 'class': 'sc-canvas', 'aria-label': 'Your slide. Tap something to select it, drag to move it.' });
     var video = h('video', { 'class': 'sc-video', controls: true, playsinline: true });
     var caption = h('textarea', { rows: 3, maxlength: 2000, 'aria-label': 'Caption', placeholder: 'Write a caption…' });
+    if (window.SparkFields) window.SparkFields.mention(caption, ctx.sb);
     var about = !ctx.hasTopics ? null : h('select', { 'aria-label': 'Topic' }, h('option', { value: '', text: 'No topic' }), ...ctx.TOPICS.map(function (t) { return h('option', { value: t, text: ctx.cap(t) }); }));
     var photos = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true });
     var cut = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });

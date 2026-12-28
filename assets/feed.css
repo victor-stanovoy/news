@@ -459,3 +459,16 @@ img.fd-av{object-fit:cover;padding:0;background:var(--soft)}
 .fd-offline{margin:0;padding:6px 14px;background:#fff;color:var(--head);font-size:13px;font-weight:700;text-align:center}
 .fd .fd-chatform .fd-btn{color:var(--on-accent,#fff)}
 .fd-topic .fd-bio{padding:0}
+
+/* chat on its own page */
+.fd .fd-openchat{display:flex;align-items:center;gap:12px;margin:4px 14px 14px;padding:12px 14px;border:1px solid var(--line)}
+.fd-openchat>span:nth-of-type(1){flex:1}
+.fd-openchat small{display:block;color:var(--muted);font-size:12.5px}
+.fd-openchat .ico{width:24px;height:24px}
+.fd-page.fd-chatpage{height:100%;display:flex;flex-direction:column;padding:0}
+.fd-chatpage .fd-chat{flex:1;min-height:0}
+.fd-chatpage .fd-chatlog{flex:1;height:auto;min-height:0}
+.fd-chatpage .fd-chatrule{padding-bottom:6px}
+.fd-chathead{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.fd .fd-chatpage .fd-back>.fd-btn{padding:6px 12px;font-size:13px}
+.fd .fd-chatpage .fd-back>.fd-btn[aria-pressed=true]{color:var(--accent)}

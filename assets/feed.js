@@ -141,6 +141,7 @@
       else if (me.banned) note('Your account is blocked from writing.');
       else {
         var t = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'Add a thoughtful comment', 'aria-label': 'Your comment' });
+        window.SparkFields.mention(t, sb);
         var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Post' });
         d.appendChild(h('form', { 'class': 'fd-form', onsubmit: function (e) {
           e.preventDefault(); if (!t.value.trim()) return; send.disabled = true;
@@ -824,7 +825,8 @@
   }
   function searchPage() {
     var chosen = '', words = '', results = h('div'), found = h('div'), turn = 0;
-    var input = h('input', { type: 'search', 'class': 'fd-search', 'aria-label': 'Search posts and people', placeholder: 'Search posts and people' });
+    var input = h('input', { type: 'search', 'class': 'fd-search', 'aria-label': 'Search posts and people', placeholder: 'Search posts and people', list: 'fd-topiclist', autocomplete: 'on' });
+    var hints = h('datalist', { id: 'fd-topiclist' }, ...TOPICS.concat('oddities').map(function (t) { return h('option', { value: cap(t) }); }));
     var chips = h('div', { 'class': 'fd-row fd-chips' }, ...[['', 'All'], ['sparknews', conf.site]].concat(TOPICS.concat('oddities').map(function (t) { return [t, cap(t)]; }),
       [['fact', 'Facts'], ['quote', 'Quotes'], ['read', 'Reads'], ['talked', 'Talked about']]).map(function (c) {
         return h('button', { type: 'button', 'class': 'fd-pick', 'data-c': c[0], 'aria-pressed': String(c[0] === ''), text: c[1], onclick: function () {
@@ -857,7 +859,7 @@
     var wait;
     input.addEventListener('input', function () { words = input.value.trim().toLowerCase(); paint(); clearTimeout(wait); wait = setTimeout(people_, 300); });
     paint();
-    return h('div', { 'class': 'fd-page' }, input, chips, found, results);
+    return h('div', { 'class': 'fd-page' }, input, hints, chips, found, results);
   }
   function switcher(pairs) {
     var box = h('div'), tabs = h('div', { 'class': 'fd-switch' });
@@ -905,7 +907,7 @@
       var tools = h('span', { 'class': 'fd-msgtools' });
       function tool(label, fn) { tools.appendChild(h('button', { type: 'button', text: label, onclick: fn })); }
       var row = h('div', { 'class': 'fd-msg' + (mine ? ' mine' : '') }, mine ? null : h('a', { href: '#u/' + m.author_id, 'aria-label': a.display_name || 'Member' }, avatar(a)),
-        h('div', {}, mine ? null : h('small', { text: a.display_name || 'Member' }), h('p', { text: m.body }),
+        h('div', {}, mine ? null : h('small', { text: a.display_name || 'Member' }), window.SparkFields.rich(m.body, h('p'), function (n) { return '#u/@' + n; }),
           h('span', { 'class': 'fd-msgfoot' }, h('time', { text: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }), tools)));
       if (mine || staff) tool('Delete', function () { if (confirm('Delete this message?')) q(chatTable().delete().eq('id', m.id)).then(function () { row.remove(); }).catch(fail); });
       if (me && !mine) tool('Report', function () {
@@ -931,9 +933,9 @@
     if (sb.channel) room.channel = sb.channel('room-' + t).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_chat', filter: 'topic=eq.' + t }, fetchNew).subscribe();
     room.timer = setInterval(function () { if (!document.hidden) fetchNew(); }, 20000);   /* in case the live connection drops */
     room.refresh = fetchNew;
-    var form;
+    var form, input = null;
     if (me && !me.banned) {
-      var input = h('input', { maxlength: 500, 'aria-label': 'Message', placeholder: 'Message ' + cap(t) + '\u2026', autocomplete: 'off' });
+      input = h('input', { maxlength: 500, 'aria-label': 'Message', placeholder: 'Message ' + cap(t) + '\u2026', autocomplete: 'off' });
       var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Send' });
       form = h('form', { 'class': 'fd-chatform', onsubmit: function (e) {
         e.preventDefault(); var text = input.value.trim(); if (!text) return;
@@ -941,6 +943,7 @@
         q(chatTable().insert({ topic: t, body: text })).then(function () { input.value = ''; fetchNew(); }).catch(fail).then(function () { send.disabled = false; input.focus(); });
       } }, input, send);
     } else form = h('div', { 'class': 'fd-chatform' }, h('button', { type: 'button', 'class': 'fd-btn', text: me ? 'Your account cannot write' : 'Join to write', disabled: !!me, onclick: function () { joinSheet('Chat'); } }));
+    if (input) window.SparkFields.mention(input, sb);
     return h('div', { 'class': 'fd-chat' }, log, form, h('p', { 'class': 'fd-chatrule' }, 'Public chat. Be kind. ', h('a', { href: '../community/rules.html', text: 'Rules' })));
   }
   /* ---------- browser notifications for new chat messages, while the feed is open in any tab ---------- */
@@ -960,7 +963,7 @@
   }
   function announce(t, body) {
     if (!canNotify()) return;
-    var title = cap(t) + ' chat', url = '#t/' + t + '/chat';
+    var title = cap(t) + ' chat', url = '#chat/' + t;
     var opts = { body: String(body || '').slice(0, 140), tag: 'chat-' + t, icon: '../assets/icon-512.png', data: { url: url } };
     function plainOne() { try { var n = new Notification(title, opts); n.onclick = function () { window.focus(); go(url.slice(1)); n.close(); }; } catch (e) {} }
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.active) r.showNotification(title, opts); else plainOne(); }, plainOne);
@@ -988,22 +991,25 @@
       onclick: story.length ? function () { play(story, 0); } : null }, ico(t === 'sparknews' ? 'spark' : t));
     var banner = h('div', { 'class': 'fd-banner fd-tbanner' }, h('span', {}, ico(t === 'sparknews' ? 'spark' : t)));
     banner.style.background = look[0];
-    var box = h('div'), tabs = h('div', { 'class': 'fd-switch' });
-    function open(name) {
-      [].forEach.call(tabs.children, function (x) { x.setAttribute('aria-pressed', String(x.dataset.tab === name)); });
-      if (name !== 'chat') leaveChat();
-      box.replaceChildren(name === 'chat' ? chatPanel(t) : grid(pool, 'No posts yet. Be the first to share something.'));
-      history.replaceState(null, '', '#t/' + t + (name === 'chat' ? '/chat' : ''));
-      route = location.hash.slice(1);
-    }
-    [['posts', 'Posts'], ['chat', 'Chat']].forEach(function (p) { tabs.appendChild(h('button', { type: 'button', 'data-tab': p[0], text: p[1], onclick: function () { open(p[0]); } })); });
-    var page = h('div', { 'class': 'fd-page fd-topic' },
+    return h('div', { 'class': 'fd-page fd-topic' },
       h('div', { 'class': 'fd-back' }, h('button', { type: 'button', 'aria-label': 'Back', text: '\u2039', onclick: function () { history.back(); } }), h('b', { text: cap(t) })),
       banner, h('div', { 'class': 'fd-profile' }, face, stat(pool.length, 'posts'), stat(Object.keys(members).length, 'writers'), stat(story.length, 'stories')),
       h('h1', { text: cap(t) }), h('p', { 'class': 'fd-bio', text: look[1] }),
-      h('div', { 'class': 'fd-two' }, followButton('t:' + t), bellButton(t)), tabs, box);
-    open(tab === 'chat' ? 'chat' : 'posts');
-    return page;
+      h('div', { 'class': 'fd-two' }, followButton('t:' + t), bellButton(t)),
+      h('a', { 'class': 'fd-openchat', href: '#chat/' + t }, ico('ig-comment'), h('span', {}, h('b', { text: 'Chat' }), h('small', { text: 'Talk with others about ' + cap(t) })), h('span', { 'aria-hidden': 'true', text: '\u203a' })),
+      grid(pool, 'No posts yet. Be the first to share something.'));
+  }
+  function chatPage(t) {
+    return h('div', { 'class': 'fd-page fd-chatpage' },
+      h('div', { 'class': 'fd-back' }, h('button', { type: 'button', 'aria-label': 'Back', text: '\u2039', onclick: function () { history.back(); } }),
+        h('a', { 'class': 'fd-chathead', href: '#t/' + t }, h('span', { 'class': 'fd-ava' }, ico(t === 'sparknews' ? 'spark' : t)), h('b', { text: cap(t) + ' chat' })), bellButton(t)),
+      chatPanel(t));
+  }
+  function chatsSheet() {
+    var d = sheet('Chats'), box = h('div', { 'class': 'fd-clist' }); d.appendChild(box);
+    ['sparknews'].concat(TOPICS, ['oddities']).forEach(function (t) {
+      box.appendChild(h('button', { type: 'button', 'class': 'fd-level', onclick: function () { d.close(); go('chat/' + t); } }, ico(t === 'sparknews' ? 'spark' : t), h('span', {}, h('b', { text: cap(t) }))));
+    });
   }
   /* ---------- profiles ---------- */
   var ACCENTS = ['#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#14122b'];
@@ -1055,9 +1061,12 @@
     var colours = h('div', { 'class': 'fd-swatches', role: 'group', 'aria-label': 'Profile colour' }, ...ACCENTS.map(function (c, i) {
       return h('button', { type: 'button', style: 'background:' + c, 'aria-label': 'Colour ' + (i + 1), onclick: function () { draft.accent = i; paint(); } });
     }));
-    var name = h('input', { type: 'text', maxlength: 50, required: true }), handle = h('input', { type: 'text', maxlength: 24, required: true, pattern: '[a-z0-9_]{3,24}' });
-    var bio = h('textarea', { rows: 3, maxlength: 300 }), link = h('input', { type: 'url', maxlength: 200, placeholder: 'https://' });
+    var name = h('input', { type: 'text', maxlength: 50, required: true }), handle = h('input', { type: 'text', maxlength: 24, required: true });
+    name.setAttribute('autocomplete', 'name');
+    var bio = h('textarea', { rows: 3, maxlength: 300 }), link = window.SparkFields.link(h('input', { maxlength: 200, placeholder: 'example.org' }));
     name.value = p.display_name; handle.value = p.handle; bio.value = p.bio || ''; link.value = p.link || '';
+    window.SparkFields.username(handle, { sb: sb, mine: user.id });
+    window.SparkFields.mention(bio, sb);
     var save_ = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Save' });
     function field(label, el) { return h('label', { 'class': 'fd-field' }, h('span', { text: label }), el); }
     d.appendChild(h('form', { 'class': 'fd-suggest', onsubmit: function (e) {
@@ -1132,6 +1141,7 @@
     function row(icon, label, fn) { box.appendChild(h('button', { type: 'button', 'class': 'fd-level', onclick: function () { d.close(); fn(); } }, ico(icon), h('span', {}, h('b', { text: label })))); }
     row('shuffle', 'Surprise me', function () { if (route) { go(''); setTimeout(surprise, 60); } else surprise(); });
     row('trophy', 'Your progress', progress);
+    if (conf.community && dbReady) row('ig-comment', 'Chats', chatsSheet);
     row('bulb', 'Send an idea', function () { suggest(null); });
     if (document.documentElement.requestFullscreen) row('expand', 'Full screen', fullscreen);
     row('home', 'Back to ' + conf.site, function () { location.href = '../index.html'; });
@@ -1143,10 +1153,12 @@
     var parts = route.split('/'), page = parts[0], arg = decodeURIComponent(parts[1] || '');
     if (page === 'create') { history.replaceState(null, '', location.pathname); route = ''; show(); compose(); return; }
     if (page === 'post' && !opened) { page = ''; route = ''; }
+    if (page === 't' && parts[2] === 'chat') { location.replace('#chat/' + parts[1]); return; }
     var view = page === 'post' ? postPage() : page === 'search' ? searchPage() : page === 'saved' ? savedPage() : page === 'me' ? profilePage('me') : page === 'u' && arg ? profilePage(arg)
-      : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg, parts[2]) : null;
+      : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg)
+      : page === 'chat' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? chatPage(arg) : null;
     if (!view) route = '';
-    var tab = !route ? 'home' : page === 'search' || page === 't' ? 'search' : page === 'saved' ? 'ig-save' : 'user';
+    var tab = !route ? 'home' : page === 'search' || page === 't' || page === 'chat' ? 'search' : page === 'saved' ? 'ig-save' : 'user';
     [].forEach.call(document.querySelectorAll('.fd-nav button'), function (b) { b.setAttribute('aria-current', String(b.dataset.nav === tab)); });
     tabBar.hidden = !!route;
     if (!view) return render();
@@ -1175,7 +1187,10 @@
     tabBar = tabs; meter = h('div', { 'class': 'fd-day' }); goal = h('span', { text: '' });
     bar = h('div', { 'class': 'fd-row fd-rings', role: 'group', 'aria-label': 'Stories' });
     chip = h('button', { type: 'button', hidden: true });
-    var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Back to ' + conf.site });
+    var logo = h('a', { 'class': 'fd-logo', href: '../index.html', 'aria-label': 'Home', onclick: function (e) {
+      if (route) { e.preventDefault(); go(''); }
+      else if (list.scrollTop > 5) { e.preventDefault(); list.scrollTo({ top: 0, behavior: 'smooth' }); }
+    } });
     logo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + String(conf.spark).replace(/[^A-Za-z0-9 .-]/g, '') + '"/></svg>';
     logo.appendChild(h('span', {}, h('b', { text: conf.left }), conf.right));
     logo.appendChild(h('small', { text: conf.slogan || 'Community' }));

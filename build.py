@@ -2211,6 +2211,7 @@ class Site:
                 f'<div id="feed-app"><p class="wrap">Loading the community&hellip;</p></div>'
                 f'<noscript><p class="wrap">The community needs JavaScript. <a href="../index.html">Back to the news</a></p></noscript>'
                 f'<script type="application/json" id="feed-data">{data}</script>{supa}'
+                f'<script src="../assets/fields.js?v={asset_ver("fields.js")}" defer></script>'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
 
@@ -2264,6 +2265,7 @@ class Site:
                 f'<noscript><p class="cm cm-empty">The community needs JavaScript.</p></noscript>'
                 f'<script type="application/json" id="community-data">{data}</script>'
                 f'<script src="../assets/vendor/supabase.js" defer></script>'
+                f'<script src="../assets/fields.js?v={asset_ver("fields.js")}" defer></script>'
                 f'<script src="../assets/community.js?v={asset_ver("community.js")}" defer></script>{cons}</body></html>')
 
     def community_manifest(self):
