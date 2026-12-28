@@ -2291,13 +2291,13 @@ class Site:
                 f'<h2>Moderation</h2><p>Anyone who has joined can report content; you can also write to {mail}. Editors and admins may hide content or block accounts that break these rules or the law. The author is shown the reason on hidden posts and can object by writing to {mail}.</p>'
                 '<h2 id="privacy">Privacy notice (GDPR)</h2>'
                 f'<p>The controller is the media owner named in our <a href="../impressum/index.html">Impressum</a>. Questions and requests: {mail}.</p><ul>'
-                '<li><b>What we store:</b> your email address (sign-in only), your name, username, picture and description, your posts, stories, comments, likes, saved posts, follows and reports, and when you gave your consent.</li>'
+                '<li><b>What we store:</b> your email address (sign-in only), your name, username, picture and description, your posts, stories, chat messages, comments, likes, saved posts, follows and reports, and when you gave your consent.</li>'
                 '<li><b>Why and on what basis:</b> to run your account and the community (Art. 6(1)(b) GDPR, and your consent, Art. 6(1)(a)); publishing on the main website only with your consent; moderation and security (Art. 6(1)(c) and (f)).</li>'
-                '<li><b>Who can see it:</b> posts, stories, comments and your profile are public. Who liked, saved or followed is not shown to others, only totals. Your email address is never shown. Editors and admins see reports, and published content.</li>'
+                '<li><b>Who can see it:</b> posts, stories, chat messages, comments and your profile are public. Who liked, saved or followed is not shown to others, only totals. Your email address is never shown. Editors and admins see reports, and published content.</li>'
                 '<li><b>Where it is kept:</b> with Supabase, our database and file host, on servers in the EU (Stockholm). Sign-in emails are sent through its email service. No advertising or analytics profiles are built from your community data.</li>'
                 '<li><b>How long:</b> until you delete it or your account. Stories are hidden after 24 hours; they are erased, with their pictures, the next time you visit. Backups expire on the host&rsquo;s normal schedule.</li>'
                 '<li><b>Your rights:</b> access, correction, erasure, restriction, portability, objection and withdrawing consent at any time. Under <i>Profile and privacy</i> you can download your data and delete your account yourself. You may also complain to the Austrian Data Protection Authority (Datenschutzbeh&ouml;rde, dsb.gv.at).</li>'
-                '<li><b>On this device:</b> when you sign in, your browser keeps a sign-in token until you sign out. It is needed for the community to work.</li></ul></div>')
+                '<li><b>On this device:</b> so the feed can be read offline, your browser keeps a copy of it and of pictures you have seen. Chat notifications are shown only if you turn them on. When you sign in, your browser keeps a sign-in token until you sign out. It is needed for the community to work.</li></ul></div>')
         hd = self.head("Community rules and privacy", "../", path="community/rules.html")
         feed = "../feed/index.html" if self.feed_on() else "index.html"
         top = (f'<header class="cm-top"><div class="cm-lead"><a class="cm-back" href="{feed}" aria-label="Back"><i class="ico ico-chevron-left" aria-hidden="true"></i></a>'
@@ -3213,6 +3213,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
     if site.feed_on():
         (out / "feed").mkdir()
         w("feed/index.html", site.feed_page())
+        w("feed/sw.js", (ROOT / "assets" / "feed-sw.js").read_text(encoding="utf-8"))
         w("feed/items.json", json.dumps(site.feed_data(out / "feed" / "img"), ensure_ascii=False, separators=(",", ":")))
     (out / "privacy").mkdir()
     w("privacy/index.html", site.privacy_page())

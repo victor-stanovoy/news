@@ -605,7 +605,7 @@
     if (!user) { go('#/login'); return; }
     if (!me) { go('#/join'); return; }
     var T = [['#/me', 'My posts'], ['#/me/saved', 'Saved'], ['#/me/settings', 'Profile and privacy']];
-    var out = [tabs(T, tab ? '#/me/' + tab : '#/me')];
+    var out = [conf.feed ? h('h1', { 'class': 'cm-h', text: 'Settings' }) : tabs(T, '#/me/' + (tab || ''))];
     if (!tab) out.push(postList(sb.from('community_posts').select(P).eq('author_id', me.user_id).order('updated_at', { ascending: false }).limit(100), 'You have not written anything yet.'));
     else if (tab === 'saved') {
       var box = h('div'); out.push(box);
@@ -725,6 +725,8 @@
     if (location.hash === '#/moderation') { location.replace('../editor/index.html#/moderation'); return; }
     var old = conf.feed && ready && /^#\/(me|me\/saved|u\/([a-z0-9_]+))$/.exec(location.hash);
     if (old) { location.replace(FEED + (old[2] ? '#u/@' + old[2] : old[1] === 'me' ? '#me' : '#saved')); return; }
+    /* writing happens in the feed's editor now; the old chooser is gone */
+    if (conf.feed && ready && /^#\/write(\/new(\/.*)?)?$/.test(location.hash)) { location.replace(FEED + '#create'); return; }
     var hash = location.hash;
     if (hash && hash.indexOf('#/') !== 0) hash = '';          /* e.g. the sign-in link's own #access_token */
     if (leave && hash !== shown) { if (!leave()) { history.replaceState(null, '', shown); return; } }

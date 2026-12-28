@@ -32,7 +32,7 @@
   function load() {
     var v = null; try { v = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
     v = v && v.liked ? v : { liked: {} };
-    v.viewed = v.viewed || []; v.taste = v.taste || {}; v.story = v.story || {}; v.hidden = v.hidden || {}; v.nopic = v.nopic || {}; v.saved = v.saved || {}; v.topics = v.topics || {};
+    v.viewed = v.viewed || []; v.taste = v.taste || {}; v.story = v.story || {}; v.hidden = v.hidden || {}; v.nopic = v.nopic || {}; v.saved = v.saved || {}; v.topics = v.topics || {}; v.alerts = v.alerts || {};
     return v;
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
@@ -327,6 +327,8 @@
       rows(sb.from('community_follows').select('target,who:community_profiles!community_follows_target_fkey' + WHO), function (list) { list.forEach(function (r) { people[r.target] = true; if (r.who) authors[r.target] = r.who; }); }),
       rows(sb.from('community_topic_follows').select('topic'), function (list) { list.forEach(function (r) { state.topics[r.topic] = true; }); save(); }));
     return Promise.all(jobs).then(function () {
+      /* a copy of the public member posts, so they can still be read without a connection */
+      try { if (memberPosts.length) localStorage.setItem('sn-feed-members', JSON.stringify(memberPosts.slice(0, 40).map(function (i) { return [i, counts[i.id]]; }))); } catch (e) {}
       if (!me) return;
       var byPost = {}; memberPosts.forEach(function (i) { byPost[i.cid] = i; });
       return Promise.all([['community_post_likes', state.liked], ['community_saves', state.saved]].map(function (t) {
@@ -876,13 +878,132 @@
   }
   function stat(n, label) { return h('span', {}, h('b', { text: String(n) }), label); }
   function storiesOf(uid) { return memberStories.filter(function (i) { return i.author.user_id === uid; }); }
-  function topicPage(t) {
+  /* ---------- topic pages: a profile with its posts and a chat ---------- */
+  var TOPIC_LOOK = {
+    sparknews: ['#14122b', 'News and stories from the newsroom.'], science: ['#1d5fa8', 'How we know what we know.'], space: ['#2a2466', 'Planets, stars and everything between them.'],
+    nature: ['#14503f', 'Living things and the places they live.'], maths: ['#6b3fa0', 'Patterns, puzzles and proofs.'], technology: ['#23566b', 'Things people build, and how they work.'],
+    mind: ['#8a3b6b', 'Memory, attention and why we do what we do.'], history: ['#7a4a21', 'People and events worth remembering.'], philosophy: ['#3f3f4f', 'Good questions, argued carefully.'],
+    language: ['#a0442c', 'Words, where they come from and what they do.'], literature: ['#5a2e3e', 'Books, poems and the people who write them.'], art: ['#b31238', 'Looking closely at things people made.'],
+    economics: ['#35603a', 'Money, choices and how societies trade.'], oddities: ['#8f5a10', 'Strange but true.']
+  };
+  var liveChat = null, alertChannel = null;
+  function chatTable() { return sb.from('community_chat'); }
+  var CHAT_COLUMNS = '*, author:community_profiles!community_chat_author_id_fkey' + WHO;
+  function leaveChat() {
+    if (!liveChat) return;
+    clearInterval(liveChat.timer); if (liveChat.channel) sb.removeChannel(liveChat.channel); liveChat = null;
+  }
+  function chatPanel(t) {
+    leaveChat();
+    var seen = {}, log = h('div', { 'class': 'fd-chatlog', role: 'log', 'aria-label': cap(t) + ' chat' });
+    var note = h('p', { 'class': 'fd-chatnote', text: 'Loading the chat\u2026' });
+    log.appendChild(note);
+    if (!sb || !dbReady) { note.textContent = 'The chat needs a connection. Please try again when you are online.'; return log; }
+    var room = liveChat = { topic: t, channel: null, timer: 0 };
+    function bubble(m) {
+      var mine = !!user && m.author_id === user.id, a = m.author || {};
+      var tools = h('span', { 'class': 'fd-msgtools' });
+      function tool(label, fn) { tools.appendChild(h('button', { type: 'button', text: label, onclick: fn })); }
+      var row = h('div', { 'class': 'fd-msg' + (mine ? ' mine' : '') }, mine ? null : h('a', { href: '#u/' + m.author_id, 'aria-label': a.display_name || 'Member' }, avatar(a)),
+        h('div', {}, mine ? null : h('small', { text: a.display_name || 'Member' }), h('p', { text: m.body }),
+          h('span', { 'class': 'fd-msgfoot' }, h('time', { text: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }), tools)));
+      if (mine || staff) tool('Delete', function () { if (confirm('Delete this message?')) q(chatTable().delete().eq('id', m.id)).then(function () { row.remove(); }).catch(fail); });
+      if (me && !mine) tool('Report', function () {
+        q(sb.from('community_reports').insert({ reporter_id: user.id, target_type: 'chat', target_id: m.id, reason: 'Reported in the ' + t + ' chat' }))
+          .then(function () { toast('Thank you. A moderator will look at it.'); }).catch(function (e) { if (e.code === '23505') toast('You have already reported this.'); else fail(e); });
+      });
+      return row;
+    }
+    function add(list_) {
+      var bottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80 || !Object.keys(seen).length;
+      list_.forEach(function (m) { if (!seen[m.id]) { seen[m.id] = true; note.remove(); log.appendChild(bubble(m)); } });
+      if (bottom) log.scrollTop = log.scrollHeight;
+    }
+    function fetchNew() {
+      chatTable().select(CHAT_COLUMNS).eq('topic', t).eq('hidden', false).order('created_at', { ascending: false }).limit(60).then(function (r) {
+        if (liveChat !== room) return;
+        if (r.error) { note.textContent = 'The chat could not be loaded.'; return; }
+        add((r.data || []).slice().reverse());
+        if (!Object.keys(seen).length) note.textContent = 'No messages yet. Start the conversation.';
+      }, function () { note.textContent = 'You seem to be offline.'; });
+    }
+    fetchNew();
+    if (sb.channel) room.channel = sb.channel('room-' + t).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_chat', filter: 'topic=eq.' + t }, fetchNew).subscribe();
+    room.timer = setInterval(function () { if (!document.hidden) fetchNew(); }, 20000);   /* in case the live connection drops */
+    room.refresh = fetchNew;
+    var form;
+    if (me && !me.banned) {
+      var input = h('input', { maxlength: 500, 'aria-label': 'Message', placeholder: 'Message ' + cap(t) + '\u2026', autocomplete: 'off' });
+      var send = h('button', { type: 'submit', 'class': 'fd-btn', text: 'Send' });
+      form = h('form', { 'class': 'fd-chatform', onsubmit: function (e) {
+        e.preventDefault(); var text = input.value.trim(); if (!text) return;
+        send.disabled = true;
+        q(chatTable().insert({ topic: t, body: text })).then(function () { input.value = ''; fetchNew(); }).catch(fail).then(function () { send.disabled = false; input.focus(); });
+      } }, input, send);
+    } else form = h('div', { 'class': 'fd-chatform' }, h('button', { type: 'button', 'class': 'fd-btn', text: me ? 'Your account cannot write' : 'Join to write', disabled: !!me, onclick: function () { joinSheet('Chat'); } }));
+    return h('div', { 'class': 'fd-chat' }, log, form, h('p', { 'class': 'fd-chatrule' }, 'Public chat. Be kind. ', h('a', { href: '../community/rules.html', text: 'Rules' })));
+  }
+  /* ---------- browser notifications for new chat messages, while the feed is open in any tab ---------- */
+  function wanted() { return Object.keys(state.alerts).filter(function (k) { return state.alerts[k]; }); }
+  function canNotify() { return 'Notification' in window && Notification.permission === 'granted'; }
+  function watchAlerts() {
+    if (!sb || !sb.channel || !dbReady) return;
+    var on = canNotify() && wanted().length;
+    if (!on) { if (alertChannel) { sb.removeChannel(alertChannel); alertChannel = null; } return; }
+    if (alertChannel) return;
+    alertChannel = sb.channel('chat-alerts').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_chat' }, function (p) {
+      var m = p.new || {};
+      if (!state.alerts[m.topic] || (user && m.author_id === user.id)) return;
+      if (!document.hidden && liveChat && liveChat.topic === m.topic) return;
+      announce(m.topic, m.body);
+    }).subscribe();
+  }
+  function announce(t, body) {
+    if (!canNotify()) return;
+    var title = cap(t) + ' chat', url = '#t/' + t + '/chat';
+    var opts = { body: String(body || '').slice(0, 140), tag: 'chat-' + t, icon: '../assets/icon-512.png', data: { url: url } };
+    function plainOne() { try { var n = new Notification(title, opts); n.onclick = function () { window.focus(); go(url.slice(1)); n.close(); }; } catch (e) {} }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.active) r.showNotification(title, opts); else plainOne(); }, plainOne);
+    else plainOne();
+  }
+  function bellButton(t) {
+    if (!('Notification' in window)) return null;
+    var b = h('button', { type: 'button', 'class': 'fd-btn ghost', onclick: function () {
+      if (state.alerts[t] && canNotify()) { delete state.alerts[t]; save(); paint(); watchAlerts(); return; }
+      if (Notification.permission === 'denied') return toast('Notifications are blocked. Allow them in your browser settings for this site.');
+      Promise.resolve(Notification.requestPermission()).then(function (p) {
+        if (p !== 'granted') return;
+        state.alerts[t] = 1; save(); paint(); watchAlerts(); toast('You will be told about new messages while the feed is open.');
+      });
+    } });
+    function paint() { var on = !!state.alerts[t] && canNotify(); b.textContent = on ? 'Notifications on' : 'Notify me'; b.setAttribute('aria-pressed', String(on)); }
+    paint(); return b;
+  }
+  function topicPage(t, tab) {
     var pool = items.filter(function (i) { return live(i) && (t === 'sparknews' ? i.ours : i.topic === t); });
     var story = storyList().filter(function (s) { return s.key === 't:' + t; });
+    var look = TOPIC_LOOK[t] || TOPIC_LOOK.sparknews, members = {};
+    pool.forEach(function (i) { if (i.author && i.author.user_id) members[i.author.user_id] = i.author; });
     var face = h(story.length ? 'button' : 'span', { 'class': 'fd-pic' + (story.length ? ' ringed' : ''), 'aria-label': story.length ? 'Watch the story' : null,
       onclick: story.length ? function () { play(story, 0); } : null }, ico(t === 'sparknews' ? 'spark' : t));
-    return h('div', { 'class': 'fd-page' }, h('div', { 'class': 'fd-profile' }, face, stat(pool.length, 'posts')),
-      h('h1', { text: cap(t) }), h('div', { 'class': 'fd-two' }, followButton('t:' + t)), grid(pool));
+    var banner = h('div', { 'class': 'fd-banner fd-tbanner' }, h('span', {}, ico(t === 'sparknews' ? 'spark' : t)));
+    banner.style.background = look[0];
+    var box = h('div'), tabs = h('div', { 'class': 'fd-switch' });
+    function open(name) {
+      [].forEach.call(tabs.children, function (x) { x.setAttribute('aria-pressed', String(x.dataset.tab === name)); });
+      if (name !== 'chat') leaveChat();
+      box.replaceChildren(name === 'chat' ? chatPanel(t) : grid(pool, 'No posts yet. Be the first to share something.'));
+      history.replaceState(null, '', '#t/' + t + (name === 'chat' ? '/chat' : ''));
+      route = location.hash.slice(1);
+    }
+    [['posts', 'Posts'], ['chat', 'Chat']].forEach(function (p) { tabs.appendChild(h('button', { type: 'button', 'data-tab': p[0], text: p[1], onclick: function () { open(p[0]); } })); });
+    var page = h('div', { 'class': 'fd-page fd-topic' },
+      h('div', { 'class': 'fd-back' }, h('button', { type: 'button', 'aria-label': 'Back', text: '\u2039', onclick: function () { history.back(); } }), h('b', { text: cap(t) })),
+      banner, h('div', { 'class': 'fd-profile' }, face, stat(pool.length, 'posts'), stat(Object.keys(members).length, 'writers'), stat(story.length, 'stories')),
+      h('h1', { text: cap(t) }), h('p', { 'class': 'fd-bio', text: look[1] }),
+      h('div', { 'class': 'fd-two' }, followButton('t:' + t), bellButton(t)), tabs, box);
+    open(tab === 'chat' ? 'chat' : 'posts');
+    return page;
   }
   /* ---------- profiles ---------- */
   var ACCENTS = ['#b31238', '#e8652b', '#f4d35e', '#14503f', '#1d5fa8', '#6b3fa0', '#e58fa8', '#14122b'];
@@ -1017,12 +1138,13 @@
   }
   function show() {
     if (!list) return;
+    leaveChat();
     route = location.hash.slice(1);
     var parts = route.split('/'), page = parts[0], arg = decodeURIComponent(parts[1] || '');
     if (page === 'create') { history.replaceState(null, '', location.pathname); route = ''; show(); compose(); return; }
     if (page === 'post' && !opened) { page = ''; route = ''; }
     var view = page === 'post' ? postPage() : page === 'search' ? searchPage() : page === 'saved' ? savedPage() : page === 'me' ? profilePage('me') : page === 'u' && arg ? profilePage(arg)
-      : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg) : null;
+      : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg, parts[2]) : null;
     if (!view) route = '';
     var tab = !route ? 'home' : page === 'search' || page === 't' ? 'search' : page === 'saved' ? 'ig-save' : 'user';
     [].forEach.call(document.querySelectorAll('.fd-nav button'), function (b) { b.setAttribute('aria-current', String(b.dataset.nav === tab)); });
@@ -1098,12 +1220,28 @@
     }).catch(function () {});
   }
 
+  /* ---------- offline: a service worker keeps the app and what has been seen ---------- */
+  function offline() {
+    var bar_ = h('p', { 'class': 'fd-offline', role: 'status', text: 'You are offline. Showing what is saved on this device.' });
+    function paint() {
+      var header = document.querySelector('.fd-top');
+      if (navigator.onLine) bar_.remove(); else if (header) header.appendChild(bar_);
+      if (navigator.onLine && liveChat && liveChat.refresh) liveChat.refresh();
+    }
+    window.addEventListener('online', paint); window.addEventListener('offline', paint); paint();
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (r) {
+      var seen_ = performance.getEntriesByType('resource').map(function (x) { return x.name; }).filter(function (u) { return u.indexOf(location.origin) === 0; });
+      r.active.postMessage({ cache: [location.href.split('#')[0]].concat(seen_) });
+    }).catch(function () {});
+  }
   gate(function () {
     var wait = new Promise(function (ok) { setTimeout(ok, 5000); });
     Promise.all([
       fetch('items.json?v=' + encodeURIComponent(conf.rev || '')).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }),
       Promise.race([connect(), wait])
     ]).then(function (r) { items = r[0].items; stories = r[0].stories;
+      if (!dbReady) { try { memberPosts = JSON.parse(localStorage.getItem('sn-feed-members') || '[]').map(function (x) { if (x[1]) counts[x[0].id] = x[1]; return x[0]; }); } catch (e) {} }
       var mine = posts.map(asItem);
       items = memberPosts.concat(mine, items);
       memberStories.forEach(function (i) { byId[i.id] = i; });
@@ -1112,7 +1250,7 @@
         if (f.action === 'hide') items.splice(i, 1);
         else { stories.topics.forEach(function (s) { if (s.cover === items[i].img) s.cover = ''; }); delete items[i].img; }
       });
-      items.forEach(function (i) { byId[i.id] = i; }); build(); })
+      items.forEach(function (i) { byId[i.id] = i; }); build(); offline(); watchAlerts(); })
       .catch(function () { root.replaceChildren(h('p', { 'class': 'fd-empty' }, 'The feed could not be loaded. Please check your connection and reload.')); });
   });
 })();
