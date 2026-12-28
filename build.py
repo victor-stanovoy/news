@@ -2252,7 +2252,8 @@ class Site:
         """The community as its own app: no news header or footer, its own bar, and it can be added to a phone's home screen."""
         url, key = db_settings(self.cfg)
         data = json.dumps({"url": url, "key": key, "version": COMMUNITY_TERMS, "contact": self.cfg["privacy"].get("contact", ""),
-                           "site": self.cfg["site_name"], "home": "../index.html", "feed": self.feed_on(),
+                           "site": self.cfg["site_name"], "home": "../index.html", "feed": self.feed_on(), "spark": SPARK_PATH,
+                           "slogan": self.cfg["tagline"], "left": self.cfg["logo_left"], "right": self.cfg["logo_right"],
                            "seasonal": self.cfg.get("seasonal_theme")}, ensure_ascii=False).replace("</", "<\\/")
         meta = ('<link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes">'
                 '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Community">')
@@ -2278,7 +2279,7 @@ class Site:
         contact = self.cfg["privacy"].get("contact", "")
         mail = f'<a href="mailto:{esc(contact)}">{esc(contact)}</a>' if contact else 'the address in our <a href="../impressum/index.html">Impressum</a>'
         body = (f'<link rel="stylesheet" href="../assets/community.css?v={asset_ver("community.css")}"><div class="cm-rules">'
-                f'<p><a href="index.html">&lsaquo; Community</a></p><h1>Community rules and privacy</h1><p>Version {COMMUNITY_TERMS}</p>'
+                f'<h1>Community rules and privacy</h1><p>Version {COMMUNITY_TERMS}</p>'
                 '<h2>What belongs here</h2><p>Share what you like: ideas, questions, photos, books, places, projects, science, culture and everyday discoveries. Say where a fact comes from. Editors remove what breaks the rules below.</p>'
                 '<h2>Rules</h2><ul>'
                 '<li>You must be at least 14 years old.</li>'
@@ -2297,7 +2298,15 @@ class Site:
                 '<li><b>How long:</b> until you delete it or your account. Stories are hidden after 24 hours; they are erased, with their pictures, the next time you visit. Backups expire on the host&rsquo;s normal schedule.</li>'
                 '<li><b>Your rights:</b> access, correction, erasure, restriction, portability, objection and withdrawing consent at any time. Under <i>Profile and privacy</i> you can download your data and delete your account yourself. You may also complain to the Austrian Data Protection Authority (Datenschutzbeh&ouml;rde, dsb.gv.at).</li>'
                 '<li><b>On this device:</b> when you sign in, your browser keeps a sign-in token until you sign out. It is needed for the community to work.</li></ul></div>')
-        return self.page("Community rules and privacy", body, "../", active="community", path="community/rules.html")
+        hd = self.head("Community rules and privacy", "../", path="community/rules.html")
+        feed = "../feed/index.html" if self.feed_on() else "index.html"
+        top = (f'<header class="cm-top"><div class="cm-lead"><a class="cm-back" href="{feed}" aria-label="Back"><i class="ico ico-chevron-left" aria-hidden="true"></i></a>'
+               f'<a class="cm-brand" href="{feed}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{SPARK_PATH}"/></svg>'
+               f'<span><b>{esc(self.cfg["logo_left"])}</b>{esc(self.cfg["logo_right"])}</span><small>{esc(self.cfg["tagline"])}</small></a></div></header>')
+        cons = "" if self.locked() else f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>'
+        shell = '<div class="cm">' + top + '<div class="cm-rules">'
+        body = body.replace('<div class="cm-rules">', shell, 1) + "</div>"
+        return f'{hd}<body class="cmapp">{body}{cons}</body></html>'
 
     def header(self, root, active=""):
         cfg = self.cfg

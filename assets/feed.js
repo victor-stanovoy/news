@@ -879,7 +879,7 @@
   function topicPage(t) {
     var pool = items.filter(function (i) { return live(i) && (t === 'sparknews' ? i.ours : i.topic === t); });
     var story = storyList().filter(function (s) { return s.key === 't:' + t; });
-    var face = h(story.length ? 'button' : 'span', { 'class': 'fd-big' + (story.length ? ' ringed' : ''), 'aria-label': story.length ? 'Watch the story' : null,
+    var face = h(story.length ? 'button' : 'span', { 'class': 'fd-pic' + (story.length ? ' ringed' : ''), 'aria-label': story.length ? 'Watch the story' : null,
       onclick: story.length ? function () { play(story, 0); } : null }, ico(t === 'sparknews' ? 'spark' : t));
     return h('div', { 'class': 'fd-page' }, h('div', { 'class': 'fd-profile' }, face, stat(pool.length, 'posts')),
       h('h1', { text: cap(t) }), h('div', { 'class': 'fd-two' }, followButton('t:' + t)), grid(pool));
@@ -980,7 +980,7 @@
         posts_.sort(function (a, b) { return (b.pinned || '') < (a.pinned || '') ? -1 : (b.pinned || '') > (a.pinned || '') ? 1 : 0; });   /* pinned first, the rest stay newest first */
         var ring = storiesOf(p.user_id), likes = posts_.reduce(function (n, i) { return n + ((counts[i.id] || {}).likes || 0); }, 0);
         var accent = ACCENTS[p.accent || 0];
-        var face = h(ring.length ? 'button' : 'span', { 'class': 'fd-big' + (ring.length ? ' ringed' : ''), 'aria-label': ring.length ? 'Watch the story' : null,
+        var face = h(ring.length ? 'button' : 'span', { 'class': 'fd-pic' + (ring.length ? ' ringed' : ''), 'aria-label': ring.length ? 'Watch the story' : null,
           onclick: ring.length ? function () { play([{ key: 'u:' + p.user_id, person: p, name: p.display_name, ids: ring.map(function (i) { return i.id; }), stamp: ring.map(function (i) { return i.id; }).join() }], 0); } : null }, avatar(p));
         if (ring.length) face.style.borderColor = accent;
         var banner = h('div', { 'class': 'fd-banner', style: 'background:' + accent }, ownPicture(p.banner_url) ? h('img', { src: p.banner_url, alt: '' }) : '');

@@ -700,18 +700,21 @@
 
   /* ---------- shell and routing ---------- */
   function topBar() {
+    var logo = h('a', { 'class': 'cm-brand', href: conf.feed ? FEED : '#/' });
+    logo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + String(conf.spark).replace(/[^A-Za-z0-9 .-]/g, '') + '"/></svg>';
+    logo.appendChild(h('span', {}, h('b', { text: conf.left }), conf.right));
+    logo.appendChild(h('small', { text: conf.slogan || 'Community' }));
     return h('header', { 'class': 'cm-top' },
-      h('div', { 'class': 'cm-lead' }, h('a', { 'class': 'cm-back', href: conf.home || '../index.html', 'aria-label': 'Back to ' + (conf.site || 'the news site'), title: 'Back to ' + (conf.site || 'the news site') }, ico('chevron-left')),
-        h('a', { 'class': 'cm-brand', href: conf.feed ? FEED : '#/' }, h('span', { 'class': 'cm-logo', 'aria-hidden': 'true' }, ico('spark')), h('span', {}, 'Community'))),
+      h('div', { 'class': 'cm-lead' }, h('a', { 'class': 'cm-back', href: conf.feed ? FEED : conf.home || '../index.html', 'aria-label': 'Back', title: 'Back' }, ico('chevron-left')), logo),
       h('div', { 'class': 'cm-row' },
         me ? null : h('a', { 'class': 'cm-btn small', href: user ? '#/join' : '#/login', text: user ? 'Finish joining' : 'Sign in' })));
   }
   function bottomNav(hash) {
-    var items = conf.feed ? [[FEED, 'home', 'Home'], [FEED + '#search', 'search', 'Search'], [FEED + '#create', 'plus', 'Create'], [FEED + '#saved', 'bookmark', 'Saved'], [FEED + '#me', 'user', 'Profile']]
+    var items = conf.feed ? [[FEED, 'home', 'Home'], [FEED + '#search', 'search', 'Search'], [FEED + '#create', 'ig-plus', 'Create'], [FEED + '#saved', 'ig-save', 'Saved'], [FEED + '#me', 'user', 'Profile']]
       : [['#/', 'home', 'Home'], ['#/write', 'plus', 'Write'], ['#/me/saved', 'bookmark', 'Saved'], [me ? '#/me' : user ? '#/join' : '#/login', 'user', me ? 'Me' : 'Sign in']];
     return h('nav', { 'class': 'cm-nav', 'aria-label': 'Community' }, items.map(function (it) {
       var on = it[0] === '#/' ? (hash === '' || hash === '#/' || /^#\/(top|sparknews|k\/)/.test(hash)) : it[0].charAt(0) === '#' && hash.indexOf(it[0]) === 0 && !(it[1] === 'user' && hash === '#/me/saved');
-      return h('a', { href: it[0], 'class': (on ? 'on ' : '') + (it[1] === 'plus' ? 'plus' : ''), 'aria-current': on ? 'page' : null }, ico(it[1]), h('small', { text: it[2] }));
+      return h('a', { href: it[0], 'class': (on ? 'on ' : '') + (/plus/.test(it[1]) ? 'plus' : ''), 'aria-current': on ? 'page' : null }, ico(it[1]), h('small', { text: it[2] }));
     }));
   }
   var shown = '', ready = false;
