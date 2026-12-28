@@ -36,13 +36,24 @@
       var a = h('a', { href: URL.createObjectURL(new Blob([out], { type: 'text/csv' })), download: 'sparknews-analytics-' + s.today + '.csv' });
       document.body.appendChild(a); a.click(); a.remove();
     }
+    /* who is here right now; the database answers admins only, so the row stays hidden for everyone else */
+    var live = h('div', { class: 'st-cards', 'aria-live': 'polite', hidden: true }), ticking = false;
+    function tally() {
+      sb.rpc('site_live_count').then(function (r) {
+        if (r.error) { live.hidden = true; return; }
+        live.hidden = false;
+        live.replaceChildren(card('Online now', r.data.online, 'updates every 10 seconds'), card('Signed-in members online', r.data.signed_in), card('Members', r.data.members, num(r.data.joined_today) + ' joined in the last day'));
+        if (!ticking) { ticking = true; var t = setInterval(function () { if (!live.isConnected) { clearInterval(t); ticking = false; } else if (!document.hidden) tally(); }, 10000); }
+      });
+    }
+    tally();
     function draw(s) {
       var today = s.daily[s.daily.length - 1];
       var picks = h('div', { class: 'st-picks' }, [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].map(function (p) {
         return h('button', { type: 'button', class: 'btn' + (p[0] === days ? ' primary' : ''), text: p[1], onclick: function () { days = p[0]; load(); } });
       }), h('button', { type: 'button', class: 'btn', text: 'Refresh', onclick: load }), h('button', { type: 'button', class: 'btn', text: 'Download CSV', onclick: function () { csv(s); } }));
       root.replaceChildren(
-        h('h2', { text: 'Website analytics' }), picks,
+        h('h2', { text: 'Website analytics' }), live, picks,
         h('div', { class: 'st-cards' },
           card('Unique visitors', s.totals.visitors, days > 1 ? 'counted per day, added up' : null),
           card('Visits', s.totals.visits, 'a new one after 30 quiet minutes'),

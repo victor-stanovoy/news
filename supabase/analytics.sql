@@ -79,3 +79,6 @@ begin
 end $$;
 revoke all on function public.site_stats(int) from public, anon;
 grant execute on function public.site_stats(int) to authenticated;
+
+-- The live tally for admins (table site_live, functions site_ping and site_live_count) is in the migration
+-- site_live_tally on the live project; the same SQL is in supabase/live-tally.sql.

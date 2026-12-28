@@ -696,6 +696,16 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
+    if (location.hash === '#/review') {
+      if (!canPublish()) { location.hash = ''; return; }
+      if (dashCleanup) { dashCleanup(); dashCleanup = null; }
+      current = null; dirty = false; view = 'moderation';
+      stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
+      loadScript('../assets/review-editor.js?v=' + ((cfg.ver || {}).review || '')).then(function () {
+        if (view === 'moderation' && location.hash === '#/review') stage.replaceChildren(window.SparkReview.mount({ h: h, toast: toast, sb: sb, errText: errText }));
+      }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
+      return;
+    }
     if (location.hash === '#/analytics' || location.hash === '#/social') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }

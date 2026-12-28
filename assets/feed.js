@@ -307,6 +307,7 @@
     }
     if (a.user_id) authors[a.user_id] = a;
     it.pinned = r.pinned_at || '';
+    if (window.SparkSound && window.SparkSound.valid(r.sound)) it.sound = r.sound;
     counts[it.id] = { likes: r.like_count || 0, comments: r.comment_count || 0 };
     return it;
   }
@@ -340,8 +341,9 @@
   function joinSheet(why) {
     var d = sheet(why), out = !user;
     d.appendChild(h('div', { 'class': 'fd-suggest' },
-      h('p', { text: out ? 'Sign in to the SparkNews community, then come back here.' : 'Finish joining the community (age 14 and over), then come back here.' }),
-      h('a', { 'class': 'fd-btn', href: '../community/index.html#/' + (out ? 'login' : 'join'), text: out ? 'Sign in or join' : 'Join the community' }),
+      h('p', { text: out ? 'Make an account or log in to do this.' : 'Finish joining the community (age 14 and over), then come back here.' }),
+      out ? h('button', { type: 'button', 'class': 'fd-btn', text: 'Sign up', onclick: function () { d.close(); authSheet(true); } }) : h('a', { 'class': 'fd-btn', href: '../community/index.html#/join', text: 'Join the community' }),
+      out ? h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Log in', onclick: function () { d.close(); authSheet(false); } }) : null,
       canPost && why === 'Create' ? h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Send an anonymous post instead', onclick: function () { d.close(); composeAnon(); } }) : null));
   }
   /* the editor is loaded the first time somebody creates something */
@@ -455,6 +457,7 @@
     var board = media ? null : poster(it, words);
     if (media && words && it.cid) words.prepend(h('b', { 'class': 'fd-by', text: it.author.handle || it.author.display_name || 'member' }), ' ');
     var inner = h('div', { 'class': 'fd-inner' }, liked.likesEl,
+      it.sound ? window.SparkSound.chip(it.sound) : null,
       media && it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
       media || it.title ? words : null,
       it.cid && it.url ? h('a', { 'class': 'fd-go', href: it.url }, 'Open post') : null,
@@ -607,6 +610,7 @@
     var stage = h('div', { 'class': 'fd-stage' }), chrome = h('div', { 'class': 'fd-chrome' }), foot = h('div', { 'class': 'fd-sfoot' });
     var d = h('dialog', { 'class': 'fd-story', 'aria-label': 'Story', tabindex: '-1' }, stage, chrome, foot);
     function close() { d.close(); }
+    d.addEventListener('close', function () { if (window.SparkSound) window.SparkSound.stop(); });
     function open(t, how) {
       at = t; n = 0;
       slides = order[at].ids.map(function (id) { return byId[id]; }).filter(function (i) { return i && !state.hidden[i.id]; });
@@ -639,7 +643,9 @@
           h('span', { 'class': 'fd-sticker' }, ico(it.topic), it.ours ? conf.site : it.cid ? it.author.display_name : KINDS[it.type]),
           it.title ? h('h2', { 'class': 'fd-title', text: it.title }) : null,
           it.text ? h('p', { 'class': 'fd-text', text: it.type === 'quote' ? '\u201c' + it.text + '\u201d' : it.text }) : null,
-          h('p', { 'class': 'fd-source', text: it.source })));
+          h('p', { 'class': 'fd-source', text: it.source }),
+          it.sound ? window.SparkSound.chip(it.sound, true) : null));
+      if (window.SparkSound) window.SparkSound.stop();
       stage.replaceChildren(slide);
       chrome.replaceChildren(
         h('div', { 'class': 'fd-bars' }, ...slides.map(function (_, i) { return h('i', {}, h('b', { style: 'transform:scaleX(' + (i < n ? 1 : 0) + ')' })); })),
@@ -732,14 +738,233 @@
   /* ---------- the curated feeds ---------- */
   /* every fourth card is one of the site's own articles: unread ones first, newest first */
   /* what people share comes first, newest first (seen ones after unseen); the automatic posts follow */
-  function weave(pool, old) {
-    var shared = function (i) { return i.type === 'post' || i.type === 'member'; };
-    var posts = pool.filter(shared).sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.at < b.at ? 1 : -1); });
-    var ours = pool.filter(function (i) { return i.ours && !shared(i); }), rest = pool.filter(function (i) { return !i.ours && !shared(i); }), out = posts.slice();
-    ours.sort(function (a, b) { return (!!old[a.id] - !!old[b.id]) || (a.rank - b.rank); });
-    for (var n = 0; ours.length || rest.length; n++) out.push(ours.length && (n % 4 === 0 || !rest.length) ? ours.shift() : rest.shift());
+  /* ---------- the order of the home feed: everything competes, members' posts do not just sit on top ---------- */
+  function rank(pool, old) {
+    var now = Date.now(), taste = 1;
+    Object.keys(state.taste).forEach(function (t) { taste = Math.max(taste, state.taste[t]); });
+    function shared(i) { return i.type === 'post' || i.type === 'member'; }
+    function who(i) { return (i.author && i.author.user_id) || i.source || ''; }
+    var curated = pool.filter(function (i) { return !shared(i); }), n = curated.length || 1, place = {};
+    curated.forEach(function (i, k) { place[i.id] = k; });
+    var left = pool.map(function (i) {
+      var s, c = counts[i.id] || {};
+      if (shared(i)) {
+        var age = Math.max(0, (now - Date.parse(i.at)) / 36e5) || 0;
+        s = 1.5 * Math.pow(.5, age / 36) + .3 * Math.log(1 + (c.likes || 0) + 2 * (c.comments || 0)) + .3;
+        if (i.author && people[i.author.user_id]) s += .8;
+        if (me && i.author && i.author.user_id === me.user_id && age < 3) s += 1;      /* so people see that their post arrived */
+      } else s = 1.3 * (1 - place[i.id] / n) + (i.ours ? .25 : 0);                     /* the curated order is redone every hour */
+      if (follows('t:' + (i.ours ? 'sparknews' : i.topic))) s += .4;
+      s += .5 * (state.taste[i.topic] || 0) / taste;
+      if (old[i.id] || state.liked[i.id]) s -= 4;
+      return { i: i, s: s };
+    }).sort(function (a, b) { return b.s - a.s; });
+    var out = [];
+    while (left.length) {
+      var best = 0, top = -1e9, recent = out.slice(-3);
+      for (var k = 0; k < Math.min(30, left.length); k++) {
+        var x = left[k].i, v = left[k].s, last = recent[recent.length - 1];
+        if (last && last.topic === x.topic) v -= .35;
+        if (last && shared(last) && shared(x)) v -= .6;
+        if (shared(x) && recent.some(function (r) { return who(r) === who(x); })) v -= .7;
+        if (v > top) { top = v; best = k; }
+      }
+      out.push(left.splice(best, 1)[0].i);
+    }
     return out;
   }
+
+  /* ---------- followers, notifications, settings ---------- */
+  var admin = false, notes = [], bellBadge = null, onlinePill = null, started = false;
+  function peopleSheet(followers) {
+    var d = sheet(followers ? 'Followers' : 'Following'), box = h('div', { 'class': 'fd-people' }, h('p', { 'class': 'fd-note', text: 'Loading\u2026' }));
+    d.appendChild(box);
+    q(sb.rpc('community_my_people', { p_followers: followers })).then(function (rows) {
+      if (!rows.length) return box.replaceChildren(h('p', { 'class': 'fd-note', text: followers ? 'No followers yet. Share something and people will find you.' : 'You are not following anyone yet. Try Search.' }));
+      box.replaceChildren.apply(box, rows.map(function (p) {
+        if (p.followed) people[p.user_id] = true;
+        return h('div', { 'class': 'fd-person-row' }, h('button', { type: 'button', 'class': 'fd-person', onclick: function () { d.close(); go('u/' + p.user_id); } }, avatar(p),
+          h('span', {}, h('b', { text: p.display_name }), h('small', { text: '@' + p.handle }))), followButton('u:' + p.user_id));
+      }));
+    }).catch(function (e) { d.close(); fail(e); });
+  }
+  var NOTE_TEXT = { follow: 'started following you', like: 'liked your post', comment: 'commented', reply: 'replied to you', mention: 'mentioned you', chat: 'mentioned you in a chat' };
+  function lastLook() { try { return localStorage.getItem('sn-feed-noted-' + user.id) || ''; } catch (e) { return ''; } }
+  function fresh() { var since = lastLook(); return notes.filter(function (x) { return !since || Date.parse(x.at) > Date.parse(since); }); }
+  function paintBadge() {
+    if (!bellBadge) return;
+    var n = me && route !== 'notifications' ? fresh().length : 0;
+    bellBadge.hidden = !n; bellBadge.textContent = n > 9 ? '9+' : String(n);
+    bellBadge.parentNode.setAttribute('aria-label', n ? 'Notifications, ' + n + ' new' : 'Notifications');
+  }
+  function loadNotes() {
+    if (!sb || !me || !dbReady) return Promise.resolve();
+    return q(sb.rpc('community_notifications')).then(function (rows) {
+      var known = notes.length ? Date.parse(notes[0].at) : 0;
+      notes = rows || [];
+      if (known && state.alerts.me && canNotify() && document.hidden) notes.filter(function (x) { return Date.parse(x.at) > known; }).slice(0, 3).forEach(function (x) {
+        try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.showNotification(x.display_name + ' ' + NOTE_TEXT[x.kind], { body: x.excerpt || '', tag: 'note-' + x.at, icon: '../assets/icon-512.png', data: { url: '#notifications' } }); }); } catch (e) {}
+      });
+      paintBadge();
+    }).catch(function () {});
+  }
+  function openNote(x) {
+    if (x.kind === 'follow') return go('u/' + x.actor);
+    if (x.kind === 'chat') return go('chat/' + x.topic);
+    var it = memberPosts.filter(function (i) { return i.cid === x.post_id; })[0];
+    if (it) openPost(it, [it]);
+    else if (x.post_id) location.href = '../community/index.html#/p/' + x.post_id;
+    else go('me');
+  }
+  function notificationsPage() {
+    var box = h('div', { 'class': 'fd-people' });
+    var page = h('div', { 'class': 'fd-page' }, pageHead('Notifications'), box);
+    if (!me) { box.appendChild(signedOut('See who follows you, likes your posts and answers you.')); return page; }
+    var since = lastLook();
+    function draw() {
+      box.replaceChildren.apply(box, notes.length ? notes.map(function (x) {
+        return h('div', { 'class': 'fd-person-row' + (!since || Date.parse(x.at) > Date.parse(since) ? ' new' : '') }, h('button', { type: 'button', 'class': 'fd-person', onclick: function () { openNote(x); } }, avatar(x),
+          h('span', {}, h('span', {}, h('b', { text: x.display_name }), ' ' + NOTE_TEXT[x.kind]), x.excerpt ? h('small', { text: x.excerpt }) : null, h('small', { text: ago(x.at) }))),
+          x.kind === 'follow' ? followButton('u:' + x.actor) : null);
+      }) : [h('p', { 'class': 'fd-note', text: 'Nothing yet. New followers, likes, comments and mentions show up here.' })]);
+    }
+    draw();
+    loadNotes().then(function () { draw(); try { localStorage.setItem('sn-feed-noted-' + user.id, new Date().toISOString()); } catch (e) {} paintBadge(); });
+    return page;
+  }
+  function ago(t) { var m = Math.max(0, (Date.now() - Date.parse(t)) / 6e4); return m < 1 ? 'now' : m < 60 ? Math.floor(m) + ' min' : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d'; }
+  function pageHead(title) { return h('div', { 'class': 'fd-back' }, h('button', { type: 'button', 'aria-label': 'Back', text: '\u2039', onclick: function () { history.back(); } }), h('b', { text: title })); }
+  function signedOut(text) {
+    return h('div', { 'class': 'fd-suggest' }, h('p', { text: text }),
+      h('button', { type: 'button', 'class': 'fd-btn', text: 'Sign up', onclick: function () { authSheet(true); } }),
+      h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Log in', onclick: function () { authSheet(false); } }));
+  }
+  function settingsPage() {
+    var page = h('div', { 'class': 'fd-page' }, pageHead('Settings'));
+    function group(title) { var g = h('div', { 'class': 'fd-clist' }); page.appendChild(h('h2', { 'class': 'fd-group', text: title })); page.appendChild(g); return g; }
+    function row(g, icon, label, sub, fn) {
+      var small = h('small', { text: sub || '' });
+      var b = h('button', { type: 'button', 'class': 'fd-level', onclick: function () { fn(small); } }, ico(icon), h('span', {}, h('b', { text: label }), small));
+      g.appendChild(b); return b;
+    }
+    if (admin) {
+      var tally = h('div', { 'class': 'fd-tally' }, h('p', { 'class': 'fd-note', text: 'Counting\u2026' }));
+      page.appendChild(h('h2', { 'class': 'fd-group', text: 'Live (admins only)' })); page.appendChild(tally); liveTally(tally);
+    }
+    if (!me) page.appendChild(signedOut(user ? 'Finish joining to get a profile.' : 'Make an account to post, follow and chat.'));
+    else {
+      var a = group('Account');
+      row(a, 'user', 'Edit profile', 'Name, username, pictures, bio and link', function () { q(sb.from('community_profiles').select(PROFILE).eq('user_id', user.id).single()).then(editProfile).catch(fail); });
+      row(a, 'user', 'Followers', 'See who follows you', function () { peopleSheet(true); });
+      row(a, 'user', 'Following', 'People you follow', function () { peopleSheet(false); });
+      row(a, 'ig-save', 'Saved', '', function () { go('saved'); });
+    }
+    var f = group('Your feed');
+    row(f, 'spark', 'Topics you follow', 'They show up more often', followSheet);
+    if ('Notification' in window && me) row(f, 'bell', 'Browser notifications', state.alerts.me && canNotify() ? 'On, while the feed is open' : 'Off', function (small) {
+      if (state.alerts.me && canNotify()) { delete state.alerts.me; save(); small.textContent = 'Off'; return; }
+      Promise.resolve(Notification.requestPermission()).then(function (p) {
+        if (p !== 'granted') return toast('Notifications are blocked. Allow them in your browser settings for this site.');
+        state.alerts.me = 1; save(); small.textContent = 'On, while the feed is open';
+      });
+    });
+    row(f, 'help', 'Take the tour', 'A short introduction', onboarding);
+    row(f, 'close', 'Remove the offline copy', 'Frees space on this device', function (small) {
+      try { localStorage.removeItem('sn-feed-members'); } catch (e) {}
+      if (window.caches) caches.delete('spark-feed-v1').then(function () { small.textContent = 'Removed'; });
+    });
+    var o = group('Privacy and help');
+    row(o, 'report', 'Community rules and privacy', '', function () { location.href = '../community/rules.html'; });
+    if (window.SparkConsent && window.SparkConsent.open) row(o, 'gear', 'Cookie settings', '', function () { window.SparkConsent.open(true); });
+    if (me) row(o, 'gear', 'Download or delete your data', '', function () { location.href = '../community/index.html#/me/settings'; });
+    if (user) row(o, 'external', 'Sign out', '', function () { sb.auth.signOut().then(function () { location.hash = ''; location.reload(); }); });
+    return page;
+  }
+
+  /* ---------- admins: who is here right now ---------- */
+  function liveTally(box) {
+    function tick() {
+      sb.rpc('site_live_count').then(function (r) {
+        if (r.error) return;
+        if (onlinePill) { onlinePill.hidden = false; onlinePill.textContent = '\u25cf ' + r.data.online; onlinePill.setAttribute('aria-label', r.data.online + ' people online now'); }
+        if (box && box.isConnected) box.replaceChildren(stat(r.data.online, 'online now'), stat(r.data.signed_in, 'signed in'), stat(r.data.members, 'members'), stat(r.data.joined_today, 'new today'));
+      }, function () {});
+    }
+    tick();
+    if (box) { var t = setInterval(function () { if (!box.isConnected) clearInterval(t); else if (!document.hidden) tick(); }, 10000); }
+  }
+
+  /* ---------- log in, sign up ---------- */
+  function authSheet(signup) {
+    if (!sb || !dbReady) return toast('Accounts need a connection. Please try again when you are online.');
+    if (user) { location.href = '../community/index.html#/join'; return; }
+    var d = sheet(signup ? 'Sign up' : 'Log in'), msg = h('p', { 'class': 'fd-note', role: 'status' });
+    var email = h('input', { type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.org', 'aria-label': 'Email' });
+    var pass = signup ? null : h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Password (if you have one)', 'aria-label': 'Password' });
+    var send = h('button', { type: 'submit', 'class': 'fd-btn', text: signup ? 'Email me a sign-up link' : 'Log in' });
+    d.appendChild(h('form', { 'class': 'fd-auth', onsubmit: function (e) {
+      e.preventDefault(); send.disabled = true;
+      var job = pass && pass.value ? q(sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value })).then(function () { location.reload(); })
+        : q(sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: !!signup, emailRedirectTo: new URL('../community/index.html', location.href).href } }))
+          .then(function () { msg.textContent = 'Check your email and open the link we sent. It brings you back here.'; });
+      job.catch(function (x) { msg.textContent = /signups? not allowed|user not found/i.test(x.message) ? 'There is no account with that address yet. Choose Sign up.' : x.message; send.disabled = false; });
+    } }, h('p', { text: signup ? 'We email you a link. No password needed. You choose your name and username after opening it (age 14 and over).' : 'Leave the password empty and we email you a link.' }),
+      email, pass, send, msg,
+      h('button', { type: 'button', 'class': 'fd-btn ghost', text: signup ? 'I already have an account' : 'New here? Sign up', onclick: function () { d.close(); authSheet(!signup); } })));
+  }
+
+  /* ---------- onboarding ---------- */
+  function seenTour() {
+    try { if (localStorage.getItem('sn-feed-tour') === (user ? user.id : 'visitor')) return true; } catch (e) {}
+    return !!(user && user.user_metadata && user.user_metadata.onboarded);
+  }
+  function tourDone() {
+    try { localStorage.setItem('sn-feed-tour', user ? user.id : 'visitor'); } catch (e) {}
+    if (user && sb) sb.auth.updateUser({ data: { onboarded: true } }).catch(function () {});
+  }
+  function onboarding() {
+    var at = 0, d = sheet('Welcome'), body = h('div', { 'class': 'fd-tour' }); d.appendChild(body);
+    var steps = [
+      function () { return [h('h3', { text: 'Smart things, not endless noise' }), h('p', { text: 'Facts, quotes and reading from ' + conf.site + ', plus posts from members about science and culture. The order follows what you like.' })]; },
+      function () {
+        return [h('h3', { text: 'Pick a few topics' }), h('p', { text: 'You will see more of them. Change this any time.' }),
+          h('div', { 'class': 'fd-topics' }, ...TOPICS.map(function (t) { return h('span', { 'class': 'fd-pickrow' }, h('b', { text: cap(t) }), followButton('t:' + t)); }))];
+      },
+      function () {
+        return me ? [h('h3', { text: 'Make it yours' }), h('p', { text: 'Add a photo and a line about yourself, so people know who they are following.' }),
+          h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Edit my profile', onclick: function () { d.close(); tourDone(); q(sb.from('community_profiles').select(PROFILE).eq('user_id', user.id).single()).then(editProfile).catch(fail); } })]
+          : [h('h3', { text: 'Join in' }), h('p', { text: 'With an account you can post, follow people and chat. You can also just read.' }), signedOut('')];
+      },
+      function () { return [h('h3', { text: 'You are set' }), h('p', { text: 'The + button makes a post or a story. The bell shows who followed, liked or answered you. Tap the logo to get back to the top.' })]; }
+    ];
+    function draw() {
+      var last = at === steps.length - 1;
+      body.replaceChildren(h('div', { 'class': 'fd-dots', 'aria-label': 'Step ' + (at + 1) + ' of ' + steps.length }, ...steps.map(function (_, i) { return h('i', { 'class': i === at ? 'on' : '' }); })),
+        ...steps[at](), h('div', { 'class': 'fd-two' }, h('button', { type: 'button', 'class': 'fd-btn ghost', text: at ? 'Back' : 'Skip', onclick: function () { if (at) { at--; draw(); } else d.close(); } }),
+          h('button', { type: 'button', 'class': 'fd-btn', text: last ? 'Start reading' : 'Next', onclick: function () { if (last) d.close(); else { at++; draw(); } } })));
+    }
+    d.addEventListener('close', tourDone);
+    draw();
+  }
+  function welcome() {
+    if (started || route || !dbReady || seenTour() || document.querySelector('dialog[open]')) return;
+    started = true;
+    if (me && Date.now() - Date.parse(me.created_at) < 864e5) return onboarding();   /* just joined: straight into it */
+    if (user && !me) return;
+    var d = sheet(me ? 'Want a quick tour?' : 'Welcome to ' + conf.site);
+    d.appendChild(h('div', { 'class': 'fd-suggest' }, h('p', { text: me ? 'Would you like to go through the introduction? It takes a minute: topics, profile and notifications.' : 'Make an account to post, follow and chat, or just read.' }),
+      me ? h('button', { type: 'button', 'class': 'fd-btn', text: 'Yes, show me', onclick: function () { d.close(); onboarding(); } }) : h('button', { type: 'button', 'class': 'fd-btn', text: 'Sign up', onclick: function () { d.close(); authSheet(true); } }),
+      me ? null : h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Log in', onclick: function () { d.close(); authSheet(false); } }),
+      me ? null : h('button', { type: 'button', 'class': 'fd-btn ghost', text: 'Show me around', onclick: function () { d.close(); onboarding(); } }),
+      h('button', { type: 'button', 'class': 'fd-btn ghost', text: me ? 'No thanks' : 'Just browse', onclick: function () { d.close(); } })));
+    d.addEventListener('close', tourDone);
+  }
+  function social() {
+    welcome(); loadNotes();
+    setInterval(function () { if (!document.hidden || state.alerts.me) loadNotes(); }, 60000);
+    if (admin) { liveTally(); setInterval(function () { if (!document.hidden) liveTally(); }, 20000); }
+  }
+
   function pick() {
     var mine = mode === 'liked' ? state.liked : mode === 'saved' ? state.saved : null;
     var pool = mine ? Object.keys(mine).map(function (k) { return mine[k]; }).reverse() : items.slice();
@@ -753,6 +978,7 @@
       var score = function (i) { var c = counts[i.id]; return c ? c.likes + 2 * c.comments : 0; };
       pool = pool.filter(score).sort(function (a, b) { return score(b) - score(a); });
     }
+    if (mode === 'follow') { var had = {}; state.viewed.forEach(function (id) { had[id] = true; }); pool = rank(pool, had); }
     if (mode === 'you' || mode === 'all') {
       var w = {};
       if (mode === 'you') {
@@ -763,7 +989,7 @@
       var old = {}; state.viewed.forEach(function (id) { old[id] = true; });
       pool = pool.map(function (i, n) { return [(n + 1) / (1 + Math.sqrt(w[i.topic] || 0)) + (old[i.id] || state.liked[i.id] ? 1e6 : 0), i]; })
         .sort(function (a, b) { return a[0] - b[0]; }).map(function (p) { return p[1]; });
-      pool = weave(pool, old);
+      pool = rank(pool, old);
     }
     return pool;
   }
@@ -879,6 +1105,7 @@
       ['Liked', function () { return grid(kept(state.liked), 'Nothing liked yet.'); }]])));
   }
   function stat(n, label) { return h('span', {}, h('b', { text: String(n) }), label); }
+  function statButton(n, label, fn) { return h('button', { type: 'button', 'class': 'fd-statb', onclick: fn }, h('b', { text: String(n) }), label); }
   function storiesOf(uid) { return memberStories.filter(function (i) { return i.author.user_id === uid; }); }
   /* ---------- topic pages: a profile with its posts and a chat ---------- */
   var TOPIC_LOOK = {
@@ -1098,7 +1325,7 @@
     var box = h('div', { 'class': 'fd-page' }, h('p', { 'class': 'fd-empty', text: 'Loading\u2026' }));
     var own = who === 'me';
     function note(text, link, label) { box.replaceChildren(h('p', { 'class': 'fd-empty' }, text), link ? h('a', { 'class': 'fd-btn', href: link, text: label }) : ''); }
-    if (own && !me) { note(user ? 'Finish joining to get your profile (age 14 and over).' : 'Sign in to get your profile, post and share stories.', '../community/index.html#/' + (user ? 'join' : 'login'), user ? 'Join the community' : 'Sign in or join'); return box; }
+    if (own && !me) { box.appendChild(signedOut(user ? 'Finish joining to get your profile (age 14 and over).' : 'Sign in to get your profile, post and share stories.')); return box; }
     if (!sb) { note('Profiles are not available right now.'); return box; }
     var find = sb.from('community_profiles').select(PROFILE);
     find = own ? find.eq('user_id', user.id) : who.charAt(0) === '@' ? find.eq('handle', who.slice(1)) : find.eq('user_id', who);
@@ -1126,7 +1353,8 @@
         var btn = function (label, fn) { return h('button', { type: 'button', 'class': 'fd-btn ghost', text: label, onclick: fn }); };
         box.replaceChildren(
           h('p', { 'class': 'fd-user' }, p.handle), banner,
-          h('div', { 'class': 'fd-profile' }, face, stat(posts_.length, 'posts'), stat(p.follower_count || 0, 'followers'), stat(likes, 'likes')),
+          h('div', { 'class': 'fd-profile' }, face, stat(posts_.length, 'posts'), mine ? statButton(p.follower_count || 0, 'followers', function () { peopleSheet(true); }) : stat(p.follower_count || 0, 'followers'),
+            mine ? statButton(Object.keys(people).length, 'following', function () { peopleSheet(false); }) : stat(likes, 'likes')),
           h('div', { 'class': 'fd-bio' }, h('b', { text: p.display_name }), p.bio ? h('p', { text: p.bio }) : '',
             p.link && /^https:\/\/[^\s<>"']+$/.test(p.link) ? h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer nofollow ugc', text: p.link.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') }) : ''),
           h('div', { 'class': 'fd-two' }, mine ? btn('Edit profile', function () { editProfile(p); }) : followButton('u:' + p.user_id), btn('Share profile', function () { shareProfile(p); }), mine ? btn('New story', function () { compose('story'); }) : ''),
@@ -1156,11 +1384,13 @@
     if (page === 't' && parts[2] === 'chat') { location.replace('#chat/' + parts[1]); return; }
     var view = page === 'post' ? postPage() : page === 'search' ? searchPage() : page === 'saved' ? savedPage() : page === 'me' ? profilePage('me') : page === 'u' && arg ? profilePage(arg)
       : page === 't' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? topicPage(arg)
+      : page === 'notifications' ? notificationsPage() : page === 'settings' ? settingsPage()
       : page === 'chat' && TOPICS.concat('oddities', 'sparknews').indexOf(arg) >= 0 ? chatPage(arg) : null;
     if (!view) route = '';
     var tab = !route ? 'home' : page === 'search' || page === 't' || page === 'chat' ? 'search' : page === 'saved' ? 'ig-save' : 'user';
     [].forEach.call(document.querySelectorAll('.fd-nav button'), function (b) { b.setAttribute('aria-current', String(b.dataset.nav === tab)); });
     tabBar.hidden = !!route;
+    paintBadge();
     if (!view) return render();
     shown = []; drawn = 0; if (watcher) watcher.disconnect(); list.replaceChildren(view); list.scrollTop = 0;
   }
@@ -1196,14 +1426,17 @@
     logo.appendChild(h('small', { text: conf.slogan || 'Community' }));
     list = h('main', { 'class': 'fd-list', tabindex: '0' });
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
-    var social = conf.community && dbReady;
+    var social_ = conf.community && dbReady;
     root.replaceChildren(h('div', { 'class': 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
+        onlinePill = h('button', { type: 'button', 'class': 'fd-online', hidden: true, onclick: function () { go('settings'); } }),
+        social_ ? h('button', { type: 'button', 'class': 'fd-ib fd-bell', 'aria-label': 'Notifications', title: 'Notifications', onclick: function () { go('notifications'); } }, ico('bell'), bellBadge = h('i', { 'class': 'fd-badge', hidden: true })) : null,
+        social_ ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Settings', title: 'Settings', onclick: function () { go('settings'); } }, ico('gear')) : null,
         h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'More', title: 'More', onclick: menu }, ico('more'))), tabs),
       list,
       h('nav', { 'class': 'fd-nav', 'aria-label': 'Community' }, meter,
-        nav('home', 'Home', home), nav('search', 'Search', function () { go('search'); }), social ? nav('plus', 'Create', function () { compose(); }) : null,
-        nav('ig-save', 'Saved', function () { go('saved'); }), social ? nav('user', 'Profile', function () { go('me'); }) : null)));
+        nav('home', 'Home', home), nav('search', 'Search', function () { go('search'); }), social_ ? nav('plus', 'Create', function () { compose(); }) : null,
+        nav('ig-save', 'Saved', function () { go('saved'); }), social_ ? nav('user', 'Profile', function () { go('me'); }) : null)));
     watch(); ringBar(); paintDay();
     show(); list.focus({ preventScroll: true });
   }
@@ -1230,7 +1463,7 @@
         sb.auth.getSession()]).then(function (res) { return res[2]; }).then(function (r) {
         user = r.data.session && r.data.session.user;
         if (!user) return;
-        return q(sb.rpc('community_me')).then(function (m) { me = m && m.profile; staff = !!m && (m.role === 'admin' || m.role === 'editor'); });
+        return q(sb.rpc('community_me')).then(function (m) { me = m && m.profile; staff = !!m && (m.role === 'admin' || m.role === 'editor'); admin = !!m && m.role === 'admin'; });
       }).then(loadCommunity);
     }).catch(function () {});
   }
@@ -1265,7 +1498,7 @@
         if (f.action === 'hide') items.splice(i, 1);
         else { stories.topics.forEach(function (s) { if (s.cover === items[i].img) s.cover = ''; }); delete items[i].img; }
       });
-      items.forEach(function (i) { byId[i.id] = i; }); build(); offline(); watchAlerts(); })
+      items.forEach(function (i) { byId[i.id] = i; }); build(); offline(); watchAlerts(); social(); })
       .catch(function () { root.replaceChildren(h('p', { 'class': 'fd-empty' }, 'The feed could not be loaded. Please check your connection and reload.')); });
   });
 })();

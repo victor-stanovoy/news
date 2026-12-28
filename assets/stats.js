@@ -22,4 +22,17 @@
   }
   document.addEventListener('visibilitychange', send);
   send();
+  /* "still here", for the admins' live tally: nothing is stored in the browser and no page is named */
+  function ping() {
+    if (document.visibilityState !== 'visible') return;
+    var key = s.getAttribute('data-k'), token = key;
+    try {                                                           /* a signed-in member's session, so members can be told apart from visitors */
+      var ref_ = new URL(s.getAttribute('data-u')).hostname.split('.')[0], saved = JSON.parse(localStorage.getItem('sb-' + ref_ + '-auth-token'));
+      if (saved && saved.access_token && saved.expires_at * 1000 > Date.now()) token = saved.access_token;
+    } catch (e) {}
+    fetch(s.getAttribute('data-u') + '/rest/v1/rpc/site_ping', { method: 'POST', keepalive: true,
+      headers: { apikey: key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
+  }
+  setTimeout(ping, 3000); setInterval(ping, 45000);
+  document.addEventListener('visibilitychange', ping);
 })();

@@ -15,6 +15,7 @@ import hashlib
 import html
 import json
 import urllib.parse
+import urllib.request
 from html.parser import HTMLParser
 import os
 import time
@@ -2100,7 +2101,8 @@ class Site:
                 if self.cfg["live"].get("banner"):
                     li.append("<li><b>Live banner.</b> While you read, your browser asks our database every 30 seconds whether a broadcast is on air, so we can show a &ldquo;We are live&rdquo; banner. The database sees your IP address; nothing is stored about you.</li>")
             if db_settings(cfg)[0]:
-                li.append("<li><b>Visit statistics.</b> We count page views, visits, unique visitors and countries without cookies and without storing anything in your browser. For each page we keep the time, its address, the country, the type of device and the name of the site that linked to it. To tell visitors apart for one day, your IP address and browser type are turned into a scrambled code with a secret that changes daily and is then deleted; the IP address itself is not stored. The data stays in our own database (no advertising or analytics company receives it) and is deleted after about two years. You can switch this off under Cookie settings.</li>")
+                li.append("<li><b>Who is online.</b> While a page is open it tells us every 45 seconds that someone is there, using the same daily fingerprint as the visit statistics and no page address. It is deleted after ten minutes and switches off with the statistics.</li>"
+                          "<li><b>Visit statistics.</b> We count page views, visits, unique visitors and countries without cookies and without storing anything in your browser. For each page we keep the time, its address, the country, the type of device and the name of the site that linked to it. To tell visitors apart for one day, your IP address and browser type are turned into a scrambled code with a secret that changes daily and is then deleted; the IP address itself is not stored. The data stays in our own database (no advertising or analytics company receives it) and is deleted after about two years. You can switch this off under Cookie settings.</li>")
             li.append("<li><b>Articles.</b> Embedded videos (YouTube, privacy-enhanced mode) load only on pages that include one; the provider then sees your IP address. Share buttons contact the social network only when you click them.</li>")
         if self.research_on():
             li.append("<li><b>Research search (SparkSearch).</b> When you choose &ldquo;Research papers&rdquo; and confirm, your browser sends your search words directly to OpenAlex, Crossref, Semantic Scholar and Europe PMC, which see your IP address. We never see or store your searches. Saved papers stay in your own browser.</li>")
@@ -2193,7 +2195,23 @@ class Site:
                            credit=image_credit(a.image_raw, self.cfg["site_name"], self.cfg.get("base_url", "")) if src else "")
             own.append(dict(it, ours=True, rank=rank))
         items = feed.curate(own, self.now, out_dir=out_dir)
+        gone = self.feed_removed()
+        items = [i for i in items if i["id"] not in gone]
         return {"items": items, "stories": feed.stories(items, self.now)}
+
+    def feed_removed(self):
+        """Posts a moderator has deleted from the feed; they are left out of new builds as well."""
+        url, key = db_settings(self.cfg)
+        if not (url and key):
+            return set()
+        try:
+            req = urllib.request.Request(f"{url}/rest/v1/feed_overrides?select=item&action=eq.hide&limit=5000",
+                                         headers={"apikey": key, "Authorization": f"Bearer {key}"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return {row["item"] for row in json.load(r)}
+        except Exception as e:  # the browser hides them anyway
+            print(f"Discover: removed posts not read ({e})")
+            return set()
 
     def feed_page(self):
         """Full screen like the community app: its own top bar, no news header or footer."""
@@ -2212,6 +2230,7 @@ class Site:
                 f'<noscript><p class="wrap">The community needs JavaScript. <a href="../index.html">Back to the news</a></p></noscript>'
                 f'<script type="application/json" id="feed-data">{data}</script>{supa}'
                 f'<script src="../assets/fields.js?v={asset_ver("fields.js")}" defer></script>'
+                f'<script src="../assets/media.js?v={asset_ver("media.js")}" defer></script>'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
 
@@ -2299,6 +2318,7 @@ class Site:
                 '<li><b>Where it is kept:</b> with Supabase, our database and file host, on servers in the EU (Stockholm). Sign-in emails are sent through its email service. No advertising or analytics profiles are built from your community data.</li>'
                 '<li><b>How long:</b> until you delete it or your account. Stories are hidden after 24 hours; they are erased, with their pictures, the next time you visit. Backups expire on the host&rsquo;s normal schedule.</li>'
                 '<li><b>Your rights:</b> access, correction, erasure, restriction, portability, objection and withdrawing consent at any time. Under <i>Profile and privacy</i> you can download your data and delete your account yourself. You may also complain to the Austrian Data Protection Authority (Datenschutzbeh&ouml;rde, dsb.gv.at).</li>'
+                '<li><b>Followers, notifications and sounds:</b> people you follow can see that you follow them. Your notifications list is visible only to you. A sound from the free library Openverse is fetched from its source only when you search or play it; that provider then sees your IP address.</li>'
                 '<li><b>On this device:</b> so the feed can be read offline, your browser keeps a copy of it and of pictures you have seen. Chat notifications are shown only if you turn them on. When you sign in, your browser keeps a sign-in token until you sign out. It is needed for the community to work.</li></ul></div>')
         hd = self.head("Community rules and privacy", "../", path="community/rules.html")
         feed = "../feed/index.html" if self.feed_on() else "index.html"
@@ -3200,7 +3220,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages", "doodles")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "review": asset_ver("review-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
         w("editor/index.html", page)

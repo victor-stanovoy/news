@@ -1,0 +1,2 @@
+-- Applied to the live project as migration community_followers_notifications_sound: created_at on follows and likes,
+-- the sound column on posts and stories, community_my_people() and community_notifications().

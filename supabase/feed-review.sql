@@ -1,0 +1,2 @@
+-- Sorting old automatic posts (applied to the live project as migration feed_review_decisions): table feed_reviewed
+-- and function feed_review(item, keep), which adds or removes a 'hide' row in feed_overrides.

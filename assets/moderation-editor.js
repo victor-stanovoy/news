@@ -8,7 +8,8 @@
   function mount(ctx) {
     var h = ctx.h, sb = ctx.sb, errText = ctx.errText, toast = ctx.toast, admin = ctx.role === 'admin';
     var list = h('div', {}), root = h('div', { class: 'dash' }, h('h2', { text: 'Moderation' }),
-      h('p', { class: 'hint', text: 'Reports, suggestions and submissions from the Community, oldest first.' }), list);
+      h('p', { class: 'hint', text: 'Reports, suggestions and submissions from the Community, oldest first.' }),
+      h('p', {}, h('a', { class: 'btn primary', href: '#/review', text: 'Sort old automatic posts' })), list);
     var titles = fetch('../feed/items.json').then(function (r) { return r.json(); }).then(function (d) {
       var map = {}; (d.items || d).forEach(function (i) { map[i.id] = i.title || i.text; }); return map;
     }).catch(function () { return {}; });

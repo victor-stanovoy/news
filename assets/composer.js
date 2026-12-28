@@ -12,7 +12,7 @@
   var SLIDERS = [['Brightness', 'bright'], ['Contrast', 'contrast'], ['Saturation', 'sat'], ['Warmth', 'warm'], ['Vignette', 'vignette']];
   var SHAPES = { rect: 'M4 6h16v12H4z', circle: ICONS_CIRCLE(), line: 'M4 20L20 4', arrow: 'M4 20L20 4M11 4h9v9' };
   function ICONS_CIRCLE() { return 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'; }
-  var RATIOS = [['4:5', 1350], ['1:1', 1080], ['16:9', 608]];
+  var RATIOS = [['4:5', 1350], ['1:1', 1080], ['16:9', 608], ['Full', 0]];
   var EMOJI = [['Smileys', '😀 😂 🥹 😊 😍 🤩 😎 🤔 🤯 😴 😭 😡 🥳 🤓 🫠 👀 🙌 👏 👍 👎 🤝 🙏 💪 🫶'],
     ['Nature', '🌍 🌙 ☀️ ⭐ ✨ ⚡ 🔥 🌈 ❄️ 🌊 🌋 🌿 🌵 🌸 🍄 🍂 🐝 🦋 🐙 🐢 🦉 🐋 🐈 🐕'],
     ['Things', '💡 🔭 🔬 🧪 🧬 🛰️ 🚀 🧠 📚 📖 ✏️ 🖋️ 🎨 🎭 🎵 🎬 📷 🏛️ 🗺️ ⏳ 🧩 ♟️ 🏆 🎁'],
@@ -54,7 +54,8 @@
     var caption = h('textarea', { rows: 3, maxlength: 2000, 'aria-label': 'Caption', placeholder: 'Write a caption…' });
     if (window.SparkFields) window.SparkFields.mention(caption, ctx.sb);
     var about = !ctx.hasTopics ? null : h('select', { 'aria-label': 'Topic' }, h('option', { value: '', text: 'No topic' }), ...ctx.TOPICS.map(function (t) { return h('option', { value: t, text: ctx.cap(t) }); }));
-    var photos = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true });
+    var photos = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/heic,' + (window.SparkRaw ? window.SparkRaw.accept : ''), multiple: true, hidden: true });
+    var sound = null;
     var cut = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
     var movie = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', hidden: true });
     var page = h('div', { 'class': 'sc-page' }), stage, strip, extra, bin, shareButton;
@@ -66,7 +67,12 @@
     function button(cls, label, fn, inside) { return h('button', { type: 'button', 'class': cls, 'aria-label': label, title: label, onclick: fn }, inside || label); }
     function tool(icon, label, fn, letters) { return button('sc-tool', label, fn, letters ? h('b', { text: letters }) : svg(UI[icon] || ICONS[icon])); }
     function s() { return slides[at]; }
-    function height() { return kind === 'story' ? 1920 : RATIOS[shape][1]; }
+    function height() {
+      if (kind === 'story') return 1920;
+      if (RATIOS[shape][1]) return RATIOS[shape][1];
+      var first = slides.filter(function (x) { return x.img; })[0];          /* "Full": the photo keeps its own shape */
+      return first ? Math.max(565, Math.min(1920, Math.round(1080 * first.img.height / first.img.width))) : 1350;
+    }
     /* undo and redo, per slide */
     var KEPT = ['colour', 'img', 'filter', 'bright', 'contrast', 'sat', 'warm', 'vignette', 'turn', 'flip', 'zoom', 'px', 'py'];
     function snap(sl) { var o = { layers: sl.layers.map(function (l) { var c = Object.assign({}, l); if (l.points) c.points = l.points.slice(); return c; }) }; KEPT.forEach(function (k) { o[k] = sl[k]; }); return o; }
@@ -446,23 +452,39 @@
       page.replaceChildren(header(tool('back', 'Back to editing', function () { go('edit'); }), kind === 'story' ? 'Your story' : 'New post'),
         h('div', { 'class': 'sc-last' },
           h('div', { 'class': 'sc-row' }, ...use.map(function (sl) { var m = h('canvas', { 'class': 'sc-thumb' }); thumb(sl, m); return m; })),
-          kind === 'post' || video_ ? caption : null, about,
+          kind === 'post' || video_ ? caption : null, about, soundRow(),
           h('div', { 'class': 'sc-rules' }, h('h3', { text: 'Before you share' }), h('ul', {}, ...GUIDE.map(function (g) { return h('li', { text: g }); })),
             h('p', {}, h('a', { href: '../community/rules.html', target: '_blank', rel: 'noopener', text: 'Read the full community rules' }))),
           shareButton, kind === 'post' ? h('a', { 'class': 'sc-long', href: '../community/index.html#/write/new/article', text: 'Writing something long? Use the article editor' }) : null));
     }
 
+    function soundRow() {
+      if (!window.SparkSound || slides.some(function (sl) { return sl.video; })) return null;
+      var row = h('div', { 'class': 'sc-row' });
+      function paint() {
+        row.replaceChildren(sound ? window.SparkSound.chip(sound) : '', button('sc-link', sound ? 'Change sound' : 'Add a sound', function () { window.SparkSound.pick(function (s) { sound = s; paint(); }); }),
+          sound ? button('sc-link', 'Remove sound', function () { window.SparkSound.stop(); sound = null; paint(); }) : '');
+      }
+      paint(); return row;
+    }
+
     /* ---------- files ---------- */
     function loadImage(file) {
+      if (window.SparkRaw && window.SparkRaw.is(file)) return window.SparkRaw.preview(file).then(function (r) { return decode(r.blob, r.turn); });
+      if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) return Promise.reject(new Error('Please choose JPG, PNG, WebP, HEIC or camera RAW pictures.'));
+      return decode(file, 1);
+    }
+    function decode(file, orient) {
       return new Promise(function (ok, no) {
-        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return no(new Error('Please choose JPG, PNG or WebP pictures.'));
         var img = new Image(), url = URL.createObjectURL(file);
         img.onload = function () {   /* redrawn here, which leaves the camera and location data behind */
           var k = Math.min(1, 1920 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var w = Math.round(img.width * k), hh = Math.round(img.height * k), side = orient === 6 || orient === 8, g = c.getContext('2d');
+          c.width = side ? hh : w; c.height = side ? w : hh;
+          g.translate(c.width / 2, c.height / 2); g.rotate(orient === 6 ? Math.PI / 2 : orient === 8 ? -Math.PI / 2 : orient === 3 ? Math.PI : 0); g.drawImage(img, -w / 2, -hh / 2, w, hh);
           URL.revokeObjectURL(url); ok(c);
         };
-        img.onerror = function () { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); };
+        img.onerror = function () { URL.revokeObjectURL(url); no(new Error('This browser cannot read that picture. A JPG works everywhere.')); };
         img.src = url;
       });
     }
@@ -541,6 +563,7 @@
             return uploadSlide(sl).then(function (u) {
               var row = { author_id: ctx.user.id, body: (sl.video ? words : written(sl)).slice(0, 500), image_url: u.video || u.image, theme: 1 };
               if (topic) row.topic = topic;
+              if (sound && !sl.video) row.sound = sound;
               return insert('stories', row).then(function () { slides.splice(slides.indexOf(sl), 1); });   /* a retry does not post it twice */
             });
           });
@@ -552,6 +575,7 @@
           var row = { author_id: ctx.user.id, title: title, body: media.concat(words ? [words] : []).join('\n\n'), cover_url: up[0].image, status: 'published' };
           if (topic) row.topic = topic;
           if (ctx.hasKinds) row.kind = 'photo';
+          if (sound && !use[0].video) row.sound = sound;
           return insert('posts', row);
         });
       }
