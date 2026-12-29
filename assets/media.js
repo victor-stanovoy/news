@@ -18,7 +18,7 @@
     return GROUPS[g].map(function (s) { return { url: 'lib:' + s[0], title: s[1], credit: 'SparkNews', license: 'CC0', group: g }; });
   }));
   var HOSTS = /^https:\/\/(cdn\.freesound\.org|upload\.wikimedia\.org|prod-[0-9]+\.storage\.jamendo\.com|mp3d\.jamendo\.com)\/[^\s<>"']+$/;
-  var css = '.sm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}' +
+  var css = '.sm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}' +
     '.sm-chip b{white-space:nowrap}.sm-chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.75}' +
     'dialog.sm{width:min(480px,100%);max-height:80dvh;border:0;padding:0;background:var(--bg);color:var(--ink)}dialog.sm::backdrop{background:rgba(0,0,0,.6)}' +
     '.sm header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.sm h2{margin:0;font-size:18px}' +
