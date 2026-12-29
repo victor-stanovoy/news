@@ -3,9 +3,20 @@
 (function () {
   'use strict';
   var ROOT = document.currentScript ? document.currentScript.src.replace(/media\.js.*$/, '') : '../assets/';
-  var LIBRARY = [['morning-guitar', 'Morning guitar'], ['campfire', 'Campfire'], ['piano-waltz', 'Piano waltz'], ['quiet-piano', 'Quiet piano'], ['harp', 'Harp'], ['marimba', 'Marimba'],
-    ['jazz-cafe', 'Jazz caf\u00e9'], ['sunny-pop', 'Sunny day'], ['night-drive', 'Night drive'], ['8-bit', '8-bit'], ['flute-meadow', 'Flute meadow'], ['hopeful', 'Hopeful'], ['rain', 'Rain'], ['ocean', 'Ocean waves'], ['wind', 'Wind'], ['night', 'Night crickets'], ['soft-pad', 'Soft chords'], ['lofi', 'Slow beat'], ['music-box', 'Music box'], ['focus', 'Deep focus']]
-    .map(function (s) { return { url: 'lib:' + s[0], title: s[1], credit: 'SparkNews', license: 'CC0' }; });
+  var GROUPS = {
+    'Calm': [['harp', 'Harp'], ['flute-meadow', 'Flute meadow'], ['soft-pad', 'Soft chords'], ['music-box', 'Music box'], ['focus', 'Deep focus'], ['first-light', 'First light'], ['still-water', 'Still water'], ['paper-boats', 'Paper boats'], ['slow-snow', 'Slow snow'], ['long-evening', 'Long evening'], ['lantern', 'Lantern'], ['northern-sky', 'Northern sky'], ['tea-time', 'Tea time']],
+    'Piano': [['piano-waltz', 'Piano waltz'], ['quiet-piano', 'Quiet piano'], ['old-letters', 'Old letters'], ['rain-window', 'Rain on the window'], ['little-waltz', 'Little waltz'], ['sunday-walk', 'Sunday walk'], ['winter-song', 'Winter song']],
+    'Guitar': [['morning-guitar', 'Morning guitar'], ['campfire', 'Campfire'], ['sunny-pop', 'Sunny day'], ['back-porch', 'Back porch'], ['road-trip', 'Road trip'], ['slow-river', 'Slow river'], ['island-day', 'Island day'], ['old-town', 'Old town']],
+    'Jazz and bossa': [['jazz-cafe', 'Jazz caf\u00e9'], ['late-table', 'Late table'], ['blue-hour', 'Blue hour'], ['bossa-terrace', 'Terrace bossa'], ['corner-club', 'Corner club']],
+    'Lo-fi': [['lofi', 'Slow beat'], ['book-shop', 'Book shop'], ['homework', 'Homework'], ['night-bus', 'Night bus'], ['warm-socks', 'Warm socks']],
+    'Upbeat': [['marimba', 'Marimba'], ['hopeful', 'Hopeful'], ['bike-ride', 'Bike ride'], ['market-day', 'Market day'], ['confetti', 'Confetti'], ['good-news', 'Good news'], ['kitchen-dance', 'Kitchen dance']],
+    'Cinematic': [['big-window', 'Big window'], ['expedition', 'Expedition'], ['discovery', 'Discovery'], ['deep-space', 'Deep space'], ['museum', 'At the museum']],
+    'Electronic': [['night-drive', 'Night drive'], ['8-bit', '8-bit'], ['pixel-garden', 'Pixel garden'], ['neon-rain', 'Neon rain'], ['orbit', 'Orbit'], ['signal', 'Signal']],
+    'Nature': [['rain', 'Rain'], ['ocean', 'Ocean waves'], ['wind', 'Wind'], ['night', 'Night crickets']]
+  };
+  var LIBRARY = [].concat.apply([], Object.keys(GROUPS).map(function (g) {
+    return GROUPS[g].map(function (s) { return { url: 'lib:' + s[0], title: s[1], credit: 'SparkNews', license: 'CC0', group: g }; });
+  }));
   var HOSTS = /^https:\/\/(cdn\.freesound\.org|upload\.wikimedia\.org|prod-[0-9]+\.storage\.jamendo\.com|mp3d\.jamendo\.com)\/[^\s<>"']+$/;
   var css = '.sm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}' +
     '.sm-chip b{white-space:nowrap}.sm-chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.75}' +
@@ -13,7 +24,7 @@
     '.sm header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.sm h2{margin:0;font-size:18px}' +
     '.sm form{display:flex;gap:8px;padding:10px 14px}.sm input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}' +
     '.sm button{font:inherit;cursor:pointer;background:var(--soft);color:var(--ink);border:0;padding:8px 12px}.sm-row{display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}' +
-    '.sm-row span{flex:1;min-width:0}.sm-row small{display:block;opacity:.7;font-size:12px}.sm-note{padding:8px 14px;font-size:12.5px;opacity:.75;margin:0}';
+    '.sm-row span{flex:1;min-width:0}.sm-row small{display:block;opacity:.7;font-size:12px}.sm-group{margin:0;padding:14px 14px 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}.sm-note{padding:8px 14px;font-size:12.5px;opacity:.75;margin:0}';
   var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -52,13 +63,17 @@
     function rows(sounds, note) {
       list.replaceChildren();
       if (note) list.appendChild(el('p', 'sm-note', note));
+      var heading = '';
       sounds.forEach(function (s) {
+        if (s.group && s.group !== heading) { heading = s.group; list.appendChild(el('h3', 'sm-group', heading)); }
         var row = el('div', 'sm-row'), listen = el('button', '', '\u25b6'), text = el('span'), use = el('button', '', 'Use');
         listen.type = use.type = 'button'; listen.dataset.sound = s.url; listen.setAttribute('aria-label', 'Listen to ' + s.title);
         listen.onclick = function () { play(s); }; use.onclick = function () { d.close(); done(s); };
         text.appendChild(el('b', '', s.title)); text.appendChild(el('small', '', credit(s))); row.appendChild(listen); row.appendChild(text); row.appendChild(use); list.appendChild(row);
       });
     }
+    function ours(word) { word = word.trim().toLowerCase(); return LIBRARY.filter(function (s) { return (s.title + ' ' + s.group).toLowerCase().indexOf(word) >= 0; }); }
+    q.addEventListener('input', function () { var found = ours(q.value); rows(found, found.length ? 'Our own sounds, free for anyone to use (CC0).' : 'Press Search to look in the free online library.'); });
     form.onsubmit = function (e) {
       e.preventDefault(); if (!q.value.trim()) return rows(LIBRARY);
       rows([], 'Searching\u2026');
@@ -66,8 +81,8 @@
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
         .then(function (r) {
           var found = (r.results || []).map(fromOpenverse).filter(valid);
-          rows(found, found.length ? 'From Openverse. CC0 or CC BY; the maker is named on your post.' : 'Nothing found. Try another word.');
-        }).catch(function () { rows(LIBRARY, 'The online library cannot be reached right now. Here are our own sounds.'); });
+          rows(ours(q.value).concat(found), found.length ? 'Ours first, then Openverse. CC0 or CC BY; the maker is named on your post.' : 'Nothing found. Try another word.');
+        }).catch(function () { var own = ours(q.value); rows(own.length ? own : LIBRARY, 'The online library cannot be reached right now. Here are our own sounds.'); });
     };
     d.appendChild(list); rows(LIBRARY, 'Our own sounds, free for anyone to use (CC0).');
     d.addEventListener('close', function () { stop(); d.remove(); });

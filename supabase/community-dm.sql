@@ -1,5 +1,6 @@
 -- Direct messages and member-made groups. Run after community.sql and the social migration.
 -- NOT yet applied to the live project: the app keeps the public topic chats until it is.
+begin;
 create table public.dm_threads (
   id uuid primary key default gen_random_uuid(),
   is_group boolean not null default false,
@@ -42,7 +43,7 @@ create function public.dm_may(p_user uuid) returns boolean language sql stable s
     and exists (select 1 from public.community_profiles where user_id = p_user and not banned)
     and exists (select 1 from public.community_follows where user_id = p_user and target = auth.uid())
     and not exists (select 1 from public.dm_blocks where (user_id = p_user and target = auth.uid()) or (user_id = auth.uid() and target = p_user)) $$;
-revoke all on function public.dm_is_member(uuid), public.dm_may(uuid) from public, anon;
+revoke all on function public.dm_is_member(uuid), public.dm_may(uuid) from public, anon, authenticated;
 grant execute on function public.dm_is_member(uuid) to authenticated;
 grant select on public.dm_threads, public.dm_members, public.dm_messages, public.dm_blocks to authenticated;
 grant insert (thread_id, body) on public.dm_messages to authenticated;
@@ -141,3 +142,4 @@ do $do$ declare d text; begin
   execute d;
 end $do$;
 alter publication supabase_realtime add table public.dm_messages;
+commit;
