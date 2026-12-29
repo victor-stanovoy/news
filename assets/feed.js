@@ -913,11 +913,19 @@
       });
     });
     row(f, 'help', 'Take the tour', 'A short introduction', onboarding);
+    row(f, 'ig-save', 'Download for offline', 'One file with your saved posts and their pictures', download);
     row(f, 'close', 'Remove the offline copy', 'Frees space on this device', function (small) {
       try { localStorage.removeItem('sn-feed-members'); } catch (e) {}
       if (window.SparkKeep) window.SparkKeep.clear();
-      if (window.caches) caches.delete('spark-feed-v1').then(function () { small.textContent = 'Removed'; });
+      if (window.caches) Promise.all([caches.delete('spark-feed-v1'), caches.delete('spark-feed-pics')]).then(function () { small.textContent = 'Removed'; });
     });
+    var x = group('More');
+    row(x, 'shuffle', 'Surprise me', '', function () { go(''); setTimeout(surprise, 60); });
+    row(x, 'trophy', 'Your progress', '', progress);
+    if (conf.community && dbReady && !dmOn()) row(x, 'ig-comment', 'Chats', '', chatsSheet);
+    row(x, 'bulb', 'Send an idea', '', function () { suggest(null); });
+    if (document.documentElement.requestFullscreen) row(x, 'expand', 'Full screen', '', fullscreen);
+    row(x, 'home', 'Back to ' + conf.site, '', function () { location.href = '../index.html'; });
     var o = group('Privacy and help');
     row(o, 'report', 'Community rules and privacy', '', function () { location.href = '../community/rules.html'; });
     if (window.SparkConsent && window.SparkConsent.open) row(o, 'gear', 'Cookie settings', '', function () { window.SparkConsent.open(true); });
@@ -1150,8 +1158,17 @@
     return [tabs, box];
   }
   function kept(map) { return Object.keys(map).map(function (k) { return map[k]; }).reverse().filter(function (i) { return !state.hidden[i.id]; }); }
+  var packing = false;
+  function download() {
+    if (packing || !window.SparkOffline) return;
+    var mine = kept(state.saved), pool = mine.length ? mine.slice(0, 100) : items.filter(live).slice(0, 40);
+    if (!pool.length) return toast('There is nothing to download yet.');
+    packing = true; toast(mine.length ? 'Packing your saved posts\u2026' : 'Nothing saved yet, so packing the latest posts\u2026');
+    window.SparkOffline.save(pool, conf.site).then(function (n) { toast('Downloaded ' + n + ' to your device. Open the file any time, even offline.'); })
+      .catch(function () { toast('The file could not be made.'); }).then(function () { packing = false; });
+  }
   function savedPage() {
-    return h.apply(null, ['div', { 'class': 'fd-page' }, h('h1', { text: 'Saved' })].concat(switcher([
+    return h.apply(null, ['div', { 'class': 'fd-page' }, h('h1', { text: 'Saved' }), h('button', { type: 'button', 'class': 'fd-btn', text: 'Download to read offline', onclick: download })].concat(switcher([
       ['Saved', function () { return grid(kept(state.saved), 'Press the bookmark on anything you want to keep.'); }],
       ['Liked', function () { return grid(kept(state.liked), 'Nothing liked yet.'); }]])));
   }
@@ -1479,13 +1496,13 @@
     list = h('main', { 'class': 'fd-list', tabindex: '0' });
     list.addEventListener('scroll', function () { if (list.scrollHeight - list.scrollTop < list.clientHeight * 3) more(); }, { passive: true });
     var social_ = conf.community && dbReady;
-    root.replaceChildren(h('div', { 'class': 'fd' },
+    root.replaceChildren(h('div', { 'class': social_ ? 'fd has-social' : 'fd' },
       h('header', { 'class': 'fd-top' }, h('div', { 'class': 'fd-bar' }, logo,
         onlinePill = h('button', { type: 'button', 'class': 'fd-online', hidden: true, onclick: function () { go('settings'); } }),
         social_ ? h('button', { type: 'button', 'class': 'fd-ib fd-bell', 'aria-label': 'Notifications', title: 'Notifications', onclick: function () { go('notifications'); } }, ico('bell'), bellBadge = h('i', { 'class': 'fd-badge', hidden: true })) : null,
         social_ ? (dmButton = h('button', { type: 'button', 'class': 'fd-ib fd-bell', hidden: true, 'aria-label': 'Messages', title: 'Messages', onclick: function () { go('messages'); } }, ico('ig-send'), dmBadge = h('i', { 'class': 'fd-badge', hidden: true }))) : null,
         social_ ? h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'Settings', title: 'Settings', onclick: function () { go('settings'); } }, ico('gear')) : null,
-        h('button', { type: 'button', 'class': 'fd-ib', 'aria-label': 'More', title: 'More', onclick: menu }, ico('more'))), tabs),
+        h('button', { type: 'button', 'class': 'fd-ib fd-morebtn', 'aria-label': 'More', title: 'More', onclick: menu }, ico('more'))), tabs),
       list,
       h('nav', { 'class': 'fd-nav', 'aria-label': 'Community' }, meter,
         nav('home', 'Home', home), nav('search', 'Search', function () { go('search'); }), social_ ? nav('plus', 'Create', function () { compose(); }) : null,

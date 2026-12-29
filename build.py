@@ -2232,6 +2232,7 @@ class Site:
                 f'<script src="../assets/fields.js?v={asset_ver("fields.js")}" defer></script>'
                 f'<script src="../assets/media.js?v={asset_ver("media.js")}" defer></script>'
                 f'<script src="../assets/keep.js?v={asset_ver("keep.js")}" defer></script>'
+                f'<script src="../assets/offline.js?v={asset_ver("offline.js")}" defer></script>'
                 f'<script src="../assets/dm.js?v={asset_ver("dm.js")}" defer></script>'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')

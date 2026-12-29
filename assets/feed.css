@@ -415,7 +415,7 @@ html,body.fdapp{height:100%;overflow:hidden}
 /* tiles: the picture always fills the tile */
 .fd .fd-tile2{position:relative;display:block}
 .fd-tile2>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fd-tile2>span{position:absolute;inset:0;margin:0;padding:8px;display:flex;align-items:center;justify-content:center;text-align:center}
+.fd-tile2>span{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);margin:0;padding:0 7px;text-align:center;font-size:clamp(10.5px,3vw,13px);-webkit-line-clamp:5;max-height:6.5em}
 .fd-back{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line)}
 .fd .fd-back button{background:none;border:0;font-size:28px;line-height:1;padding:2px 8px;color:var(--ink)}
 .fd-posts .fd-card{margin:0 0 8px}
@@ -539,3 +539,49 @@ label.fd-person-row input{width:20px;height:20px;accent-color:var(--accent);marg
 .fd-people>.fd-btn{margin:12px}
 .fd .fd-board .fd-big{font-size:clamp(34px,11vw,58px);max-width:100%;overflow-wrap:anywhere}
 .fd-person>span.fd-av{display:grid}
+
+/* fitting every screen */
+.sc-last>*{flex:none}
+.sc .sc-share{position:sticky;bottom:0;z-index:2}
+.sc-last textarea{min-height:88px}
+.fd-hello,.fd-rings{width:min(100%,470px);margin-left:auto;margin-right:auto}
+.fd-page>.fd-btn{width:calc(100% - 28px)}
+@media (max-width:699px){
+  .fd.has-social .fd-morebtn,.fd .fd-online{display:none}
+  .fd-bar{gap:6px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  .fd-hello{padding:12px 14px 0}.fd-hello b{font-size:21px}
+  .fd-card .fd-media,.fd-card>.fd-board{max-height:calc(100dvh - 250px)}
+}
+@media (max-height:640px){.fd-hello small{display:none}.fd-ring .fd-face{width:52px;height:52px}.fd .fd-nav button{height:44px}}
+/* laptops and desktops: a side menu, and a column that uses the room */
+@media (min-width:900px){
+  .fd{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:repeat(9,auto) minmax(0,1fr);column-gap:0}
+  .fd::before{content:"";grid-column:1;grid-row:1/-1;background:var(--head)}
+  .fd .fd-top,.fd .fd-bar{display:contents}
+  .fd .fd-logo{grid-column:1;grid-row:1;margin:0;padding:22px 20px 14px;color:#fff;flex-wrap:wrap}
+  .fd .fd-logo small{width:100%;margin:2px 0 0}
+  .fd .fd-feeds{grid-column:1;grid-row:2;justify-content:flex-start;padding:0 12px 8px}
+  .fd .fd-nav{grid-column:1;grid-row:3;flex-direction:column;justify-content:flex-start;background:none;border:0;padding:0 10px}
+  .fd .fd-nav button,.fd .fd-bar .fd-ib{flex:none;width:100%;max-width:none;height:46px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:0 12px;border:0;border-radius:12px;background:none;color:#fff;font-size:15px;font-weight:600}
+  .fd .fd-nav button::after,.fd .fd-bar .fd-ib::after{content:attr(title)}
+  .fd .fd-nav button:hover,.fd .fd-bar .fd-ib:hover{background:rgba(255,255,255,.1)}
+  .fd .fd-nav button[aria-current=true]{color:#fff;background:rgba(255,255,255,.14)}
+  .fd .fd-nav .ico,.fd .fd-bar .ico{width:23px;height:23px;flex:none}
+  .fd .fd-bar .fd-ib{grid-column:1;margin:0 10px;width:auto}
+  .fd .fd-bar .fd-ib[hidden]{display:none}
+  .fd .fd-badge{position:static;order:2;margin-left:auto;background:var(--accent);color:var(--on-accent,#fff)}
+  .fd .fd-bar .fd-bell::after{order:1}
+  .fd .fd-online{grid-column:1;justify-self:start;margin:10px 22px;color:#fff}
+  .fd .fd-offline{grid-column:1;margin:8px 10px;border-radius:10px}
+  .fd .fd-list{grid-column:2;grid-row:1/-1;min-width:0;height:100%}
+  .fd-card,.fd-hello,.fd-rings{width:min(100%,560px,max(400px,calc(100dvh - 170px)))}
+  .fd-page{width:min(100%,680px)}
+  .fd-page.fd-chatpage,.fd-page.fd-posts{width:min(100%,600px)}
+  .fd-sheet{margin:auto;border-radius:20px}
+}
+@media (min-width:900px){
+  .fd .fd-bar .fd-ib[title=Notifications]{grid-row:4}.fd .fd-bar .fd-ib[title=Messages]{grid-row:5}.fd .fd-bar .fd-ib[title=Settings]{grid-row:6}
+  .fd .fd-bar .fd-morebtn{grid-row:7}.fd .fd-online{grid-row:8}.fd .fd-offline{grid-row:9}
+  .fd::before{grid-row:1/11}
+}
+.sc .sc-share{box-shadow:0 0 0 8px #000}
