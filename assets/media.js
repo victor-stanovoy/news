@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   var ROOT = document.currentScript ? document.currentScript.src.replace(/media\.js.*$/, '') : '../assets/';
-  var LIBRARY = [['rain', 'Rain'], ['ocean', 'Ocean waves'], ['wind', 'Wind'], ['night', 'Night crickets'], ['soft-pad', 'Soft chords'], ['lofi', 'Slow beat'], ['music-box', 'Music box'], ['focus', 'Deep focus']]
+  var LIBRARY = [['morning-guitar', 'Morning guitar'], ['campfire', 'Campfire'], ['piano-waltz', 'Piano waltz'], ['quiet-piano', 'Quiet piano'], ['harp', 'Harp'], ['marimba', 'Marimba'],
+    ['jazz-cafe', 'Jazz caf\u00e9'], ['sunny-pop', 'Sunny day'], ['night-drive', 'Night drive'], ['8-bit', '8-bit'], ['flute-meadow', 'Flute meadow'], ['hopeful', 'Hopeful'], ['rain', 'Rain'], ['ocean', 'Ocean waves'], ['wind', 'Wind'], ['night', 'Night crickets'], ['soft-pad', 'Soft chords'], ['lofi', 'Slow beat'], ['music-box', 'Music box'], ['focus', 'Deep focus']]
     .map(function (s) { return { url: 'lib:' + s[0], title: s[1], credit: 'SparkNews', license: 'CC0' }; });
   var HOSTS = /^https:\/\/(cdn\.freesound\.org|upload\.wikimedia\.org|prod-[0-9]+\.storage\.jamendo\.com|mp3d\.jamendo\.com)\/[^\s<>"']+$/;
   var css = '.sm-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}' +

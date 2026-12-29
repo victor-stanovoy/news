@@ -48,6 +48,7 @@
   function open(ctx, start) {
     var h = ctx.h, toast = ctx.toast;
     var shape = 0, pen = null, kind = start === 'story' ? 'story' : 'post', step = 'choose', slides = [], at = 0, chosen = null, busy = false;
+    var draftId = 'd' + Date.now().toString(36), draftCount = 0, autosave = 0;
     var d = h('dialog', { 'class': 'sc', 'aria-label': 'Create' });
     var canvas = h('canvas', { 'class': 'sc-canvas', 'aria-label': 'Your slide. Tap something to select it, drag to move it.' });
     var video = h('video', { 'class': 'sc-video', controls: true, playsinline: true });
@@ -402,11 +403,15 @@
 
     /* ---------- the three steps ---------- */
     function header(left, title, right) { return h('div', { 'class': 'sc-bar' }, left, h('b', { text: title }), right || h('span')); }
-    function leave() { if (slides.every(empty) && !caption.value || window.confirm('Discard what you made?')) d.close(); }
+    function leave() {                              /* nothing is thrown away: closing keeps a draft */
+      if (busy || slides.every(empty) && !caption.value.trim()) return d.close();
+      saveDraft().then(function () { toast('Saved to your drafts.'); d.close(); }, function () { if (window.confirm('A draft could not be saved on this device. Discard what you made?')) d.close(); });
+    }
     function go(next) {
       step = next; pen = null; drag = null; closeTray(); video.pause();
       if (step === 'choose') {
         page.replaceChildren(header(tool('close', 'Close', leave), kind === 'story' ? 'New story' : 'New post'),
+          draftsButton(),
           h('div', { 'class': 'sc-choose' }, ...START.map(function (t) {
             return button('sc-start', t[1], function () { begin(t[0]); }, h('span', {}, t[2] ? svg(UI[t[2]] || ICONS[t[2]]) : h('i', { text: t[3] }), t[1]));
           })),
@@ -467,6 +472,80 @@
       }
       paint(); return row;
     }
+
+    /* ---------- drafts, kept on this device only ---------- */
+    var PLAIN = ['colour', 'filter', 'bright', 'contrast', 'sat', 'warm', 'vignette', 'turn', 'flip', 'zoom', 'px', 'py'];
+    function store(mode, work) {
+      return new Promise(function (ok, no) {
+        if (!window.indexedDB) return no(new Error('no storage'));
+        var open_ = indexedDB.open('spark-drafts', 1);
+        open_.onupgradeneeded = function () { open_.result.createObjectStore('drafts', { keyPath: 'id' }); };
+        open_.onerror = function () { no(open_.error); };
+        open_.onsuccess = function () {
+          var db = open_.result, tx = db.transaction('drafts', mode), req = work(tx.objectStore('drafts'));
+          tx.oncomplete = function () { db.close(); ok(req && req.result); };
+          tx.onerror = tx.onabort = function () { db.close(); no(tx.error); };
+        };
+      });
+    }
+    function drafts() { return store('readonly', function (s_) { return s_.getAll(); }).then(function (all) { return all.filter(function (x) { return x.owner === ctx.user.id; }).sort(function (a, b) { return b.at - a.at; }); }); }
+    function removeDraft(id) { return store('readwrite', function (s_) { s_.delete(id); }).catch(function () {}); }
+    function pack(canvas_) { return new Promise(function (ok, no) { canvas_.toBlob(function (b) { if (b) ok(b); else no(new Error('too big')); }, 'image/png'); }); }
+    function unpack(blob) { return createImageBitmap(blob).then(function (bm) { var c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c; }); }
+    function saveDraft() {
+      var use = slides.filter(function (sl) { return !empty(sl); });
+      return Promise.all(use.map(function (sl) {
+        var o = {}; PLAIN.forEach(function (k) { o[k] = sl[k]; });
+        var jobs = [(sl.img ? pack(sl.img) : Promise.resolve(null)).then(function (b) { o.img = b; })];
+        o.layers = sl.layers.map(function (l) {
+          var c = Object.assign({}, l);
+          if (l.img) jobs.push(pack(l.img).then(function (b) { c.img = b; }));
+          return c;
+        });
+        if (sl.video) jobs.push((sl.video.poster ? pack(sl.video.poster) : Promise.resolve(null)).then(function (p) { o.video = { file: sl.video.file, poster: p }; }));
+        return Promise.all(jobs).then(function () { return o; });
+      })).then(function (packed) {
+        var small = document.createElement('canvas'), big = document.createElement('canvas');
+        if (use[0] && !use[0].video) { draw(use[0], big, false); small.width = 120; small.height = Math.round(120 * big.height / big.width); small.getContext('2d').drawImage(big, 0, 0, small.width, small.height); }
+        var item = { id: draftId, owner: ctx.user.id, at: Date.now(), kind: kind, shape: shape, caption: caption.value, topic: about ? about.value : '', sound: sound,
+          thumb: small.width > 0 && use[0] && !use[0].video ? small.toDataURL('image/jpeg', .7) : '', slides: packed };
+        return store('readwrite', function (s_) { s_.put(item); }).then(drafts).then(function (all) { return Promise.all(all.slice(20).map(function (x) { return removeDraft(x.id); })); });
+      });
+    }
+    function openDraft(item) {
+      return Promise.all(item.slides.map(function (o) {
+        var sl = preset('photo'); PLAIN.forEach(function (k) { if (o[k] !== undefined) sl[k] = o[k]; });
+        var jobs = [];
+        if (o.img) jobs.push(unpack(o.img).then(function (c) { sl.img = c; }));
+        sl.layers = o.layers.map(function (l) { var c = Object.assign({}, l); if (l.img) jobs.push(unpack(l.img).then(function (i) { c.img = i; })); return c; });
+        if (o.video) jobs.push((o.video.poster ? unpack(o.video.poster) : Promise.resolve(null)).then(function (p) { sl.video = { file: o.video.file, url: URL.createObjectURL(o.video.file), poster: p }; }));
+        return Promise.all(jobs).then(function () { return sl; });
+      })).then(function (list_) {
+        slides = list_; at = 0; chosen = null; draftId = item.id; kind = item.kind; shape = item.shape || 0; caption.value = item.caption || ''; if (about) about.value = item.topic || ''; sound = item.sound || null;
+        go(slides.length ? 'edit' : 'choose');
+      });
+    }
+    function draftsButton() {
+      var b = button('sc-link sc-drafts', 'Drafts', showDrafts); b.hidden = true;
+      drafts().then(function (all) { draftCount = all.length; b.hidden = !all.length; b.textContent = 'Drafts (' + all.length + ')'; }, function () {});
+      return b;
+    }
+    function showDrafts() {
+      drafts().then(function (all) {
+        if (!all.length) return go('choose');
+        page.replaceChildren(header(tool('back', 'Back', function () { go('choose'); }), 'Drafts'),
+          h('div', { 'class': 'sc-draftlist' }, ...all.map(function (x) {
+            var row = h('div', { 'class': 'sc-draft' });
+            row.appendChild(button('sc-draft-open', 'Open draft', function () { openDraft(x).catch(ctx.fail); }, h('span', {}, x.thumb ? h('img', { src: x.thumb, alt: '' }) : h('i', { text: x.kind === 'story' ? 'Story' : 'Post' }),
+              h('span', {}, h('b', { text: x.caption.trim().slice(0, 60) || (x.kind === 'story' ? 'Story' : 'Post') + ' draft' }), h('small', { text: new Date(x.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })))));
+            row.appendChild(button('sc-link', 'Delete', function () { if (window.confirm('Delete this draft?')) removeDraft(x.id).then(showDrafts); }));
+            return row;
+          })), h('p', { 'class': 'sc-note', text: 'Drafts are kept on this device only.' }));
+      }, ctx.fail);
+    }
+    /* switching away from the tab keeps the work too */
+    function onHide() { if (document.hidden && !busy && slides.some(function (sl) { return !empty(sl); })) saveDraft().catch(function () {}); }
+    document.addEventListener('visibilitychange', onHide);
 
     /* ---------- files ---------- */
     function loadImage(file) {
@@ -579,12 +658,12 @@
           return insert('posts', row);
         });
       }
-      job.then(function () { d.close(); toast(kind === 'story' ? 'Your story is up for 24 hours.' : 'Posted.'); if (kind === 'post') ctx.home(); })
+      job.then(function () { removeDraft(draftId); d.close(); toast(kind === 'story' ? 'Your story is up for 24 hours.' : 'Posted.'); if (kind === 'post') ctx.home(); })
         .catch(function (e) { busy = false; at = 0; if (slides.length) go('share'); else go('choose'); ctx.fail(e); });
     }
 
     d.appendChild(page); d.appendChild(photos); d.appendChild(cut); d.appendChild(movie);
-    d.addEventListener('close', function () { video.pause(); d.remove(); });
+    d.addEventListener('close', function () { video.pause(); document.removeEventListener('visibilitychange', onHide); d.remove(); });
     d.addEventListener('cancel', function (e) {   /* Escape closes what is on top first */
       e.preventDefault();
       var over = d.querySelector('.sc-write');

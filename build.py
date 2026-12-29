@@ -2231,6 +2231,8 @@ class Site:
                 f'<script type="application/json" id="feed-data">{data}</script>{supa}'
                 f'<script src="../assets/fields.js?v={asset_ver("fields.js")}" defer></script>'
                 f'<script src="../assets/media.js?v={asset_ver("media.js")}" defer></script>'
+                f'<script src="../assets/keep.js?v={asset_ver("keep.js")}" defer></script>'
+                f'<script src="../assets/dm.js?v={asset_ver("dm.js")}" defer></script>'
                 f'<script src="../assets/feed.js?v={asset_ver("feed.js")}" defer></script>'
                 f'<script src="../assets/consent.js?v={asset_ver("consent.js")}" defer></script>{m_tail}</body></html>')
 
@@ -2314,7 +2316,7 @@ class Site:
                 f'<p>The controller is the media owner named in our <a href="../impressum/index.html">Impressum</a>. Questions and requests: {mail}.</p><ul>'
                 '<li><b>What we store:</b> your email address (sign-in only), your name, username, picture and description, your posts, stories, chat messages, comments, likes, saved posts, follows and reports, and when you gave your consent.</li>'
                 '<li><b>Why and on what basis:</b> to run your account and the community (Art. 6(1)(b) GDPR, and your consent, Art. 6(1)(a)); publishing on the main website only with your consent; moderation and security (Art. 6(1)(c) and (f)).</li>'
-                '<li><b>Who can see it:</b> posts, stories, chat messages, comments and your profile are public. Who liked, saved or followed is not shown to others, only totals. Your email address is never shown. Editors and admins see reports, and published content.</li>'
+                '<li><b>Who can see it:</b> posts, stories, chat messages, comments and your profile are public. Who liked, saved or followed is not shown to others, only totals. Your email address is never shown. Editors and admins see reports, and published content. Private messages and groups are seen by the people in them; they are not end-to-end encrypted, so whoever runs the database could technically read them, and moderators see a message only when someone in that chat reports it.</li>'
                 '<li><b>Where it is kept:</b> with Supabase, our database and file host, on servers in the EU (Stockholm). Sign-in emails are sent through its email service. No advertising or analytics profiles are built from your community data.</li>'
                 '<li><b>How long:</b> until you delete it or your account. Stories are hidden after 24 hours; they are erased, with their pictures, the next time you visit. Backups expire on the host&rsquo;s normal schedule.</li>'
                 '<li><b>Your rights:</b> access, correction, erasure, restriction, portability, objection and withdrawing consent at any time. Under <i>Profile and privacy</i> you can download your data and delete your account yourself. You may also complain to the Austrian Data Protection Authority (Datenschutzbeh&ouml;rde, dsb.gv.at).</li>'
@@ -2461,6 +2463,7 @@ class Site:
                  'if(!j||!j.rev||j.rev===r)return;var k="sn-rev-"+j.rev;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");'
                  'fetch(location.href,{cache:"reload"}).then(function(){location.reload()},function(){})}).catch(function(){})}catch(e){}})()</script>') % (BUILD_REV, root)
         return (fresh + f'<script id="spark-ticker-data" type="application/json">{blob}</script>'
+                f'<script src="{root}assets/keep.js?v={asset_ver("keep.js")}" defer></script>'
                 f'<script src="{root}assets/site.js?v={asset_ver("site.js")}" defer></script>' + nl_tag + polls_tag + school_tag + cons + ads_tag + eggs_tag
                 + f'<script src="{root}assets/fx.js?v={asset_ver("fx.js")}" defer></script>'
                 + ("" if self.cfg.get("ui_language") == "off" else f'<script src="{root}assets/i18n.js?v={asset_ver("i18n.js")}" defer></script>'))
@@ -3236,6 +3239,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         (out / "feed").mkdir()
         w("feed/index.html", site.feed_page())
         w("feed/sw.js", (ROOT / "assets" / "feed-sw.js").read_text(encoding="utf-8"))
+        w("saved-sw.js", (ROOT / "assets" / "saved-sw.js").read_text(encoding="utf-8"))
         w("feed/items.json", json.dumps(site.feed_data(out / "feed" / "img"), ensure_ascii=False, separators=(",", ":")))
     (out / "privacy").mkdir()
     w("privacy/index.html", site.privacy_page())

@@ -307,6 +307,7 @@ document.addEventListener('visibilitychange', function () { document.documentEle
       var v = saved(), h = document.querySelector('h1');
       if (has()) v = v.filter(function (x) { return x.u !== me; }); else v.unshift({ u: me, t: (h ? h.textContent : document.title).trim() });
       keep(v); paint();
+      if (window.SparkKeep) { if (has()) window.SparkKeep.save(me).then(function (ok) { if (ok && has()) sb.textContent = 'Saved ✓ on this device'; }); else window.SparkKeep.drop(me); }
     });
     paint();
   }
