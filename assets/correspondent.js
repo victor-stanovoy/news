@@ -90,12 +90,14 @@
     });
   }
   function signedIn(user, saved) {
-    return sb.from('editors').select('role,name').eq('user_id', user.id).maybeSingle().then(function (r) {
+    return sb.from('editors').select('*').eq('user_id', user.id).maybeSingle().then(function (r) {
       if (r.error) {
         if (saved && saved.id === user.id && isNetwork(r.error)) { me = saved; return enter(); }
         return renderLogin('Could not check your access: ' + errText(r.error));
       }
-      if (!r.data) return renderLogin('This account has no editor role yet. Ask an admin to add it in the Team panel.');
+      if (!r.data) return renderLogin('This account has no editor role yet. Ask an admin to add it on the Team page.');
+      if (/_trainee$/.test(r.data.role)) return renderLogin('Finish your training course in the editor first. An admin then approves you.');
+      if (r.data.must_change_password) return renderLogin('Sign in to the editor first and replace your temporary password.');
       me = { id: user.id, role: r.data.role, name: r.data.name || '' };
       try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) {}
       enter();

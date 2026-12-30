@@ -10,13 +10,26 @@ The editor lives at **https://victor-stanovoy.github.io/news/editor/**. People s
 (headline, photos, sections, translations, scheduling, live pages) and press **Publish**. The website rebuilds itself and the
 article is online about a minute later (after the one-time step *Update the website right after publishing*, below). Articles are stored in a free [Supabase](https://supabase.com) database.
 
-**Roles** (an admin gives these out in the editor's **Team** panel):
+**Roles** (an admin gives these out on the editor's **Team** page):
 
 | Role | Can do |
 |---|---|
 | Admin | Everything: delete articles, full-HTML / interactive pages, manage the team |
 | Editor | Write, edit and publish any article |
 | Writer | Write drafts and edit their own drafts. An editor publishes them |
+| Admin / Editor / Writer Trainee | Only the training course. No access to anything else until an admin approves them |
+
+Every tool has its own page (`editor/articles.html`, `editor/radio.html`, ...), made by `build.py` from `editor/index.html`.
+
+### Trainees and temporary passwords (one-time setup)
+
+1. Run `supabase/training.sql` in the Supabase SQL Editor (after `schema.sql` and `archive.sql`).
+   If you run `schema.sql` again later, run `training.sql` again straight after it: `schema.sql` restores the older Team rules.
+2. Deploy `supabase/functions/team-accounts/index.ts` as an Edge Function named `team-accounts`, with **Verify JWT** on.
+3. On the **Team** page, add a person with their email, a role and a temporary password, then send or tell it to them.
+   They must choose their own password at the first sign-in. An email that already has an account only gets the role.
+
+The course lessons, questions and practice steps are in `assets/training-editor.js`.
 
 ### One-time setup (about 15 minutes)
 
@@ -35,7 +48,7 @@ article is online about a minute later (after the one-time step *Update the webs
    insert into public.editors (user_id, role, name)
    select id, 'admin', 'Your Name' from auth.users where email = 'you@example.com';
    ```
-   Reload the editor. After this, add everyone else from the editor's **Team** panel (they first open the editor page and request a login link so their account exists).
+   Reload the editor. After this, add everyone else on the **Team** page (see *Trainees and temporary passwords* above).
 6. **Copy the existing articles into the database (once).** In GitHub open **Settings > Secrets and variables > Actions > New repository secret**,
    name it `SUPABASE_SERVICE_KEY` and paste the *service_role / secret* key from Supabase **Project Settings > API**.
    Then open the **Actions** tab, choose **Import articles into the database**, press **Run workflow**.

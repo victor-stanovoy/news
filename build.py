@@ -3166,6 +3166,10 @@ def view_for(arts, partners, viewer, base=""):
     return keep, red
 
 
+EDITOR_PAGES = ("home", "articles", "series", "archive", "moderation", "analytics", "social", "newsletter", "polls", "radio", "tv",
+                "schedule", "team", "pages", "announcements", "badges", "policy", "doodles", "settings", "training")
+
+
 def write_correspondent(out, url, key):
     """Correspondent Mode: the phone app at editor/correspondent/ (installable, opens without a signal)."""
     src = ROOT / "editor" / "correspondent" / "index.html"
@@ -3224,10 +3228,12 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages", "doodles")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "review": asset_ver("review-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "review": asset_ver("review-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js"), "team": asset_ver("team-editor.js"), "training": asset_ver("training-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
-                .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{JS_VER}}", asset_ver("editor.js")))
-        w("editor/index.html", page)
+                .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{STUDIO_VER}}", asset_ver("studio.css"))
+                .replace("{{JS_VER}}", asset_ver("editor.js")))
+        for tool in EDITOR_PAGES:          # one real page per tool, all from the same template
+            w(f"editor/{'index' if tool == 'home' else tool}.html", page.replace("{{PAGE}}", tool))
         write_correspondent(out, url, key)
     w("index.html", site.home())
     w("search.html", site.search_page())

@@ -11,9 +11,12 @@ create table if not exists public.editors (
 -- editor = create, edit and publish any article
 -- writer = create and edit their own drafts only (cannot publish)
 
+-- trainees and temporary passwords (training.sql) get no role; written so it also works before those columns exist
 create or replace function public.editor_role()
 returns text language sql security definer stable set search_path = public as $$
-  select role from public.editors where user_id = auth.uid()
+  select e.role from public.editors e
+   where e.user_id = auth.uid() and e.role in ('admin', 'editor', 'writer')
+     and not coalesce((to_jsonb(e) ->> 'must_change_password')::boolean, false)
 $$;
 
 alter table public.editors enable row level security;

@@ -217,6 +217,53 @@
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && anyAir()) keepAwake(true); if (document.hidden && dirty && autoNow) autoNow(); });
   window.addEventListener('pagehide', function () { if (dirty && autoNow) autoNow(); });
+  /* ---------------------------------------------------------------- tools: each one has its own page (editor/<id>.html) */
+  var PAGE = document.body.getAttribute('data-page') || 'home';
+  /* id, name, address inside the page, who (0 writers up, 1 editors up, 2 admins), group, icon (24x24 line drawing) */
+  var TOOLS = [
+    ['home', 'Home', '', 0, 'Start', 'M4 11l8-7 8 7M6 10v10h12V10'],
+    ['articles', 'Articles', '#/', 0, 'Write', 'M6 3h9l4 4v14H6zM9 11h7M9 15h7'],
+    ['series', 'Series', '#/series', 1, 'Write', 'M5 8h11v12H5zM8 4h11v12'],
+    ['archive', 'Archive', '#/archive', 0, 'Write', 'M4 4h16v5H4zM6 9v11h12V9M10 13h4'],
+    ['moderation', 'Moderation', '#/moderation', 1, 'Readers', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4'],
+    ['analytics', 'Analytics', '#/analytics', 1, 'Readers', 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-8'],
+    ['social', 'Social posts', '#/social', 1, 'Readers', 'M7 12a3 3 0 1 1-.1 0M17 6a3 3 0 1 1-.1 0M17 18a3 3 0 1 1-.1 0M9 11l6-4M9 14l6 3'],
+    ['newsletter', 'Newsletter', '#/newsletter', 1, 'Readers', 'M3 6h18v12H3zM3 7l9 7 9-7'],
+    ['polls', 'Polls', '#/polls', 1, 'Readers', 'M5 7h9M5 12h14M5 17h6'],
+    ['radio', 'Radio studio', '#/radio', 1, 'Broadcast', 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v4'],
+    ['tv', 'TV studio', '#/tv', 1, 'Broadcast', 'M3 7h18v13H3zM8 3l4 4 4-4'],
+    ['schedule', 'Schedule', '#/schedule', 1, 'Broadcast', 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5'],
+    ['team', 'Team', '#/team', 2, 'Manage', 'M9 11a3 3 0 1 1 .1 0M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6'],
+    ['pages', 'Pages', '#/pages', 2, 'Manage', 'M5 3h14v18H5zM5 8h14M10 8v13'],
+    ['announcements', 'Announcements', '#/announcements', 2, 'Manage', 'M4 10v4h3l9 5V5l-9 5zM19 9v6'],
+    ['badges', 'Badges', '#/badges', 2, 'Manage', 'M5 5h14v16H5zM10 3h4v4h-4zM12 12a2 2 0 1 1-.1 0M8 18c1-3 7-3 8 0'],
+    ['policy', 'Policy book', '#/policy', 2, 'Manage', 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14'],
+    ['doodles', 'Doodles', '#/doodles', 2, 'Manage', 'M4 20l4-1L19 8l-3-3L5 16zM13 8l3 3'],
+    ['settings', 'Settings', '#/settings', 2, 'Manage', 'M4 7h16M4 17h16M9 7a2 2 0 1 1-.1 0M15 17a2 2 0 1 1-.1 0'],
+    ['training', 'Training course', '#/training', 0, 'Start', 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5']
+  ];
+  function tool(id) { return TOOLS.filter(function (t) { return t[0] === id; })[0]; }
+  function pageFile(id) { return id === 'home' ? './' : id + '.html'; }
+  function toolOf(hash) {
+    var m = String(hash || '').match(/^#\/([a-z]*)/);
+    if (!m) return '';
+    if (m[1] === '' || m[1] === 'edit' || m[1] === 'new') return 'articles';
+    if (m[1] === 'review') return 'moderation';
+    return tool(m[1]) ? m[1] : '';
+  }
+  function isTrainee() { return /_trainee$/.test(me.role); }
+  function level() { return me.role === 'admin' ? 2 : me.role === 'editor' ? 1 : 0; }
+  function allowed(id) {
+    var t = tool(id);
+    if (!t) return false;
+    return isTrainee() ? id === 'training' : t[3] <= level();
+  }
+  var ROLE_NAMES = { admin: 'Admin', editor: 'Editor', writer: 'Writer', admin_trainee: 'Admin Trainee', editor_trainee: 'Editor Trainee', writer_trainee: 'Writer Trainee' };
+  function svgIcon(d) {
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p);
+    return s;
+  }
   var SPARK = 'M12 0C13 7 17 11 24 12C17 13 13 17 12 24C11 17 7 13 0 12C7 11 11 7 12 0Z';
 
   var sb = null, me = { id: '', email: '', role: '', name: '' };
@@ -285,7 +332,7 @@
     if (!cfg.url || !cfg.anon_key) return renderSetup();
     sb = window.supabase.createClient(cfg.url, cfg.anon_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(function (ev, session) {
-      if (ev === 'PASSWORD_RECOVERY') renderPassword(true);
+      if (ev === 'PASSWORD_RECOVERY') renderPassword('recovery');
       else if (ev === 'SIGNED_OUT') renderLogin();
     });
     sb.auth.getSession().then(function (r) {
@@ -325,7 +372,7 @@
         class: 'btn wide', type: 'button', text: 'Email me a login link',
         onclick: function () {
           if (!email.value.trim()) return say('Enter your email first.', 'err');
-          sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: true, emailRedirectTo: location.href.split('#')[0] } })
+          sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: true, emailRedirectTo: new URL('./', location.href).href } })
             .then(function (r) { r.error ? say(r.error.message, 'err') : say('Check your inbox for the login link.', 'ok'); });
         }
       }),
@@ -333,40 +380,57 @@
         class: 'link', type: 'button', text: 'Forgot password?',
         onclick: function () {
           if (!email.value.trim()) return say('Enter your email first.', 'err');
-          sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.href.split('#')[0] })
+          sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: new URL('./', location.href).href })
             .then(function (r) { r.error ? say(r.error.message, 'err') : say('Password reset email sent.', 'ok'); });
         }
       })));
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
-      h('h1', { text: 'SparkNews editor' }), h('p', { text: 'Sign in to write and publish articles. New here? Enter your email and ask for a login link; an admin will then give you access.' }),
+      h('h1', { text: 'SparkNews editor' }), h('p', { text: 'Sign in to write and publish articles. New here? Ask an admin for your temporary password.' }),
       note ? h('div', { class: 'msg info', text: note }) : null, msg, formEl)));
   }
 
-  function renderPassword(recovery) {
+  /* mode: false (from the menu), 'recovery' (email link), 'temp' (signed in with a temporary password: must change it) */
+  function renderPassword(mode) {
     var p1 = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8, required: true });
-    var msg = h('div');
+    var p2 = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8, required: true });
+    var msg = h('div'), go = h('button', { class: 'btn primary wide', type: 'submit', text: 'Save password' });
+    function fail(t) { go.disabled = false; msg.replaceChildren(h('div', { class: 'msg err', text: t })); }
+    function back() { sb.auth.getSession().then(function (s) { s.data.session ? afterLogin(s.data.session.user) : renderLogin(); }); }
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
-      h('h1', { text: recovery ? 'Choose a new password' : 'Set a password' }),
-      h('p', { text: 'At least 8 characters. You can then sign in with email and password.' }), msg,
+      h('h1', { text: mode ? 'Choose a new password' : 'Set a password' }),
+      h('p', { text: mode === 'temp' ? 'You signed in with a temporary password. Choose your own before you continue. At least 8 characters.' : 'At least 8 characters. You can then sign in with email and password.' }), msg,
       h('form', {
         onsubmit: function (ev) {
           ev.preventDefault();
+          if (p1.value !== p2.value) return fail('The two passwords are not the same.');
+          go.disabled = true;
           sb.auth.updateUser({ password: p1.value }).then(function (r) {
-            if (r.error) return msg.replaceChildren(h('div', { class: 'msg err', text: r.error.message }));
-            toast('Password saved'); sb.auth.getSession().then(function (s) { afterLogin(s.data.session.user); });
+            if (r.error) return fail(r.error.message);
+            sb.rpc('password_changed').then(function (c) {
+              if (c.data === false) return fail('Choose a password that is different from the temporary one.');
+              toast('Password saved'); back();
+            });
           });
         }
-      }, field('New password', p1), h('button', { class: 'btn primary wide', type: 'submit', text: 'Save password' }),
-        h('p', { style: 'text-align:center;margin:12px 0 0' }, h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: function () { sb.auth.getSession().then(function (s) { s.data.session ? afterLogin(s.data.session.user) : renderLogin(); }); } }))))));
+      }, field('New password', p1), field('Repeat it', p2), go,
+        h('p', { style: 'text-align:center;margin:12px 0 0' }, mode === 'temp'
+          ? h('button', { class: 'link', type: 'button', text: 'Sign out', onclick: signOut })
+          : h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: back }))))));
   }
 
   function afterLogin(user) {
     me.id = user.id; me.email = user.email || '';
-    sb.from('editors').select('role,name').eq('user_id', user.id).maybeSingle().then(function (r) {
+    function row(cols) { return sb.from('editors').select(cols).eq('user_id', user.id).maybeSingle(); }
+    row('role,name,must_change_password,training,training_done_at').then(function (r) {
+      return r.error ? row('role,name') : r;          /* before supabase/training.sql has been run */
+    }).then(function (r) {
       if (r.error) return renderLogin('Could not check your access: ' + r.error.message);
       if (!r.data) return renderNoAccess();
       me.role = r.data.role; me.name = r.data.name || '';
+      me.training = r.data.training || []; me.trainingDone = r.data.training_done_at || null;
+      if (r.data.must_change_password) return renderPassword('temp');
       try { localStorage.setItem('sn-team', '1'); } catch (e) {}   /* this browser's visits are left out of the analytics */
+      if (isTrainee()) { if (PAGE !== 'training') return location.replace('training.html'); return renderWork(); }
       Promise.all([loadArticles(), sb.rpc('rebuild_configured'), loadChannels(), loadEditorial()]).then(function (res) {
         rebuildReady = !res[1].error && res[1].data === true;   /* false when instant updates are not set up */
         renderWork();
@@ -377,7 +441,7 @@
   function renderNoAccess() {
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
       h('h1', { text: 'No editor access yet' }),
-      h('p', { text: 'You are signed in as ' + me.email + ', but this account has not been given a role yet. Ask an admin to add this email in the Team panel, then reload this page.' }),
+      h('p', { text: 'You are signed in as ' + me.email + ', but this account has not been given a role yet. Ask an admin to add this email on the Team page, then reload this page.' }),
       h('button', { class: 'btn wide', text: 'Sign out', onclick: signOut }))));
   }
   function signOut() { Object.keys(onAir).forEach(stopLive); view = ''; nlRoot = null; nlDirty = false; sb.auth.signOut().then(function () { articles = []; current = null; renderLogin(); }); }
@@ -449,37 +513,90 @@
   /* ---------------------------------------------------------------- workspace */
   var listEl, mainEl;
 
-  function renderWork() {
-    var bar = h('div', { class: 'bar' },
-      h('a', { class: 'brand', href: '../index.html' },
-        h('img', { src: '../assets/logo.png', alt: '', width: '26', height: '26' }),
-        'SparkNews', h('small', { text: 'Editor' })),
-      h('span', { class: 'sp' }),
-      h('span', { class: 'who' }, me.name || me.email, h('b', { text: me.role })),
-      canPublish() ? h('button', { class: 'lnk', type: 'button', text: 'Update website', onclick: updateSite }) : null,
-      me.role === 'admin' ? h('button', { class: 'lnk', type: 'button', text: 'Team', onclick: openTeam }) : null,
-      h('a', { class: 'lnk', href: '../index.html', target: '_blank', text: 'View site' }),
-      h('a', { class: 'lnk', href: 'correspondent/', text: 'Correspondent Mode', title: 'Write and edit from your phone' }),
-      h('button', { class: 'lnk', type: 'button', text: 'Password', onclick: function () { guard(function () { renderPassword(false); }); } }),
-      h('button', { class: 'lnk', type: 'button', text: 'Sign out', onclick: function () { guard(signOut); } }));
+  function go(id, hash) {      /* open a tool's page; a running broadcast is never interrupted */
+    var url = pageFile(id) + (hash || '');
+    if (id === PAGE && hash) return guard(function () { location.hash = hash; });
+    if (anyAir()) window.open(url, '_blank'); else location.href = url;
+  }
+  function menu(label, items) {
+    var d = h('details', { class: 'menu' }, h('summary', { text: label }), h('div', { class: 'drop' }, items));
+    d.addEventListener('toggle', function () { if (d.open) document.querySelectorAll('.menu[open]').forEach(function (o) { if (o !== d) o.open = false; }); });
+    d.addEventListener('click', function (e) { if (e.target.closest('a,button')) d.open = false; });
+    return d;
+  }
+  document.addEventListener('click', function (e) { if (!e.target.closest('.menu')) document.querySelectorAll('.menu[open]').forEach(function (o) { o.open = false; }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.menu[open]').forEach(function (o) { o.open = false; }); });
+  function entry(text, fn) { return h('button', { type: 'button', text: text, onclick: fn }); }
+  function link(id) {
+    var t = tool(id);
+    return h('a', { href: pageFile(id), text: t[1], onclick: function (e) { if (anyAir()) { e.preventDefault(); go(id); } } });
+  }
 
-    var windows = [['articles', 'Articles', '#/']].concat(canPublish() ? [['moderation', 'Moderation', '#/moderation'], ['analytics', 'Analytics', '#/analytics'], ['social', 'Social posts', '#/social'], ['radio', 'Radio studio', '#/radio'], ['tv', 'TV studio', '#/tv'], ['schedule', 'Schedule', '#/schedule'], ['newsletter', 'Newsletter', '#/newsletter'], ['polls', 'Polls', '#/polls'], ['series', 'Series', '#/series']] : [], [['archive', 'Archive', '#/archive']], me.role === 'admin' ? [['badges', 'Badges', '#/badges'], ['policy', 'Policy book', '#/policy'], ['pages', 'Pages', '#/pages'], ['doodles', 'Doodles', '#/doodles'], ['announcements', 'Announcements', '#/announcements'], ['settings', 'Settings', '#/settings']] : []);
-    tabsEl = h('nav', { class: 'tabs', 'aria-label': 'Workspaces' }, windows.map(function (w) {
-      return h('button', { class: 'tab', type: 'button', 'data-v': w[0], onclick: function () { guard(function () { if (location.hash === w[2] || (w[0] === 'articles' && !location.hash)) route(); else location.hash = w[2]; }); } },
-        w[1], w[0] === 'radio' || w[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null);
+  function renderWork() {
+    var mine = TOOLS.filter(function (t) { return allowed(t[0]); });
+    function group(name) { return mine.filter(function (t) { return t[4] === name; }).map(function (t) { return link(t[0]); }); }
+    var menus = [menu('File', [
+      isTrainee() ? null : entry('New article', function () { go('articles', '#/new'); }),
+      canPublish() ? entry('Update website', updateSite) : null,
+      h('a', { href: '../index.html', target: '_blank', text: 'View site' }),
+      isTrainee() ? null : h('a', { href: 'correspondent/', text: 'Correspondent Mode (phone)' }),
+      entry('Change password', function () { guard(function () { renderPassword(false); }); }),
+      entry('Sign out', function () { guard(signOut); })])];
+    ['Write', 'Readers', 'Broadcast', 'Manage'].forEach(function (g) { var items = group(g); if (items.length) menus.push(menu(g, items)); });
+    menus.push(menu('Help', [link('training'), h('a', { href: '../policy-book/index.html', target: '_blank', text: 'Policy book' })]));
+
+    var bar = h('div', { class: 'menubar' },
+      h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: '../assets/logo.png', alt: 'SparkNews', width: '18', height: '18' })),
+      menus, h('span', { class: 'sp' }),
+      h('span', { class: 'who' }, me.name || me.email, h('b', { text: ROLE_NAMES[me.role] || me.role })));
+    var here = tool(PAGE) || TOOLS[0];
+    var docs = h('div', { class: 'doctabs' },
+      h('span', { class: 'doctab' }, svgIcon(here[5]), here[1] + ' \u2013 SparkNews'),
+      PAGE === 'home' ? null : h('a', { class: 'docclose', href: './', title: 'Close and go home', text: '\u00d7' }));
+    var lastGroup = 'Start';
+    tabsEl = h('nav', { class: 'toolbar', 'aria-label': 'Tools' }, mine.map(function (t) {
+      var sep = t[4] !== lastGroup && t[0] !== 'training'; lastGroup = t[4];
+      return [sep ? h('hr') : null, h('button', { class: 'tool', type: 'button', 'data-v': t[0], title: t[1], 'aria-label': t[1], onclick: function () { go(t[0]); } },
+        svgIcon(t[5]), t[0] === 'radio' || t[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null)];
     }));
     stage = h('div', { class: 'stage' });
-    app.replaceChildren(h('div', { class: 'chrome' }, bar, tabsEl), stage);
+    var status = h('div', { class: 'statusbar' }, h('span', { text: here[1] }), h('span', { class: 'sp' }),
+      canPublish() ? h('button', { type: 'button', text: 'Update website', onclick: updateSite }) : null,
+      h('span', { text: ROLE_NAMES[me.role] || me.role }));
+    app.replaceChildren(h('div', { class: 'ps' }, bar, docs, h('div', { class: 'ps-main' }, tabsEl, stage), status));
+    document.title = here[1] + ' | SparkNews\u2122';
     view = '';
     route();
   }
 
   function paintTabs() {
     if (!tabsEl) return;
-    tabsEl.querySelectorAll('.tab').forEach(function (t) {
-      t.classList.toggle('on', t.dataset.v === view);
+    tabsEl.querySelectorAll('.tool').forEach(function (t) {
+      t.classList.toggle('on', t.dataset.v === PAGE);
       var d = t.querySelector('.dot'); if (d) d.classList.toggle('live', anyAir(t.dataset.v));
     });
+  }
+
+  function renderHome() {
+    var groups = ['Write', 'Readers', 'Broadcast', 'Manage', 'Start'];
+    stage.replaceChildren(h('div', { class: 'dash home' },
+      h('div', { class: 'dashhead' }, h('h2', { text: 'Welcome' + (me.name ? ', ' + me.name : '') })),
+      groups.map(function (g) {
+        var items = TOOLS.filter(function (t) { return t[4] === g && t[0] !== 'home' && allowed(t[0]); });
+        if (!items.length) return null;
+        return h('section', { class: 'panel' }, h('h3', { text: g === 'Start' ? 'Learn' : g }), h('div', { class: 'tilegrid' }, items.map(function (t) {
+          return h('a', { class: 'tile', href: pageFile(t[0]) }, svgIcon(t[5]), h('b', { text: t[1] }));
+        })));
+      })));
+  }
+
+  var extras = {};
+  function showExtra(file, global, verKey) {
+    stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' })));
+    if (!extras[file]) extras[file] = loadScript('../assets/' + file + '?v=' + ((cfg.ver || {})[verKey] || ''));
+    extras[file].then(function () {
+      stage.replaceChildren(window[global].mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me, cfg: cfg, roles: ROLE_NAMES, call: callFunction }));
+    }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
   }
 
 
@@ -610,7 +727,19 @@
   window.addEventListener('hashchange', function () { if (me.role) route(); });
 
   function route() {
-    if (location.hash === '#/doodles') {
+    var hash = location.hash, want = toolOf(hash) || PAGE;
+    if (want !== PAGE) {                    /* that tool lives on another page */
+      if (anyAir()) { window.open(pageFile(want) + hash, '_blank'); history.replaceState(null, '', location.pathname); }
+      else return location.replace(pageFile(want) + hash);
+    }
+    if (!allowed(PAGE)) {
+      view = ''; stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg info', text: 'Your role does not include this tool.' }), h('a', { class: 'btn', href: './', text: 'Back to home' }))); paintTabs(); return;
+    }
+    if (PAGE === 'home') { view = 'home'; renderHome(); paintTabs(); return; }
+    if (PAGE === 'team') { view = 'team'; showExtra('team-editor.js', 'SparkTeam', 'team'); paintTabs(); return; }
+    if (PAGE === 'training') { view = 'training'; showExtra('training-editor.js', 'SparkTraining', 'training'); paintTabs(); return; }
+    if (!toolOf(hash)) hash = tool(PAGE)[2];
+    if (hash === '#/doodles') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'doodles';
@@ -621,17 +750,17 @@
       }).catch(function(e){stage.replaceChildren(h('div',{class:'dash'},h('div',{class:'msg err',text:errText(e)})));});
       return;
     }
-    if (location.hash === '#/settings') {
+    if (hash === '#/settings') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'settings';
       stage.replaceChildren(showSettings()); paintTabs(); return;
     }
-    if (location.hash === '#/pages' || location.hash === '#/announcements') {
+    if (hash === '#/pages' || hash === '#/announcements') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false;
-      view = location.hash === '#/pages' ? 'pages' : 'announcements';
+      view = hash === '#/pages' ? 'pages' : 'announcements';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
       loadScript('../assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
         if (view !== 'pages' && view !== 'announcements') return;
@@ -642,7 +771,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/badges') {
+    if (hash === '#/badges') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'badges';
@@ -653,7 +782,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/policy') {
+    if (hash === '#/policy') {
       if (me.role !== 'admin') { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'policy';
@@ -664,7 +793,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/archive') {
+    if (hash === '#/archive') {
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'archive';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
@@ -674,7 +803,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/series') {
+    if (hash === '#/series') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'series';
@@ -685,7 +814,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/moderation') {
+    if (hash === '#/moderation') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
@@ -696,7 +825,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/review') {
+    if (hash === '#/review') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
@@ -706,10 +835,10 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/analytics' || location.hash === '#/social') {
+    if (hash === '#/analytics' || hash === '#/social') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
-      var win = location.hash === '#/social' ? 'social' : 'analytics';
+      var win = hash === '#/social' ? 'social' : 'analytics';
       current = null; dirty = false; view = win;
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
       loadScript('../assets/' + (win === 'social' ? 'social' : 'stats') + '-editor.js?v=' + ((cfg.ver || {})[win === 'social' ? 'social' : 'stats'] || '')).then(function () {
@@ -719,7 +848,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/polls') {
+    if (hash === '#/polls') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'polls';
@@ -730,7 +859,7 @@
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    if (location.hash === '#/newsletter') {
+    if (hash === '#/newsletter') {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'newsletter';
@@ -738,7 +867,7 @@
       showNewsletter().then(function (el) { if (view === 'newsletter') stage.replaceChildren(el); }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
     }
-    var dm = location.hash.match(/^#\/(radio|tv)(?:\/([a-z0-9-]+))?$/);
+    var dm = hash.match(/^#\/(radio|tv)(?:\/([a-z0-9-]+))?$/);
     if (dm) {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
@@ -748,7 +877,7 @@
       var pick = (mineCh.filter(function (c) { return c.slug === want; })[0] || mineCh[0] || { slug: dm[1] }).slug;
       stage.replaceChildren(showDash(dm[1], pick)); paintTabs(); return;
     }
-    var sm = location.hash.match(/^#\/schedule(?:\/([a-z0-9-]+))?$/);
+    var sm = hash.match(/^#\/schedule(?:\/([a-z0-9-]+))?$/);
     if (sm) {
       if (!canPublish()) { location.hash = ''; return; }
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
@@ -763,9 +892,9 @@
     }
     if (view !== 'articles') mountArticles();
     paintTabs();
-    var m = location.hash.match(/^#\/edit\/(.+)$/);
+    var m = hash.match(/^#\/edit\/(.+)$/);
     if (m) return openArticle(decodeURIComponent(m[1]));
-    if (location.hash === '#/new') return showForm({ status: 'draft', content_type: 'rich', category: '', author_name: me.name || '' });
+    if (hash === '#/new') return showForm({ status: 'draft', content_type: 'rich', category: '', author_name: me.name || '' });
     current = null; dirty = false;
     mainEl.replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'Pick an article on the left, or start a new one.' })));
     renderList();
@@ -2052,54 +2181,6 @@
 
     });
     return box;
-  }
-
-  /* ---------------------------------------------------------------- team panel (admins) */
-  var ROLE_HELP = { admin: 'Admin: everything, including deleting articles, full-HTML pages and the team.',
-    editor: 'Editor: write, edit and publish any article.', writer: 'Writer: writes drafts; an editor publishes them.' };
-  function roleSelect(value) {
-    var sel = h('select', {}, h('option', { value: 'writer', text: 'Writer' }), h('option', { value: 'editor', text: 'Editor' }), h('option', { value: 'admin', text: 'Admin' }));
-    sel.value = value; return sel;
-  }
-  function openTeam() {
-    var body = h('div', { class: 'teambody' });
-    var dlg = h('dialog', { class: 'small' }, h('header', {}, h('b', { text: 'Team' }),
-      h('button', { class: 'btn', type: 'button', text: 'Close', onclick: function () { dlg.close(); dlg.remove(); } })), body);
-    document.body.appendChild(dlg); dlg.showModal();
-
-    function call(fn, args, mine) {
-      return sb.rpc(fn, args).then(function (r) {
-        if (r.error) { toast(errText(r.error), true); load(); return; }
-        toast('Saved');
-        if (mine) return location.reload();
-        load();
-      });
-    }
-    function load() {
-      sb.rpc('team_list').then(function (r) {
-        if (r.error) return body.replaceChildren(h('div', { class: 'msg err', text: errText(r.error) }));
-        var rows = (r.data || []).map(function (m) {
-          var sel = roleSelect(m.role);
-          sel.onchange = function () { call('team_set', { p_email: m.email, p_role: sel.value, p_name: null }, m.user_id === me.id); };
-          return h('div', { class: 'trow' },
-            h('div', {}, h('b', { text: m.name || m.email }), h('small', { text: m.name ? m.email : '' })), sel,
-            h('button', { class: 'btn danger', type: 'button', text: 'Remove', onclick: function () {
-              if (confirm('Remove ' + (m.name || m.email) + ' from the team? They keep their account but can no longer edit.')) call('team_remove', { p_user: m.user_id }, m.user_id === me.id);
-            } }));
-        });
-        var email = h('input', { type: 'email', placeholder: 'colleague@example.com', required: true });
-        var name = h('input', { type: 'text', placeholder: 'Name (optional)' });
-        var role = roleSelect('writer');
-        var help = h('small', { text: ROLE_HELP.writer });
-        role.onchange = function () { help.textContent = ROLE_HELP[role.value]; };
-        var add = h('form', { class: 'tadd', onsubmit: function (ev) { ev.preventDefault(); call('team_set', { p_email: email.value.trim(), p_role: role.value, p_name: name.value.trim() || null }); } },
-          h('h3', { text: 'Add a person' }),
-          h('p', { class: 'hint', text: 'They must first open this editor page and ask for a login link, so that their account exists.' }),
-          email, name, role, help, h('button', { class: 'btn primary', type: 'submit', text: 'Add to team' }));
-        body.replaceChildren(h('h3', { text: 'Members (' + rows.length + ')' }), h('div', { class: 'tlist' }, rows), add);
-      });
-    }
-    load();
   }
 
   /* ---------------------------------------------------------------- the article form */
