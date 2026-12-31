@@ -2705,7 +2705,12 @@ class Site:
         if url and key and not self.embed and not self.locked():     # hidden until team.js has checked the signed-in role
             team = (f'<div class="wrap teambar" id="team-bar" hidden><a href="editor/index.html">Editor panel &rarr;</a></div>'
                     f'<script src="assets/team.js?v={asset_ver("team.js")}" data-u="{esc(url)}" data-k="{esc(key)}" defer></script>')
-        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + team + banner + top + widgets + lat + spotlight + blocks, root,
+        party = ""
+        if not self.embed and not self.locked() and (self.now.month, self.now.day) in ((12, 30), (12, 31), (1, 1), (1, 2)):
+            party = ('<div class="wrap" style="margin-top:12px"><a href="newyear/index.html" style="display:block;text-align:center;padding:14px;'
+                     'border-radius:12px;background:linear-gradient(90deg,#110c4a,#5b21b6,#110c4a);color:#fff;font-weight:700;text-decoration:none">'
+                     '&#127878; New Year countdown &rsaquo;</a></div>')
+        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + party + team + banner + top + widgets + lat + spotlight + blocks, root,
                          image=self.img(hero.image_raw, root), path="index.html")
 
     def category(self, slug, c):
@@ -3384,6 +3389,9 @@ def main():
     POLICY_ROWS[:] = fetch_policy(cfg)
     site = Site(cfg, keep, now)
     write_site(site, keep, red, OUT, True, cfg)
+    # New Year countdown: its own page, plus a link on the front page from 30 December to 2 January.
+    if (ROOT / "newyear").is_dir():
+        shutil.copytree(ROOT / "newyear", OUT / "newyear", dirs_exist_ok=True)
     # Publish the standalone policy book as a first-class page on the public site.
     policy_source = ROOT / "policy-book"
     policy_target = OUT / "policy-book"
