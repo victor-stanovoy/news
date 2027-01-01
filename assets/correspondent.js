@@ -41,6 +41,19 @@
   }
   function errText(e) { return (e && (e.message || e.error_description)) || String(e); }
   function isNetwork(e) { return !navigator.onLine || /fetch|network|load failed|timed? ?out/i.test(errText(e)); }
+  /* saved article HTML is cleaned before it goes into the editing box, so a story can never run code in a colleague's session */
+  function safeHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script,style,object,embed,form,meta,link,base,template,noscript,svg,math').forEach(function (n) { n.remove(); });
+    doc.body.querySelectorAll('*').forEach(function (n) {
+      [].slice.call(n.attributes).forEach(function (at) {
+        var k = at.name.toLowerCase(), v = at.value.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+        if (k.slice(0, 2) === 'on' || k === 'srcdoc' || (/^(href|src|action|formaction|xlink:href|data)$/.test(k) && /^(javascript|vbscript|data):/.test(v) && !(k === 'src' && n.tagName === 'IMG' && /^data:image\//.test(v)))) n.removeAttribute(at.name);
+      });
+      if (n.tagName === 'IFRAME' && !/^https:\/\//i.test(n.getAttribute('src') || '')) n.remove();
+    });
+    return doc.body.innerHTML;
+  }
   function canPublish() { return me.role === 'admin' || me.role === 'editor'; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function same(a, b) { return JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b); }
@@ -341,7 +354,7 @@
     box.append(el);
     quill = new window.Quill(el, { theme: 'snow', placeholder: 'Write your story…', modules: { toolbar: [['bold', 'italic', 'link'], [{ header: 2 }, 'blockquote', { list: 'bullet' }], ['clean']] } });
     var q = quill;
-    q.clipboard.dangerouslyPasteHTML(value('content') || '', 'silent');
+    q.clipboard.dangerouslyPasteHTML(safeHtml(value('content')), 'silent');
     q.history.clear();
     q.on('text-change', function (d, o, src) { if (src === 'user' && open === w) set('content', q.getLength() > 1 ? q.root.innerHTML : ''); });
     box.append(photoButtons(function (url) {

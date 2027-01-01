@@ -4,6 +4,12 @@
 
   var cfg = {};
   try { cfg = JSON.parse(document.getElementById('spark-editor-config').textContent); } catch (e) {}
+  /* A partner website has its own editor at p/<slug>/editor/: same code, but it only ever works on that website. */
+  var BRANCH = cfg.partner || '', ROOT = cfg.root || '../';
+  var BRAND = BRANCH ? (((cfg.site || {}).partners || []).filter(function (p) { return p.slug === BRANCH; })[0] || { slug: BRANCH, name: BRANCH }) : null;
+  var EDITOR_NAME = BRAND ? (BRAND.name || BRANCH) + ' editor' : 'SparkNews editor';
+  if (BRAND && /^#[0-9a-f]{6}$/i.test(BRAND.accent || '')) document.documentElement.style.setProperty('--accent', BRAND.accent);
+  function brandImage() { return BRAND && /^https:\/\//i.test(BRAND.logo || '') ? BRAND.logo : ROOT + 'assets/logo.png'; }
   var app = document.getElementById('app');
   var LANGS = { ar: 'العربية', zh: '中文', fr: 'Français', ru: 'Русский', es: 'Español', de: 'Deutsch', it: 'Italiano',
     pt: 'Português', ja: '日本語', ko: '한국어', tr: 'Türkçe', pl: 'Polski', nl: 'Nederlands', uk: 'Українська', en: 'English' };
@@ -234,6 +240,7 @@
     ['tv', 'TV studio', '#/tv', 1, 'Broadcast', 'M3 7h18v13H3zM8 3l4 4 4-4'],
     ['schedule', 'Schedule', '#/schedule', 1, 'Broadcast', 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5'],
     ['team', 'Team', '#/team', 2, 'Manage', 'M9 11a3 3 0 1 1 .1 0M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6'],
+    ['partners', 'Partner sites', '#/partners', 2, 'Manage', 'M3 5h18v11H3zM3 9h18M8 20h8M12 16v4'],
     ['pages', 'Pages', '#/pages', 2, 'Manage', 'M5 3h14v18H5zM5 8h14M10 8v13'],
     ['announcements', 'Announcements', '#/announcements', 2, 'Manage', 'M4 10v4h3l9 5V5l-9 5zM19 9v6'],
     ['badges', 'Badges', '#/badges', 2, 'Manage', 'M5 5h14v16H5zM10 3h4v4h-4zM12 12a2 2 0 1 1-.1 0M8 18c1-3 7-3 8 0'],
@@ -256,9 +263,10 @@
   function allowed(id) {
     var t = tool(id);
     if (!t) return false;
+    if (me.partner) return id === 'home' || id === 'articles' || (id === 'partners' && (me.role === 'partner_manager' || me.role === 'admin'));
     return isTrainee() ? id === 'training' : t[3] <= level();
   }
-  var ROLE_NAMES = { admin: 'Admin', editor: 'Editor', writer: 'Writer', admin_trainee: 'Admin Trainee', editor_trainee: 'Editor Trainee', writer_trainee: 'Writer Trainee' };
+  var ROLE_NAMES = { admin: 'Admin', editor: 'Editor', writer: 'Writer', admin_trainee: 'Admin Trainee', editor_trainee: 'Editor Trainee', writer_trainee: 'Writer Trainee', partner_manager: 'Website Manager', partner_editor: 'Website Editor', partner_writer: 'Website Writer' };
   function svgIcon(d) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p);
@@ -317,7 +325,21 @@
   function fromLocal(v) { if (!v) return null; var d = new Date(v); return isNaN(d) ? null : d.toISOString(); }
   function fmtDate(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
   function errText(e) { return (e && (e.message || e.error_description || e.msg)) || String(e); }
-  function canPublish() { return me.role === 'admin' || me.role === 'editor'; }
+  function canPublish() { return me.role === 'admin' || me.role === 'editor' || me.role === 'partner_manager' || me.role === 'partner_editor'; }
+  function canRebuild() { return me.role === 'admin' || me.role === 'editor'; }
+  /* saved article HTML is cleaned before it goes into the editing box, so a story can never run code in a colleague's session */
+  function safeHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script,style,object,embed,form,meta,link,base,template,noscript,svg,math').forEach(function (n) { n.remove(); });
+    doc.body.querySelectorAll('*').forEach(function (n) {
+      [].slice.call(n.attributes).forEach(function (at) {
+        var k = at.name.toLowerCase(), v = at.value.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+        if (k.slice(0, 2) === 'on' || k === 'srcdoc' || (/^(href|src|action|formaction|xlink:href|data)$/.test(k) && /^(javascript|vbscript|data):/.test(v) && !(k === 'src' && n.tagName === 'IMG' && /^data:image\//.test(v)))) n.removeAttribute(at.name);
+      });
+      if (n.tagName === 'IFRAME' && !/^https:\/\//i.test(n.getAttribute('src') || '')) n.remove();
+    });
+    return doc.body.innerHTML;
+  }
 
   function field(label, input, hint) {
     return h('label', { class: 'field' }, h('span', { text: label }), input, hint ? h('small', { text: hint }) : null);
@@ -385,7 +407,7 @@
         }
       })));
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
-      h('h1', { text: 'SparkNews editor' }), h('p', { text: 'Sign in to write and publish articles. New here? Ask an admin for your temporary password.' }),
+      h('h1', { text: EDITOR_NAME }), h('p', { text: BRAND ? 'Sign in to write for this website. New here? Ask your website manager or a SparkNews admin.' : 'Sign in to write and publish articles. New here? Ask an admin for your temporary password.' }),
       note ? h('div', { class: 'msg info', text: note }) : null, msg, formEl)));
   }
 
@@ -420,12 +442,13 @@
 
   function afterLogin(user) {
     me.id = user.id; me.email = user.email || '';
+    if (BRANCH) return partnerLogin();
     function row(cols) { return sb.from('editors').select(cols).eq('user_id', user.id).maybeSingle(); }
     row('role,name,must_change_password,training,training_done_at').then(function (r) {
       return r.error ? row('role,name') : r;          /* before supabase/training.sql has been run */
     }).then(function (r) {
       if (r.error) return renderLogin('Could not check your access: ' + r.error.message);
-      if (!r.data) return renderNoAccess();
+      if (!r.data) return partnerLogin();
       me.role = r.data.role; me.name = r.data.name || '';
       me.training = r.data.training || []; me.trainingDone = r.data.training_done_at || null;
       if (r.data.must_change_password) return renderPassword('temp');
@@ -438,13 +461,46 @@
     });
   }
 
+  /* staff of a partner website are not SparkNews team members: they get only their own website */
+  function partnerLogin() {
+    sb.rpc('partner_me').then(function (r) {
+      var p = !r.error && r.data && r.data[0];
+      if (BRANCH && (!p || p.slug !== BRANCH)) return branchAdmin();   /* not staff here: only SparkNews admins may still enter */
+      if (!p) return renderNoAccess();
+      if (!BRANCH) {                                                   /* send them to their own editor, once it has been built */
+        var own = ROOT + 'p/' + p.slug + '/editor/';
+        return fetch(own, { method: 'HEAD', cache: 'no-store' }).then(function (f) { if (f.ok) location.replace(own + location.hash); else enter(p); }, function () { enter(p); });
+      }
+      enter(p);
+    });
+  }
+  function branchAdmin() {
+    sb.from('editors').select('role,name').eq('user_id', me.id).maybeSingle().then(function (r) {
+      if (r.error || !r.data || r.data.role !== 'admin') return renderNoAccess();
+      me.role = 'admin'; me.name = r.data.name || ''; me.partner = BRANCH;
+      openBranch();
+    });
+  }
+  function enter(p) {
+      me.partner = p.slug; me.role = 'partner_' + p.role; me.name = p.name || '';
+      if (p.must_change) return renderPassword('temp');
+      openBranch();
+  }
+  function openBranch() {
+    try { localStorage.setItem('sn-team', '1'); } catch (e) {}
+    Promise.all([loadArticles(), sb.rpc('rebuild_configured'), loadEditorial()]).then(function (res) {
+      rebuildReady = !res[1].error && res[1].data === true;
+      renderWork();
+    });
+  }
+
   function renderNoAccess() {
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
       h('h1', { text: 'No editor access yet' }),
       h('p', { text: 'You are signed in as ' + me.email + ', but this account has not been given a role yet. Ask an admin to add this email on the Team page, then reload this page.' }),
       h('button', { class: 'btn wide', text: 'Sign out', onclick: signOut }))));
   }
-  function signOut() { Object.keys(onAir).forEach(stopLive); view = ''; nlRoot = null; nlDirty = false; sb.auth.signOut().then(function () { articles = []; current = null; renderLogin(); }); }
+  function signOut() { Object.keys(onAir).forEach(stopLive); view = ''; nlRoot = null; nlDirty = false; sb.auth.signOut().then(function () { me.partner = ''; me.role = ''; articles = []; current = null; renderLogin(); }); }
 
   /* ---------------------------------------------------------------- partners: where a story appears */
   var MAIN_ONLY = '_main';   /* stored as no partner label + partner_mode = 'main' */
@@ -477,7 +533,7 @@
   /* ---------------------------------------------------------------- data */
   function loadArticles() {
     var cols = 'id,slug,title,category,status,published_at,scheduled_publish_at,updated_at,created_by,taken_down,author_name';
-    function q(c) { return sb.from('articles').select(c).order('updated_at', { ascending: false }).limit(2000); }
+    function q(c) { var x = sb.from('articles').select(c); if (me.partner) x = x.eq('partner_label', me.partner); return x.order('updated_at', { ascending: false }).limit(2000); }
     return q(cols + ',partner_label,partner_mode,article_format,school_only').then(function (r) { return r.error ? q(cols + ',partner_label,partner_mode,article_format') : r; }).then(function (r) { return r.error ? q(cols + ',partner_label,partner_mode') : r; }).then(function (r) { return r.error ? q(cols) : r; })
       .then(function (r) { if (r.error) toast(r.error.message, true); articles = r.data || []; });
   }
@@ -487,6 +543,7 @@
     articles.forEach(function (a) { if (a.slug) used[a.slug] = 1; });
     var s = base, n = 2;
     while (used[s]) s = base + '-' + n++;
+    if (me.partner) s += '-' + Math.random().toString(36).slice(2, 6);   /* partner staff cannot see every address, so make theirs unique */
     return s;
   }
 
@@ -537,36 +594,65 @@
     function group(name) { return mine.filter(function (t) { return t[4] === name; }).map(function (t) { return link(t[0]); }); }
     var menus = [menu('File', [
       isTrainee() ? null : entry('New article', function () { go('articles', '#/new'); }),
-      canPublish() ? entry('Update website', updateSite) : null,
-      h('a', { href: '../index.html', target: '_blank', text: 'View site' }),
-      isTrainee() ? null : h('a', { href: 'correspondent/', text: 'Correspondent Mode (phone)' }),
+      canRebuild() ? entry('Update website', updateSite) : null,
+      h('a', { href: '../index.html', target: '_blank', text: BRANCH ? 'View our website' : 'View site' }),
+      isTrainee() || me.partner ? null : h('a', { href: 'correspondent/', text: 'Correspondent Mode (phone)' }),
       entry('Change password', function () { guard(function () { renderPassword(false); }); }),
       entry('Sign out', function () { guard(signOut); })])];
     ['Write', 'Readers', 'Broadcast', 'Manage'].forEach(function (g) { var items = group(g); if (items.length) menus.push(menu(g, items)); });
-    menus.push(menu('Help', [link('training'), h('a', { href: '../policy-book/index.html', target: '_blank', text: 'Policy book' })]));
+    menus.push(menu('Help', [me.partner ? null : link('training'), h('a', { href: ROOT + 'research/index.html', target: '_blank', text: 'Research Lab' }), h('a', { href: ROOT + 'policy-book/index.html', target: '_blank', text: 'Policy book' })]));
 
     var bar = h('div', { class: 'menubar' },
-      h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: '../assets/logo.png', alt: 'SparkNews', width: '18', height: '18' })),
+      h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: brandImage(), alt: EDITOR_NAME, height: '18', style: 'max-width:90px;object-fit:contain' })),
       menus, h('span', { class: 'sp' }),
       h('span', { class: 'who' }, me.name || me.email, h('b', { text: ROLE_NAMES[me.role] || me.role })));
     var here = tool(PAGE) || TOOLS[0];
-    var docs = h('div', { class: 'doctabs' },
-      h('span', { class: 'doctab' }, svgIcon(here[5]), here[1] + ' \u2013 SparkNews'),
-      PAGE === 'home' ? null : h('a', { class: 'docclose', href: './', title: 'Close and go home', text: '\u00d7' }));
+    var docs = docTabs(mine);
     var lastGroup = 'Start';
     tabsEl = h('nav', { class: 'toolbar', 'aria-label': 'Tools' }, mine.map(function (t) {
       var sep = t[4] !== lastGroup && t[0] !== 'training'; lastGroup = t[4];
-      return [sep ? h('hr') : null, h('button', { class: 'tool', type: 'button', 'data-v': t[0], title: t[1], 'aria-label': t[1], onclick: function () { go(t[0]); } },
+      return [sep ? h('hr') : null, h('a', { class: 'tool', href: pageFile(t[0]), 'data-v': t[0], title: t[1] + ' (Ctrl or middle click: new browser tab)', 'aria-label': t[1], onclick: function (e) { plainClick(e, function () { openTab(t[0]); }); } },
         svgIcon(t[5]), t[0] === 'radio' || t[0] === 'tv' ? h('i', { class: 'dot', title: 'On air' }) : null)];
     }));
     stage = h('div', { class: 'stage' });
     var status = h('div', { class: 'statusbar' }, h('span', { text: here[1] }), h('span', { class: 'sp' }),
-      canPublish() ? h('button', { type: 'button', text: 'Update website', onclick: updateSite }) : null,
+      canRebuild() ? h('button', { type: 'button', text: 'Update website', onclick: updateSite }) : null,
       h('span', { text: ROLE_NAMES[me.role] || me.role }));
     app.replaceChildren(h('div', { class: 'ps' }, bar, docs, h('div', { class: 'ps-main' }, tabsEl, stage), status));
-    document.title = here[1] + ' | SparkNews\u2122';
+    document.title = here[1] + ' | ' + (BRAND ? EDITOR_NAME : 'SparkNews\u2122');
     view = '';
     route();
+  }
+
+  /* ---------- the tabs above the work area: which tools you have open, kept while this browser tab lives */
+  function readTabs() { try { var v = JSON.parse(sessionStorage.getItem('sn-tabs' + BRANCH)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function saveTabs(v) { try { sessionStorage.setItem('sn-tabs' + BRANCH, JSON.stringify(v)); } catch (e) { /* storage blocked: only the current tab shows */ } }
+  function plainClick(e, fn) { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); fn(); }
+  function openTab(id) {
+    var tabs = readTabs(); if (tabs.indexOf(id) < 0) { tabs.push(id); saveTabs(tabs); }
+    if (id !== PAGE) go(id);
+  }
+  function closeTab(id) {
+    var tabs = readTabs(), i = tabs.indexOf(id); if (i < 0) return;
+    tabs.splice(i, 1);
+    if (id !== PAGE) { saveTabs(tabs); var el = document.querySelector('.doctabs [data-tab="' + id + '"]'); if (el) el.remove(); return; }
+    var next = tabs[i] || tabs[i - 1] || 'home';
+    if (anyAir()) return toast('You are on air. Stop the broadcast before closing this tab.', true);
+    guard(function () { saveTabs(tabs); dirty = false; location.href = pageFile(next); });
+  }
+  function docTabs(mine) {
+    var tabs = readTabs().filter(function (id) { return allowed(id) && tool(id); });
+    if (tabs.indexOf(PAGE) < 0 && tool(PAGE)) tabs.push(PAGE);
+    saveTabs(tabs);
+    var list = h('div', { class: 'tablist' }, tabs.map(function (id) {
+      var t = tool(id);
+      return h('span', { class: 'doctab' + (id === PAGE ? ' on' : ''), 'data-tab': id },
+        h('a', { href: pageFile(id), onclick: function (e) { plainClick(e, function () { if (id !== PAGE) go(id); }); } }, svgIcon(t[5]), t[1]),
+        tabs.length > 1 || id !== 'home' ? h('button', { class: 'docclose', type: 'button', title: 'Close ' + t[1], 'aria-label': 'Close ' + t[1], onclick: function () { closeTab(id); }, text: '\u00d7' }) : null);
+    }));
+    var add = menu('+', mine.map(function (t) { return h('button', { type: 'button', onclick: function () { openTab(t[0]); } }, t[1]); }));
+    add.classList.add('newtab'); add.querySelector('summary').title = 'New tab'; add.querySelector('summary').setAttribute('aria-label', 'New tab');
+    return h('div', { class: 'doctabs' }, list, add);
   }
 
   function paintTabs() {
@@ -593,9 +679,9 @@
   var extras = {};
   function showExtra(file, global, verKey) {
     stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' })));
-    if (!extras[file]) extras[file] = loadScript('../assets/' + file + '?v=' + ((cfg.ver || {})[verKey] || ''));
+    if (!extras[file]) extras[file] = loadScript(ROOT + 'assets/' + file + '?v=' + ((cfg.ver || {})[verKey] || ''));
     extras[file].then(function () {
-      stage.replaceChildren(window[global].mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me, cfg: cfg, roles: ROLE_NAMES, call: callFunction }));
+      stage.replaceChildren(window[global].mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me, cfg: cfg, roles: ROLE_NAMES, call: callFunction, upload: upload, mark: function () { dirty = true; }, clearDirty: function () { dirty = false; } }));
     }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
   }
 
@@ -728,6 +814,7 @@
 
   function route() {
     var hash = location.hash, want = toolOf(hash) || PAGE;
+    if (BRANCH && ['home', 'articles', 'partners'].indexOf(want) < 0) want = PAGE;   /* a partner editor has only these pages */
     if (want !== PAGE) {                    /* that tool lives on another page */
       if (anyAir()) { window.open(pageFile(want) + hash, '_blank'); history.replaceState(null, '', location.pathname); }
       else return location.replace(pageFile(want) + hash);
@@ -737,6 +824,11 @@
     }
     if (PAGE === 'home') { view = 'home'; renderHome(); paintTabs(); return; }
     if (PAGE === 'team') { view = 'team'; showExtra('team-editor.js', 'SparkTeam', 'team'); paintTabs(); return; }
+    if (PAGE === 'partners') {                 /* team-editor.js makes the temporary passwords */
+      view = 'partners'; paintTabs();
+      loadScript(ROOT + 'assets/team-editor.js?v=' + ((cfg.ver || {}).team || '')).then(function () { showExtra('partners-editor.js', 'SparkPartners', 'partners'); });
+      return;
+    }
     if (PAGE === 'training') { view = 'training'; showExtra('training-editor.js', 'SparkTraining', 'training'); paintTabs(); return; }
     if (!toolOf(hash)) hash = tool(PAGE)[2];
     if (hash === '#/doodles') {
@@ -744,7 +836,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'doodles';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Opening Doodle studio…' }))); paintTabs();
-      loadScript('../assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
+      loadScript(ROOT + 'assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
         if (view !== 'doodles') return;
         return window.SparkDoodles.mount({ sb: sb, cfg: cfg, toast: toast, errText: errText, mark: function(){dirty=true;}, clearDirty:function(){dirty=false;} }).then(function(el){if(view==='doodles')stage.replaceChildren(el);});
       }).catch(function(e){stage.replaceChildren(h('div',{class:'dash'},h('div',{class:'msg err',text:errText(e)})));});
@@ -762,7 +854,7 @@
       current = null; dirty = false;
       view = hash === '#/pages' ? 'pages' : 'announcements';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
+      loadScript(ROOT + 'assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
         if (view !== 'pages' && view !== 'announcements') return;
         var mount = view === 'pages' ? window.SparkContent.pages : window.SparkContent.announcements;
         return mount({ h: h, field: field, check: check, sb: sb, toast: toast, errText: errText, cfg: cfg, mark: function () { dirty = true; }, clearDirty: function () { dirty = false; } }).then(function (el) {
@@ -776,7 +868,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'badges';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      Promise.all([loadScript('../assets/vendor/qrcode.js'), loadScript('../assets/badges-editor.js?v=' + ((cfg.ver || {}).badges || ''))]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/vendor/qrcode.js'), loadScript(ROOT + 'assets/badges-editor.js?v=' + ((cfg.ver || {}).badges || ''))]).then(function () {
         if (view !== 'badges') return;
         stage.replaceChildren(window.SparkBadges.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText, upload: upload, site: cfg.site }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -787,7 +879,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'policy';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/policy-editor.js?v=' + ((cfg.ver || {}).policy || '')).then(function () {
+      loadScript(ROOT + 'assets/policy-editor.js?v=' + ((cfg.ver || {}).policy || '')).then(function () {
         if (view !== 'policy') return;
         stage.replaceChildren(window.SparkPolicy.mount({ h: h, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -797,7 +889,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'archive';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/archive-editor.js?v=' + ((cfg.ver || {}).arch || '')).then(function () {
+      loadScript(ROOT + 'assets/archive-editor.js?v=' + ((cfg.ver || {}).arch || '')).then(function () {
         if (view !== 'archive') return;
         stage.replaceChildren(window.SparkArchive.mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -808,7 +900,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'series';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/series-editor.js?v=' + ((cfg.ver || {}).series || '')).then(function () {
+      loadScript(ROOT + 'assets/series-editor.js?v=' + ((cfg.ver || {}).series || '')).then(function () {
         if (view !== 'series') return;
         stage.replaceChildren(window.SparkSeries.mount({ h: h, field: field, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -819,7 +911,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/moderation-editor.js?v=' + ((cfg.ver || {}).moderation || '')).then(function () {
+      loadScript(ROOT + 'assets/moderation-editor.js?v=' + ((cfg.ver || {}).moderation || '')).then(function () {
         if (view !== 'moderation') return;
         stage.replaceChildren(window.SparkModeration.mount({ h: h, toast: toast, sb: sb, errText: errText, role: me.role }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -830,7 +922,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/review-editor.js?v=' + ((cfg.ver || {}).review || '')).then(function () {
+      loadScript(ROOT + 'assets/review-editor.js?v=' + ((cfg.ver || {}).review || '')).then(function () {
         if (view === 'moderation' && location.hash === '#/review') stage.replaceChildren(window.SparkReview.mount({ h: h, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
@@ -841,7 +933,7 @@
       var win = hash === '#/social' ? 'social' : 'analytics';
       current = null; dirty = false; view = win;
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/' + (win === 'social' ? 'social' : 'stats') + '-editor.js?v=' + ((cfg.ver || {})[win === 'social' ? 'social' : 'stats'] || '')).then(function () {
+      loadScript(ROOT + 'assets/' + (win === 'social' ? 'social' : 'stats') + '-editor.js?v=' + ((cfg.ver || {})[win === 'social' ? 'social' : 'stats'] || '')).then(function () {
         if (view !== win) return;
         var ctx = { h: h, field: field, toast: toast, sb: sb, errText: errText, site: cfg.site || {} };
         stage.replaceChildren((win === 'social' ? window.SparkSocial : window.SparkStats).mount(ctx));
@@ -853,7 +945,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'polls';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/polls-editor.js?v=' + ((cfg.ver || {}).polls || '')).then(function () {
+      loadScript(ROOT + 'assets/polls-editor.js?v=' + ((cfg.ver || {}).polls || '')).then(function () {
         if (view !== 'polls') return;
         stage.replaceChildren(window.SparkPolls.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -883,7 +975,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'schedule';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      Promise.all([loadScript('../assets/schedule-editor.js?v=' + ((cfg.ver || {}).schedule || '')), loadChannels()]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/schedule-editor.js?v=' + ((cfg.ver || {}).schedule || '')), loadChannels()]).then(function () {
         if (view !== 'schedule') return;
         var sc = window.SparkSchedule.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText, me: me, channels: channels, getChannels: function () { return channels; }, reload: loadChannels, start: sm[1] || '', onAir: function () { return Object.keys(onAir).filter(function (k) { return onAir[k]; }); } });
         stage.replaceChildren(sc.el); dashCleanup = sc.stop;
@@ -904,7 +996,7 @@
     mainEl.replaceChildren(h('div', { class: 'empty', text: 'Loading…' }));
     sb.from('articles').select('*').eq('id', id).maybeSingle().then(function (r) {
       if (r.error) return toast(r.error.message, true);
-      if (!r.data) { toast('Article not found, or you are not allowed to open it', true); location.hash = ''; return; }
+      if (!r.data || (me.partner && r.data.partner_label !== me.partner)) { toast('Article not found, or you are not allowed to open it', true); location.hash = ''; return; }
       showForm(r.data);
     });
   }
@@ -923,6 +1015,8 @@
   function loadEditorial() {
     return sb.from('site_settings').select('data').eq('id', 1).maybeSingle().then(function (r) {
       var e = r && r.data && r.data.data && r.data.data.editorial;
+      var ps = r && r.data && r.data.data && r.data.data.partners;
+      if (ps && cfg.site) cfg.site.partners = ps;          /* partners added since the last website update */
       if (e) editorial = { min_words: Math.max(0, parseInt(e.min_words, 10) || 0), admin_override: e.admin_override !== false };
     }, function () {});
   }
@@ -940,7 +1034,7 @@
   function loadLiveKit() {
     if (window.LivekitClient) return Promise.resolve();
     if (!lkLoading) lkLoading = new Promise(function (ok, no) {
-      var el = document.createElement('script'); el.src = '../assets/vendor/livekit-client.umd.js';
+      var el = document.createElement('script'); el.src = ROOT + 'assets/vendor/livekit-client.umd.js';
       el.onload = ok; el.onerror = function () { lkLoading = null; no(new Error('Could not load the live video library')); };
       document.head.appendChild(el);
     });
@@ -1682,7 +1776,7 @@
             h('div', { class: 'uprow' }, cap, capBtn), h('div', { class: 'btnrow' }, camBtn), camMsg),
           h('div', {}, h('h3', { text: 'Pictures and videos' }), mediaPanel(comp, stops, setScene))));
       var gHost = h('div', { class: 'guesthost' });
-      Promise.all([loadScript('../assets/vendor/qrcode.js'), loadScript('../assets/greenroom.js?v=' + ((cfg.ver || {}).green || ''))]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/vendor/qrcode.js'), loadScript(ROOT + 'assets/greenroom.js?v=' + ((cfg.ver || {}).green || ''))]).then(function () {
         gHost.replaceChildren(window.SparkGreen.mount({ h: h, sb: sb, comp: comp, kind: kind, toast: toast, errText: errText, site: cfg.site || {}, loadScript: loadScript, loadLiveKit: loadLiveKit, token: liveToken, micId: function () { return S.mic; }, getMixer: function () { return onAir[kind] && onAir[kind].mixer; }, showGuest: function (scene, id) { comp.guestSel = [id].concat(comp.guestSel.filter(function (x) { return x !== id; })); setScene(scene); } }).el);
         if (window.__studioNav) window.__studioNav();
       }).catch(function () { gHost.replaceChildren(h('p', { class: 'hint err', text: 'The guest tools could not load. Reload the page.' })); });
@@ -1775,7 +1869,7 @@
   }
   function showNewsletter() {
     var v = cfg.ver || {};
-    if (!nlLoading) nlLoading = loadScript('../assets/email-templates.js?v=' + (v.tpl || '')).then(function () { return loadScript('../assets/newsletter-editor.js?v=' + (v.nl || '')); }).catch(function (e) { nlLoading = null; throw e; });
+    if (!nlLoading) nlLoading = loadScript(ROOT + 'assets/email-templates.js?v=' + (v.tpl || '')).then(function () { return loadScript(ROOT + 'assets/newsletter-editor.js?v=' + (v.nl || '')); }).catch(function (e) { nlLoading = null; throw e; });
     return nlLoading.then(function () {
       if (nlRoot) return nlRoot;                      /* keep a half-written newsletter when you visit another window and come back */
       nlRoot = window.SparkNL.mount({ h: h, field: field, check: check, toast: toast, sb: sb, cfg: cfg, me: me, errText: errText, fmtDate: fmtDate,
@@ -1799,62 +1893,10 @@
   }
 
   /* partners: white-label copies of the whole site, plus the label that sends stories and broadcasts to them */
-  function partnersPanel(V) {
-    V.partners = V.partners || [];
-    var list = h('div', { class: 'partners' }), PP = {};
-    sb.rpc('partner_password_status').then(function (r) { (r.data || []).forEach(function (x) { PP[x] = true; }); draw(); }, function () {});
-    var base = (V.base_url || '').replace(/\/+$/, '');
-    function draw() {
-      list.replaceChildren.apply(list, V.partners.map(function (p, i) {
-        var embed = (base || 'https://YOUR-SITE') + '/p/' + (p.slug || 'label') + '/index.html';
-        var snippet = '<iframe src="' + embed + '" width="100%" height="900" style="border:0" loading="lazy" allow="autoplay; fullscreen" title="' + (p.name || '').replace(/"/g, '') + '"></iframe>';
-        var copy = h('button', { class: 'btn', type: 'button', text: 'Copy embed code', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(snippet) : Promise.reject()).then(function () { toast('Embed code copied'); }, function () { window.prompt('Copy this embed code', snippet); }); } });
-        var nm = h('input', { type: 'text', maxlength: '80', value: p.name || '', 'aria-label': 'Website name', oninput: function () { p.name = nm.value; } });
-        var sl = h('input', { type: 'text', maxlength: '40', value: p.slug || '', 'aria-label': 'Label', oninput: function () { p.slug = sl.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'); } });
-        var ur = h('input', { type: 'url', maxlength: '300', value: p.url || '', placeholder: 'empty = hosted here, or https://partner.com/news/{slug}', 'aria-label': 'Partner website address', oninput: function () { p.url = ur.value.trim(); } });
-        var mn = h('select', { 'aria-label': 'On the main site' }, h('option', { value: 'redirect', text: 'Send visitors to the partner (their copy or website)' }), h('option', { value: 'hide', text: 'Show only in the partner embed (hide everywhere else)' }));
-        mn.value = p.main === 'hide' ? 'hide' : 'redirect'; mn.addEventListener('change', function () { p.main = mn.value; });
-        var lg = h('input', { type: 'url', maxlength: '400', value: p.logo || '', placeholder: 'https://\u2026/logo.png', 'aria-label': 'Logo address', oninput: function () { p.logo = lg.value.trim(); preview(); } });
-        var pv = h('img', { class: 'plogo-prev', alt: '', style: 'max-height:44px;max-width:180px;display:none' });
-        function preview() { if (lg.value) { pv.src = lg.value; pv.style.display = ''; } else pv.style.display = 'none'; }
-        var file = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: function () {
-          var f = file.files && file.files[0]; if (!f) return;
-          upload(f).then(function (u) { p.logo = u; lg.value = u; preview(); toast('Logo uploaded. Save settings to keep it.'); }, function (e) { toast(errText(e), true); });
-        } });
-        preview();
-        var pr = h('select', { 'aria-label': 'Who can open this copy' }, h('option', { value: '', text: 'Anyone with the link (hidden from Google)' }), h('option', { value: 'password', text: 'Password protected (encrypted)' }));
-        pr.value = p.protect === 'password' ? 'password' : ''; pr.addEventListener('change', function () { p.protect = pr.value; draw(); });
-        var pwIn = h('input', { type: 'password', autocomplete: 'new-password', maxlength: '100', placeholder: PP[p.slug] ? 'A password is set. Type a new one to change it.' : 'Choose a long password (10+ characters)', 'aria-label': 'Password for ' + (p.name || p.slug) });
-        var pwMsg = h('p', { class: 'hint ' + (PP[p.slug] ? 'ok' : ''), text: PP[p.slug] ? 'A password is set (it cannot be shown again).' : 'No password yet: this copy is not published until you set one.' });
-        function pwDo(v) {
-          if (!p.slug) { pwMsg.className = 'hint err'; pwMsg.textContent = 'Give this partner a label first.'; return; }
-          if (v && v.length < 10) { pwMsg.className = 'hint err'; pwMsg.textContent = 'Use at least 10 characters.'; return; }
-          sb.rpc('partner_password_set', { p_slug: p.slug, p_password: v }).then(function (r) {
-            if (r.error) { pwMsg.className = 'hint err'; pwMsg.textContent = /does not exist|schema cache|function/i.test(r.error.message || '') ? 'Not set up yet: run supabase/settings.sql in the Supabase SQL Editor, then reload.' : errText(r.error); return; }
-            PP[p.slug] = !!v; pwIn.value = ''; pwIn.placeholder = v ? 'A password is set. Type a new one to change it.' : 'Choose a long password (10+ characters)';
-            pwMsg.className = 'hint ok'; pwMsg.textContent = v ? 'Password saved. Press "Update website" for it to take effect.' : 'Password removed.';
-          });
-        }
-        var prHint = p.protect === 'password' ? h('div', {},
-          field('Password for this copy', pwIn, 'Saved where only the website build can read it, never shown again. Anyone you give it to can open the copy.'),
-          h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Save password', onclick: function () { pwDo(pwIn.value); } }), PP[p.slug] ? h('button', { class: 'btn danger', type: 'button', text: 'Remove password', onclick: function () { pwDo(''); } }) : null),
-          pwMsg,
-          h('p', { class: 'hint', html: 'One-time setup so the website build can read it: in GitHub add the Actions secret <code>SUPABASE_SERVICE_KEY</code> (Supabase \u2192 Project Settings \u2192 API Keys \u2192 <b>service_role</b> key). Until it is there, this copy is not published and its stories stay hidden on the public site.' })) : null;
-        var ac = h('input', { type: 'text', maxlength: '7', value: p.accent || '', placeholder: '#1a73e8', 'aria-label': 'Accent colour', oninput: function () { p.accent = ac.value.trim(); } });
-        return h('div', { class: 'partner', 'data-i': String(i) },
-          h('div', { class: 'row2' }, field('Website name in the embed', nm), field('Label (letters, numbers, dashes)', sl)),
-          field('Partner\u2019s own website address (optional)', ur, 'Leave empty if the partner lives on this website: stories then go to their copy at the embed link below. Otherwise use {slug} for the story name.'),
-          h('div', { class: 'row2' }, field('Labelled stories and broadcasts', mn), field('Accent colour (optional)', ac)),
-          field('Logo (replaces the name in the header; transparent PNG or SVG works best)', h('div', { class: 'uprow' }, lg, h('button', { class: 'btn', type: 'button', text: 'Upload logo', onclick: function () { file.click(); } }), file, pv)),
-          field('Access', pr, 'Every school copy is already kept out of Google. A password goes further: the pages are encrypted, so nobody can read them without it.'), prHint,
-          h('p', { class: 'hint', text: 'Embed link: ' + embed }),
-          h('div', { class: 'btnrow' }, copy, h('button', { class: 'btn danger', type: 'button', text: 'Remove', onclick: function () { V.partners.splice(i, 1); draw(); } })));
-      }));
-    }
-    draw();
-    return h('section', { class: 'panel' }, h('h3', { text: 'Partners and embeds' }),
-      h('p', { class: 'hint', text: 'Each partner gets a full copy of this website (articles, Live, polls, newsletter, search) under its own name that they can embed in an iframe. Put the partner\u2019s label on a story or a broadcast to send it to them. Save settings, then wait for the website to update.' }),
-      list, h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Add partner', onclick: function () { V.partners.push({ name: '', slug: '', url: '', main: 'redirect', accent: '', logo: '', protect: '' }); draw(); } })));
+  function partnersPanel() {
+    return h('section', { class: 'panel' }, h('h3', { text: 'Partner websites' }),
+      h('p', { class: 'hint', text: 'Every partner website now has its own window, with its own design, pages, stories and staff.' }),
+      h('a', { class: 'btn', href: 'partners.html', text: 'Open Partner sites' }));
   }
 
   function showSettings() {
@@ -1864,7 +1906,8 @@
         return box.replaceChildren(h('div', { class: 'msg err', text: /relation|does not exist|schema cache|permission/i.test(res[0].error.message || '') ? 'Settings are not set up yet. Run supabase/settings.sql in the Supabase SQL Editor (see the README), then reload.' : errText(res[0].error) }));
       }
       var V = deepMerge(cfg.site || {}, (res[0].data && res[0].data.data) || {});
-      V.ticker = V.ticker || {}; V.ticker.tab = V.ticker.tab || {}; V.live = V.live || {}; V.newsletter = V.newsletter || {}; V.seo = V.seo || {}; V.partners = V.partners || []; V.privacy = V.privacy || {}; V.polls = V.polls || {}; V.editorial = V.editorial || {}; V.announcements = V.announcements || []; V.doodles = V.doodles || []; V.maintenance = V.maintenance || {}; V.security = V.security || {};
+      V.ticker = V.ticker || {}; V.ticker.tab = V.ticker.tab || {}; V.live = V.live || {}; V.newsletter = V.newsletter || {}; V.seo = V.seo || {}; delete V.partners;   /* saved from Partner sites only */
+      V.privacy = V.privacy || {}; V.polls = V.polls || {}; V.editorial = V.editorial || {}; V.announcements = V.announcements || []; V.doodles = V.doodles || []; V.maintenance = V.maintenance || {}; V.security = V.security || {};
       var st = {}; (res[1].data || []).forEach(function (x) { st[x.key] = x; });
       var mark = function () { dirty = true; dirtyEl.textContent = 'Unsaved changes'; };
       var dirtyEl = h('span', { class: 'dirty' });
@@ -1884,23 +1927,23 @@
         }).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
       }
       var pagesBox = h('div', { class: 'pagesbox' });
-      loadScript('../assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
+      loadScript(ROOT + 'assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
         pagesBox.replaceChildren.apply(pagesBox, window.SparkPages.panels({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { pagesBox.appendChild(h('div', { class: 'msg err', text: 'The About, languages and Portfolio panels could not load. Reload the page.' })); });
       var eggsBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/eggs-editor.js?v=' + ((cfg.ver || {}).eggs || '')).then(function () {
+      loadScript(ROOT + 'assets/eggs-editor.js?v=' + ((cfg.ver || {}).eggs || '')).then(function () {
         eggsBox.replaceChildren(window.SparkEggs.panel({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { eggsBox.appendChild(h('div', { class: 'msg err', text: 'The Easter eggs panel could not load. Reload the page.' })); });
       var adsBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/ads-editor.js?v=' + ((cfg.ver || {}).ads || '')).then(function () {
+      loadScript(ROOT + 'assets/ads-editor.js?v=' + ((cfg.ver || {}).ads || '')).then(function () {
         adsBox.replaceChildren(window.SparkAds.panel({ h: h, field: field, check: check, V: V, mark: mark, upload: upload }));
       }).catch(function () { adsBox.appendChild(h('div', { class: 'msg err', text: 'The Advertising panel could not load. Reload the page.' })); });
       var communityBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/community-editor.js?v=' + ((cfg.ver || {}).community || '')).then(function () {
+      loadScript(ROOT + 'assets/community-editor.js?v=' + ((cfg.ver || {}).community || '')).then(function () {
         communityBox.replaceChildren(window.SparkCommunity.panel({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { communityBox.appendChild(h('div', { class: 'msg err', text: 'The Community promotion panel could not load. Reload the page.' })); });
       var transBox = h('div', { class: 'transbox' });
-      loadScript('../assets/translate-editor.js?v=' + ((cfg.ver || {}).trans || '')).then(function () {
+      loadScript(ROOT + 'assets/translate-editor.js?v=' + ((cfg.ver || {}).trans || '')).then(function () {
         transBox.replaceChildren(window.SparkTranslate.panel({
           h: h, V: V, mark: mark, sb: sb, toast: toast, cfg: cfg, mmText: mmText, mmHtml: mmHtml,
           setProtect: function (list) { protectTerms = list; },
@@ -1942,7 +1985,7 @@
             var slug = images[o[0]] || 'seasonal', active = S.theme === o[0];
             return h('button', { type: 'button', class: 'seasonal-admin-card' + (active ? ' selected' : ''), 'aria-pressed': active ? 'true' : 'false',
               onclick: function () { S.theme = o[0]; mark(); preview.replaceChildren(cards()); } },
-              h('img', { src: '../assets/seasonal/' + slug + '.svg', alt: '', loading: 'lazy' }),
+              h('img', { src: ROOT + 'assets/seasonal/' + slug + '.svg', alt: '', loading: 'lazy' }),
               h('span', { class: 'seasonal-admin-card-title', text: o[1] }),
               h('span', { class: 'seasonal-admin-card-mark', text: active ? 'Selected' : 'Select' }));
           }));
@@ -2111,7 +2154,7 @@
             h('p', { class: 'hint', text: 'Connection to LiveKit (the service that carries the broadcast).' }),
             lk.map(function (k) { return k.field; }), lkMsg,
             h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Save LiveKit details', onclick: function () { saveKeys(lk, lkMsg, 'LiveKit details'); } }), testBtn)),
-          partnersPanel(V),
+          partnersPanel(),
           h('section', { class: 'panel' }, h('h3', { text: 'Search engines (SEO)' }),
             tick(V.seo, 'indexing', 'Let search engines list the website (turn off to hide the whole site)'),
             field('Page title ending', bind(V.seo, 'title_suffix', 'text', { maxlength: 60, placeholder: ' | SparkNews  (empty = site name)' })),
@@ -2302,7 +2345,7 @@
               pickImage(function (url) { var r = quill.getSelection(true); quill.insertEmbed(r.index, 'image', url, 'user'); quill.setSelection(r.index + 1); });
             } } } }
         });
-        quill.clipboard.dangerouslyPasteHTML(contentHtml || '');
+        quill.clipboard.dangerouslyPasteHTML(safeHtml(contentHtml));
         quill.on('text-change', function (d, o, src) { if (src === 'user') mark(); updateWc(); });
       } else if (me.role === 'admin') {
         f.rawHtml = h('textarea', { class: 'code', style: 'min-height:420px', spellcheck: 'false', oninput: function () { mark(); updateWc(); } }); f.rawHtml.value = contentHtml;
@@ -2422,6 +2465,9 @@
     });
     f.seriesOrder = h('input', { type: 'number', value: a.series_order == null ? '' : a.series_order, oninput: mark });
     var aiT = check('Translations were made automatically', a.is_ai_translated, mark); f.aiTr = aiT.input;
+    if (!a.id && !a.partner_label) {                          /* "New story for this website" in Partner sites */
+      try { var np = sessionStorage.getItem('sn-new-partner'); if (np) { a.partner_label = np; a.partner_mode = 'hide'; sessionStorage.removeItem('sn-new-partner'); } } catch (e) { /* storage blocked */ }
+    }
     f.where = whereSelect(a, mark);
 
     /* live updates */
@@ -2484,7 +2530,7 @@
     var saveBtn = h('button', { class: 'btn dark', type: 'button', text: 'Save', onclick: function () { save(); } });
     var pubBtn = canPublish() ? h('button', { class: 'btn primary', type: 'button', text: a.status === 'published' ? 'Save & keep published' : 'Publish', onclick: function () { save('published'); } }) : null;
     var prevBtn = h('button', { class: 'btn', type: 'button', text: 'Preview', onclick: preview });
-    var viewBtn = a.id && a.status === 'published' && a.slug ? h('a', { class: 'btn', href: '../a/' + encodeURIComponent(a.slug) + '.html', target: '_blank', text: 'View live' }) : null;
+    var viewBtn = a.id && a.status === 'published' && a.slug ? h('a', { class: 'btn', href: (me.partner ? ROOT + 'p/' + me.partner + '/a/' : ROOT + 'a/') + encodeURIComponent(a.slug) + '.html', target: '_blank', text: 'View live' }) : null;
     var delBtn = me.role === 'admin' && a.id ? h('button', { class: 'btn danger', type: 'button', text: 'Delete', onclick: remove }) : null;
 
     mainEl.replaceChildren(
@@ -2507,6 +2553,10 @@
           delBtn ? h('div', { class: 'panel' }, delBtn) : null)));
     /* the datalist must live in the document for the Section field */
     sync(); showCover(); buildBody();
+    if (me.partner) {                       /* things that belong to SparkNews itself */
+      [f.where, f.seriesId, f.seriesOrder, f.srcLang].forEach(function (x) { var w = x.closest(x === f.srcLang ? '.panel' : '.field'); if (w) w.style.display = 'none'; });
+      [sch.box, av.box, live.box, liveBox].forEach(function (x) { x.style.display = 'none'; });
+    }
     [f.title, f.subtitle].forEach(function (i) { i.addEventListener('input', mark); });
     renderList();
 
@@ -2538,7 +2588,8 @@
         if (o.title || o.content) tr[l] = o;
       });
       d.translations = tr;
-      if (f.where.value || a.partner_label || a.partner_mode === 'main') {
+      if (me.partner) { d.partner_label = me.partner; d.partner_mode = 'hide'; }
+      else if (f.where.value || a.partner_label || a.partner_mode === 'main') {
         if (f.where.value === MAIN_ONLY) { d.partner_label = null; d.partner_mode = 'main'; }
         else { var wv = f.where.value.split(':'); d.partner_label = wv[0] || null; d.partner_mode = wv[0] ? wv[1] : null; }
       }   /* only touched when used, so it works before partners.sql is run */
@@ -2632,7 +2683,7 @@
       else {
         var t = document.createElement('div'); t.textContent = d.title;
         var st = document.createElement('div'); st.textContent = d.subtitle || '';
-        doc = '<!doctype html><meta charset="utf-8"><base href="../"><link rel="stylesheet" href="assets/style.css">' +
+        doc = '<!doctype html><meta charset="utf-8"><base href="' + ROOT + '"><link rel="stylesheet" href="assets/style.css">' +
           '<body><article class="narrow"><p class="kicker"><a>' + esc(d.category) + '</a></p><header class="ah"><h1>' + t.innerHTML + '</h1>' +
           (d.subtitle ? '<p class="sub">' + st.innerHTML + '</p>' : '') + '</header>' +
           (d.image_url ? '<figure class="cover"><img src="' + esc(d.image_url) + '" style="object-position:' + d.cover_focus_x + '% ' + d.cover_focus_y + '%"></figure>' : '') +
