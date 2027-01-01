@@ -2440,7 +2440,7 @@ class Site:
         if own:
             extra += "<p>" + " &middot; ".join(f'<a href="{esc(u)}">{esc(t)}</a>' for t, u in own) + "</p>"
         return (f'{self.nlbox(root)}<footer class="foot"><div class="wrap"><a class="flogo" href="{root}index.html"><img src="{root}assets/logo.png?v={asset_ver("logo.png")}" width="36" height="36" alt=""><span>{esc(cfg["site_name"])}</span></a><div class="fcats">{cats}</div>{extra}'
-                f'<p><a href="{root}settings/index.html">Settings</a> &middot; <a href="{root}about/index.html">About</a>{"" if self.embed else f' &middot; <a href="{root}archive/index.html">All articles</a>{(' &middot; <a href="' + root + 'sparks/index.html">' + esc(cfg.get("quick_name") or "Sparks") + '</a>') if any(x.quick and not x.is_embed for x in self.arts) else ""} &middot; <a href="{root}library/index.html">Public archive</a>'}{"" if self.embed or not self.cfg["portfolio"].get("enabled") else f' &middot; <a href="{root}portfolio/index.html">Portfolio</a>'} &middot; <a href="{root}privacy/index.html">Privacy</a> &middot; <a href="{root}impressum/index.html">Impressum</a>{"" if self.locked() else ' &middot; <a href="#" data-cookie-settings>Cookie settings</a>'}</p>'
+                f'<p><a href="{root}settings/index.html">Settings</a> &middot; <a href="{root}about/index.html">About</a>{"" if self.embed else f' &middot; <a href="{root}archive/index.html">All articles</a>{(' &middot; <a href="' + root + 'sparks/index.html">' + esc(cfg.get("quick_name") or "Sparks") + '</a>') if any(x.quick and not x.is_embed for x in self.arts) else ""} &middot; <a href="{root}library/index.html">Public archive</a> &middot; <a href="{root}research/index.html">Research Lab</a>'}{"" if self.embed or not self.cfg["portfolio"].get("enabled") else f' &middot; <a href="{root}portfolio/index.html">Portfolio</a>'} &middot; <a href="{root}privacy/index.html">Privacy</a> &middot; <a href="{root}impressum/index.html">Impressum</a>{"" if self.locked() else ' &middot; <a href="#" data-cookie-settings>Cookie settings</a>'}</p>'
                 f'<p>&copy; {self.now.year} {esc(cfg["site_name"])}. {esc(cfg["tagline"])}.</p>'
                 f'{"<p class=powered>Powered by <a href=" + chr(34) + esc(self.cfg.get("_main_base", "") or "https://www.sparknews.cc") + "/" + chr(34) + ">" + esc(MAIN_NAME) + "</a></p>" if self.embed and mine.get("powered", True) else ""}</div></footer>{self.scripts(root)}</body></html>')
 
@@ -3480,6 +3480,9 @@ def main():
     POLICY_ROWS[:] = fetch_policy(cfg)
     site = Site(cfg, keep, now)
     write_site(site, keep, red, OUT, True, cfg)
+    # The Research Lab: a standalone multi-window research desk; everything stays in the visitor's browser.
+    if (ROOT / "research").is_dir():
+        shutil.copytree(ROOT / "research", OUT / "research", dirs_exist_ok=True)
     # Publish the standalone policy book as a first-class page on the public site.
     policy_source = ROOT / "policy-book"
     policy_target = OUT / "policy-book"

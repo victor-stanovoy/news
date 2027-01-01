@@ -575,7 +575,7 @@
       entry('Change password', function () { guard(function () { renderPassword(false); }); }),
       entry('Sign out', function () { guard(signOut); })])];
     ['Write', 'Readers', 'Broadcast', 'Manage'].forEach(function (g) { var items = group(g); if (items.length) menus.push(menu(g, items)); });
-    menus.push(menu('Help', [me.partner ? null : link('training'), h('a', { href: '../policy-book/index.html', target: '_blank', text: 'Policy book' })]));
+    menus.push(menu('Help', [me.partner ? null : link('training'), h('a', { href: '../research/index.html', target: '_blank', text: 'Research Lab' }), h('a', { href: '../policy-book/index.html', target: '_blank', text: 'Policy book' })]));
 
     var bar = h('div', { class: 'menubar' },
       h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: '../assets/logo.png', alt: 'SparkNews', width: '18', height: '18' })),

@@ -579,3 +579,7 @@ To switch it on:
 2. Redeploy the `team-accounts` function.
 
 Website staff (manager, editor, writer) see only their own website. Only SparkNews admins can create new accounts or reset passwords.
+
+## Research Lab
+
+`research/index.html` is a multi-window research desk (search, reader, sources, notes, evidence board, fact check, timeline, trends, writer) with a guided tour. Work is saved in the visitor's browser; Export makes a file.
