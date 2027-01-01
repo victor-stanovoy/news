@@ -55,10 +55,23 @@
   function toolbar() {
     return [['bold','italic','underline','strike'],[{header:1},{header:2},{header:3}],['blockquote','code-block'],[{list:'ordered'},{list:'bullet'}],['link'],['clean']];
   }
+  /* saved article HTML is cleaned before it goes into the editing box, so a story can never run code in a colleague's session */
+  function safeHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script,style,object,embed,form,meta,link,base,template,noscript,svg,math').forEach(function (n) { n.remove(); });
+    doc.body.querySelectorAll('*').forEach(function (n) {
+      [].slice.call(n.attributes).forEach(function (at) {
+        var k = at.name.toLowerCase(), v = at.value.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+        if (k.slice(0, 2) === 'on' || k === 'srcdoc' || (/^(href|src|action|formaction|xlink:href|data)$/.test(k) && /^(javascript|vbscript|data):/.test(v) && !(k === 'src' && n.tagName === 'IMG' && /^data:image\//.test(v)))) n.removeAttribute(at.name);
+      });
+      if (n.tagName === 'IFRAME' && !/^https:\/\//i.test(n.getAttribute('src') || '')) n.remove();
+    });
+    return doc.body.innerHTML;
+  }
   function editor(el, value) {
     if (!window.Quill) throw new Error('The rich-text editor did not load. Reload the editor.');
     var q=new Quill(el,{theme:'snow',modules:{toolbar:toolbar()}});
-    q.root.innerHTML=value||'';
+    q.root.innerHTML=safeHtml(value);
     return q;
   }
   function pages(ctx) {

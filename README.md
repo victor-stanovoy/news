@@ -568,3 +568,14 @@ For curious readers (nothing stores or tracks anything; reduced-motion visitors 
 - The hidden pages are not linked, not in the sitemap and noindex. Code: `assets/eggs.js`, `assets/egg-*.js`, `assets/eggs-editor.js`, `Site.egg_pages()` in `build.py`.
 
 **Advertising in the cookie banner is required.** The Advertising row is always on and cannot be switched off (when the site has AdSense); "Required only" and "Save choices" keep it on. The consent version was raised to 2, so every visitor sees the banner again and must choose once more. Visitors can still pause ads for a week by solving the riddles.
+
+## Partner websites
+
+Each partner has its own website at `/p/<slug>/` with its own design, pages, menu, front page, stories and staff.
+Manage them in the editor under **Manage → Partner sites**.
+
+To switch it on:
+1. Run `supabase/partner-sites.sql` in the Supabase SQL Editor (after `schema.sql`, `partners.sql`, `settings.sql` and `training.sql`). If you run `training.sql` again later, run `partner-sites.sql` again after it.
+2. Redeploy the `team-accounts` function.
+
+Website staff (manager, editor, writer) see only their own website. Only SparkNews admins can create new accounts or reset passwords.

@@ -714,6 +714,41 @@ def mini_md(text):
     return "".join(out)
 
 
+def clean_partner_site(x):
+    """What makes a partner's copy a website of its own (set in the editor, Partner sites). Plain text and https links only."""
+    def link(v):
+        v = str(v or "").strip()[:400]
+        return v if re.match(r"^(https://|mailto:)[^\s\"'<>]+$", v) else ""
+
+    def obj(k):
+        return x.get(k) if isinstance(x.get(k), dict) else {}
+
+    def rows(k, n):
+        return [r for r in (x.get(k) if isinstance(x.get(k), list) else [])[:n] if isinstance(r, dict)]
+
+    w_, n_, s_ = obj("welcome"), obj("notice"), obj("social")
+    pages, seen = [], set()
+    for r in rows("pages", 12):
+        sl = re.sub(r"[^a-z0-9-]+", "-", str(r.get("slug") or r.get("title") or "").lower()).strip("-")[:40]
+        if sl and sl not in seen and _str(r.get("title"), 80):
+            seen.add(sl)
+            pages.append({"slug": sl, "title": _str(r.get("title"), 80), "body": _str(r.get("body"), 12000)})
+    hs = x.get("home_sections")
+    return {"tagline": _str(x.get("tagline"), 120), "about": _str(x.get("about"), 6000), "footer": _str(x.get("footer"), 400),
+            "contact": link(x.get("contact")), "font": x.get("font") if x.get("font") in ("serif", "rounded", "mono") else "",
+            "header": "solid" if x.get("header") == "solid" else "",
+            "welcome": {"title": _str(w_.get("title"), 120), "text": _str(w_.get("text"), 600), "image": link(w_.get("image")),
+                        "button": _str(w_.get("button"), 40), "link": link(w_.get("link"))},
+            "notice": {"text": _str(n_.get("text"), 240), "link": link(n_.get("link"))},
+            "menu": [{"label": _str(r.get("label"), 40), "url": link(r.get("url"))} for r in rows("menu", 8) if _str(r.get("label"), 40) and link(r.get("url"))],
+            "pages": pages,
+            "sections": [_str(v, 80) for v in (x.get("sections") if isinstance(x.get("sections"), list) else [])[:30] if isinstance(v, str) and v.strip()],
+            "home_sections": hs if isinstance(hs, int) and 0 <= hs <= 20 else None,
+            "social": {k: link(s_.get(k)) for k in ("instagram", "youtube", "tiktok", "website") if link(s_.get(k))},
+            "content": "own" if x.get("content") == "own" else "all",
+            "powered": x.get("powered") is not False}
+
+
 def clean_settings(d):
     """Settings saved in the editor, reduced to known keys with safe types. Anything else is ignored."""
     out = {}
@@ -983,7 +1018,8 @@ def clean_settings(d):
                        "main": "hide" if x.get("main") == "hide" else "redirect",
                        "protect": "password" if x.get("protect") == "password" else "",
                        "accent": acc if re.match(r"^#[0-9a-fA-F]{6}$", acc) else "",
-                       "logo": str(x.get("logo", "")).strip()[:400] if re.match(r"^https://[^\s\"'<>]+$", str(x.get("logo", "")).strip()) else ""})
+                       "logo": str(x.get("logo", "")).strip()[:400] if re.match(r"^https://[^\s\"'<>]+$", str(x.get("logo", "")).strip()) else "",
+                       **clean_partner_site(x)})
         out["partners"] = ps
     if isinstance(d.get("polls"), dict) and "enabled" in d["polls"]:
         out["polls"] = {"enabled": bool(d["polls"]["enabled"])}
@@ -1796,8 +1832,15 @@ class Site:
     def accent_css(self):
         """A partner's colour, adapted to every theme: darker for light pages, lighter for dark pages (so text stays readable), with matching button text colour."""
         p = self.partner(self.embed) if self.embed else None
-        if not (p and re.match(r"^#[0-9a-fA-F]{6}$", p.get("accent") or "")):
+        if not p:
             return ""
+        family = {"serif": "Georgia,'Times New Roman',serif", "rounded": "ui-rounded,'Trebuchet MS',Verdana,sans-serif",
+                  "mono": "ui-monospace,Menlo,Consolas,monospace"}.get(p.get("font"))
+        style = f"<style>body,h1,h2,h3,h4{{font-family:{family}!important}}</style>" if family else ""
+        if not re.match(r"^#[0-9a-fA-F]{6}$", p.get("accent") or ""):
+            return style
+        if p.get("header") == "solid":
+            style += f'<style>header.top{{border-bottom:8px solid {p["accent"]};background:color-mix(in srgb,{p["accent"]} 22%,transparent)}}</style>'
         rgb = [int(p["accent"][k:k + 2], 16) for k in (1, 3, 5)]
 
         def lum(c):
@@ -1830,7 +1873,7 @@ class Site:
 
         L = f"--accent:{hx(light)};--spark:{hx(rgb)};--head:{hx(head_l)};--on-accent:{on(light)}"
         D = f"--accent:{hx(dark)};--spark:{hx(dark)};--head:{hx(head_d)};--on-accent:{on(dark)}"
-        return ("<style>:root{" + L + "}"
+        return (style + "<style>:root{" + L + "}"
                 ":root[data-theme=dark],:root[data-theme=midnight],:root[data-theme=forest]{" + D + "}"
                 "@media (prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=sepia]){" + D + "}}"
                 ":root[data-theme=sepia]{" + L + "}</style>")
@@ -2357,11 +2400,19 @@ class Site:
             more_on = " on" if any("class=on" in l for l in links[n:]) else ""
             nav += (f'<details class="more"><summary class="{more_on.strip()}">More</summary>'
                     f'<div class="morep wrap">{"".join(links[n:])}</div></details>')
+        mine = (self.partner(self.embed) or {}) if self.embed else {}
+        links = links + [f'<a href="{root}pages/{pg["slug"]}.html">{esc(pg["title"])}</a>' for pg in mine.get("pages") or []] \
+            + [f'<a href="{esc(m["url"])}" rel="noopener noreferrer" target="_blank">{esc(m["label"])}</a>' for m in mine.get("menu") or []]
+        nt = mine.get("notice") or {}
+        notice = ""
+        if nt.get("text"):
+            inner = f'<a href="{esc(nt["link"])}" style="color:inherit">{esc(nt["text"])}</a>' if nt.get("link") else esc(nt["text"])
+            notice = f'<div style="background:var(--spark);color:var(--on-accent,#fff);text-align:center;padding:8px 14px;font-weight:600">{inner}</div>'
         livelink = (f'<a class="livelink{" on" if active == "live" else ""}" href="{root}live/index.html"><i></i>Live</a>'
                     if self.live_on() else "")
         main_base = self.cfg.get("_main_base", "")
         netbar = (f'<div class="netbar"><div class="wrap"><a href="{esc(main_base or "https://www.sparknews.cc")}/">&lsaquo; {esc(MAIN_NAME)}</a>'
-                  f'<span>Student media, powered by {esc(MAIN_NAME)}</span></div></div>') if self.embed else ""
+                  f'<span>Student media, powered by {esc(MAIN_NAME)}</span></div></div>') if self.embed and mine.get("powered", True) else ""
         commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}community/index.html">Community</a>' if self.community_on() else ""
         if self.feed_on():          # the community and the feed are one place
             commlink = f'<a class="{"on" if active == "community" else ""}" href="{root}feed/index.html">Community</a>'
@@ -2369,7 +2420,7 @@ class Site:
         qn_ = self.cfg.get("quick_name") or "Sparks"
         sparklink = (f'<a class="sparklink{" on" if active == "sparks" else ""}" href="{root}sparks/index.html">{esc(qn_)}</a>'
                      if any(a.quick and not a.is_embed for a in self.arts) else "")
-        return f'''<body{' class="partner"' if self.embed else ''}><a class="skip" href="#main">Skip to content</a>{netbar}
+        return f'''<body{' class="partner"' if self.embed else ''}><a class="skip" href="#main">Skip to content</a>{netbar}{notice}
 <header class="top"><div class="wrap bar">
 <span class="dateline">{self.now.strftime("%A, %B ") + str(self.now.day) + self.now.strftime(", %Y")}</span>
 {logo}
@@ -2381,10 +2432,17 @@ class Site:
         cfg = self.cfg
         cats = "".join(f'<a href="{root}c/{s}.html">{esc(c["name"])}</a>' for s, c in self.cats.items())
         extra = f"<p>{esc(cfg['footer_text'])}</p>" if cfg["footer_text"] else ""
+        mine = (self.partner(self.embed) or {}) if self.embed else {}
+        own = [(pg["title"], f'{root}pages/{pg["slug"]}.html') for pg in mine.get("pages") or []]
+        own += [(k.title(), v) for k, v in (mine.get("social") or {}).items()]
+        if mine.get("contact"):
+            own.append(("Contact", mine["contact"]))
+        if own:
+            extra += "<p>" + " &middot; ".join(f'<a href="{esc(u)}">{esc(t)}</a>' for t, u in own) + "</p>"
         return (f'{self.nlbox(root)}<footer class="foot"><div class="wrap"><a class="flogo" href="{root}index.html"><img src="{root}assets/logo.png?v={asset_ver("logo.png")}" width="36" height="36" alt=""><span>{esc(cfg["site_name"])}</span></a><div class="fcats">{cats}</div>{extra}'
                 f'<p><a href="{root}settings/index.html">Settings</a> &middot; <a href="{root}about/index.html">About</a>{"" if self.embed else f' &middot; <a href="{root}archive/index.html">All articles</a>{(' &middot; <a href="' + root + 'sparks/index.html">' + esc(cfg.get("quick_name") or "Sparks") + '</a>') if any(x.quick and not x.is_embed for x in self.arts) else ""} &middot; <a href="{root}library/index.html">Public archive</a>'}{"" if self.embed or not self.cfg["portfolio"].get("enabled") else f' &middot; <a href="{root}portfolio/index.html">Portfolio</a>'} &middot; <a href="{root}privacy/index.html">Privacy</a> &middot; <a href="{root}impressum/index.html">Impressum</a>{"" if self.locked() else ' &middot; <a href="#" data-cookie-settings>Cookie settings</a>'}</p>'
                 f'<p>&copy; {self.now.year} {esc(cfg["site_name"])}. {esc(cfg["tagline"])}.</p>'
-                f'{"<p class=powered>Powered by <a href=" + chr(34) + esc(self.cfg.get("_main_base", "") or "https://www.sparknews.cc") + "/" + chr(34) + ">" + esc(MAIN_NAME) + "</a></p>" if self.embed else ""}</div></footer>{self.scripts(root)}</body></html>')
+                f'{"<p class=powered>Powered by <a href=" + chr(34) + esc(self.cfg.get("_main_base", "") or "https://www.sparknews.cc") + "/" + chr(34) + ">" + esc(MAIN_NAME) + "</a></p>" if self.embed and mine.get("powered", True) else ""}</div></footer>{self.scripts(root)}</body></html>')
 
     def ticker_entries(self, root):
         t = self.cfg["ticker"]
@@ -2629,6 +2687,16 @@ class Site:
     # -- pages
     def home(self):
         root, arts, cfg = "", self.arts, self.cfg
+        welcome = ""
+        wl = ((self.partner(self.embed) or {}).get("welcome") or {}) if self.embed else {}
+        if wl.get("title"):
+            pic = f'<img src="{esc(wl["image"])}" alt="" style="width:100%;max-height:340px;object-fit:cover">' if wl.get("image") else ""
+            btn = (f'<p><a href="{esc(wl["link"])}" style="display:inline-block;padding:10px 20px;background:var(--spark);color:var(--on-accent,#fff);'
+                   f'font-weight:700;text-decoration:none">{esc(wl["button"])}</a></p>') if wl.get("button") and wl.get("link") else ""
+            welcome = (f'<section class="wrap" style="margin-top:18px;text-align:center">{pic}<h2 style="font-size:2rem;margin:.6em 0 .2em">{esc(wl["title"])}</h2>'
+                       f'<p>{esc(wl.get("text", ""))}</p>{btn}</section>')
+        if not arts and self.embed:
+            return self.page("", welcome + '<div class="wrap empty"><h1>No stories yet</h1><p>Check back soon.</p></div>', root, path="index.html")
         if not arts:
             return self.page("", '<div class="wrap empty"><h1>No articles yet</h1>'
                                   '<p>Add a CSV file to the <code>articles</code> folder and rebuild.</p></div>', root)
@@ -2705,12 +2773,7 @@ class Site:
         if url and key and not self.embed and not self.locked():     # hidden until team.js has checked the signed-in role
             team = (f'<div class="wrap teambar" id="team-bar" hidden><a href="editor/index.html">Editor panel &rarr;</a></div>'
                     f'<script src="assets/team.js?v={asset_ver("team.js")}" data-u="{esc(url)}" data-k="{esc(key)}" defer></script>')
-        party = ""
-        if not self.embed and not self.locked() and (self.now.month, self.now.day) in ((12, 30), (12, 31), (1, 1), (1, 2)):
-            party = ('<div class="wrap" style="margin-top:12px"><a href="newyear/index.html" style="display:block;text-align:center;padding:14px;'
-                     'border-radius:12px;background:linear-gradient(90deg,#110c4a,#5b21b6,#110c4a);color:#fff;font-weight:700;text-decoration:none">'
-                     '&#127878; New Year countdown &rsaquo;</a></div>')
-        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + party + team + banner + top + widgets + lat + spotlight + blocks, root,
+        return self.page("", f'<h1 class="sr">{esc(cfg["site_name"])} – {esc(cfg["tagline"])}</h1>' + welcome + team + banner + top + widgets + lat + spotlight + blocks, root,
                          image=self.img(hero.image_raw, root), path="index.html")
 
     def category(self, slug, c):
@@ -3153,6 +3216,30 @@ def partner_target(p, a, base, viewer):
     return f"{base}/p/{p['slug']}/a/{a.slug}.html" if base else ("../" if not viewer else "../../../") + f"p/{p['slug']}/a/{a.slug}.html"
 
 
+def partner_config(cfg, p, base):
+    """The settings one partner's website is built with: its own words and design, not the main site's."""
+    c = copy.deepcopy(cfg)
+    c.update(site_name=p["name"], logo_left=p["name"], logo_right="", _embed=p["slug"], _main_base=base, base_url=f"{base}/p/{p['slug']}" if base else "",
+             tagline=p.get("tagline") or cfg["tagline"], footer_text=p.get("footer", ""), announcements=[], custom_pages=[])
+    c["ticker"] = dict(c["ticker"], custom=[])
+    if p.get("sections"):
+        c["nav_order"] = p["sections"]
+    if p.get("home_sections") is not None:
+        c["home_category_sections"] = p["home_sections"]
+    c["about_page"] = {"lead": p.get("tagline") or p["name"], "body": p.get("about") or f"{p['name']} is a student publication.", "image": ""}
+    c["seo"].update(indexing=False, news_sitemap=False, about=p.get("tagline") or p["name"])
+    return c
+
+
+def write_partner_pages(site, out):
+    """The partner's own pages, at /p/<label>/pages/<name>.html."""
+    p = site.partner(site.embed)
+    for pg in p.get("pages") or []:
+        (out / "pages").mkdir(exist_ok=True)
+        body = f'<div class="wrap narrow aboutpage"><h1>{esc(pg["title"])}</h1>{mini_md(pg["body"])}</div>'
+        (out / "pages" / f'{pg["slug"]}.html').write_text(site.page(pg["title"], body, "../", path=f'pages/{pg["slug"]}.html'), encoding="utf-8")
+
+
 def view_for(arts, partners, viewer, base=""):
     """The articles one copy of the site shows. A labelled article belongs to its partner: everywhere else it is
     redirected to the partner's website, or left out altogether when the partner is set to "hide"."""
@@ -3162,6 +3249,10 @@ def view_for(arts, partners, viewer, base=""):
         if viewer and not a.label and a.pmode == "main":   # only the main website
             continue
         p = pm.get(a.label)
+        if a.pmode == "hide" and a.label and not p:          # written for a partner site that no longer exists
+            continue
+        if viewer and a.label != viewer and (pm.get(viewer) or {}).get("content") == "own":
+            continue
         mode = (a.pmode or (p or {}).get("main") or "redirect") if p else ""
         if p and a.label != viewer and mode != "show":          # "show" = it belongs to the partner but also appears everywhere
             if mode == "hide":
@@ -3172,7 +3263,7 @@ def view_for(arts, partners, viewer, base=""):
 
 
 EDITOR_PAGES = ("home", "articles", "series", "archive", "moderation", "analytics", "social", "newsletter", "polls", "radio", "tv",
-                "schedule", "team", "pages", "announcements", "badges", "policy", "doodles", "settings", "training")
+                "schedule", "team", "partners", "pages", "announcements", "badges", "policy", "doodles", "settings", "training")
 
 
 def write_correspondent(out, url, key):
@@ -3233,7 +3324,7 @@ def write_site(site, arts, redirects, out, with_editor, cfg):
         site_keys = ("site_name", "logo_left", "logo_right", "tagline", "language", "base_url", "footer_text", "nav_max", "nav_order",
                      "home_category_sections", "most_read_count", "breaking_max_age_days", "ticker", "live", "newsletter", "seo", "privacy", "polls", "partners", "about_page", "site_i18n", "school_access", "official_languages", "portfolio", "ui_language", "theme", "security", "listen", "announcements", "custom_pages", "doodles")
         conf = json.dumps({"url": url, "anon_key": key, "site": {k: site.cfg[k] for k in site_keys},
-                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "review": asset_ver("review-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js"), "team": asset_ver("team-editor.js"), "training": asset_ver("training-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
+                           "ver": {"pages": asset_ver("pages-editor.js"), "arch": asset_ver("archive-editor.js"), "policy": asset_ver("policy-editor.js"), "ads": asset_ver("ads-editor.js"), "community": asset_ver("community-editor.js"), "review": asset_ver("review-editor.js"), "eggs": asset_ver("eggs-editor.js"), "series": asset_ver("series-editor.js"), "stats": asset_ver("stats-editor.js"), "moderation": asset_ver("moderation-editor.js"), "social": asset_ver("social-editor.js"), "trans": asset_ver("translate-editor.js"), "tpl": asset_ver("email-templates.js"), "nl": asset_ver("newsletter-editor.js"), "polls": asset_ver("polls-editor.js"), "badges": asset_ver("badges-editor.js"), "green": asset_ver("greenroom.js"), "schedule": asset_ver("schedule-editor.js"), "content": asset_ver("content-workspaces.js"), "doodles": asset_ver("doodles-editor.js"), "team": asset_ver("team-editor.js"), "training": asset_ver("training-editor.js"), "partners": asset_ver("partners-editor.js")}}, ensure_ascii=False).replace("</", "<\\/")
         page = (ed.read_text(encoding="utf-8").replace("{{CONFIG}}", conf)
                 .replace("{{CSS_VER}}", asset_ver("editor.css")).replace("{{STUDIO_VER}}", asset_ver("studio.css"))
                 .replace("{{JS_VER}}", asset_ver("editor.js")))
@@ -3389,9 +3480,6 @@ def main():
     POLICY_ROWS[:] = fetch_policy(cfg)
     site = Site(cfg, keep, now)
     write_site(site, keep, red, OUT, True, cfg)
-    # New Year countdown: its own page, plus a link on the front page from 30 December to 2 January.
-    if (ROOT / "newyear").is_dir():
-        shutil.copytree(ROOT / "newyear", OUT / "newyear", dirs_exist_ok=True)
     # Publish the standalone policy book as a first-class page on the public site.
     policy_source = ROOT / "policy-book"
     policy_target = OUT / "policy-book"
@@ -3408,11 +3496,11 @@ def main():
                 print(f"WARNING: '{p['slug']}' is set to password protected but has no password of 10+ characters in the "
                       f"SPARK_PARTNER_PASSWORDS secret. Its copy was NOT published.")
                 continue
-        c2 = copy.deepcopy(cfg)
-        c2.update(site_name=p["name"], logo_left=p["name"], logo_right="", _embed=p["slug"], _main_base=base, base_url=f"{base}/p/{p['slug']}" if base else "")
-        c2["seo"].update(indexing=False, news_sitemap=False)
+        c2 = partner_config(cfg, p, base)
         keep2, red2 = view_for(arts, partners, p["slug"], base)
-        write_site(Site(c2, keep2, now), keep2, red2, OUT / "p" / p["slug"], False, c2)
+        psite = Site(c2, keep2, now)
+        write_site(psite, keep2, red2, OUT / "p" / p["slug"], False, c2)
+        write_partner_pages(psite, OUT / "p" / p["slug"])          # before the password lock, so they are encrypted too
         if locked_pw:
             nl = lock_folder(OUT / "p" / p["slug"], locked_pw, p["name"], p["slug"])
             print(f"Partner embed '{p['slug']}': {len(keep2)} articles, {nl} pages encrypted behind a password")
