@@ -4,6 +4,12 @@
 
   var cfg = {};
   try { cfg = JSON.parse(document.getElementById('spark-editor-config').textContent); } catch (e) {}
+  /* A partner website has its own editor at p/<slug>/editor/: same code, but it only ever works on that website. */
+  var BRANCH = cfg.partner || '', ROOT = cfg.root || '../';
+  var BRAND = BRANCH ? (((cfg.site || {}).partners || []).filter(function (p) { return p.slug === BRANCH; })[0] || { slug: BRANCH, name: BRANCH }) : null;
+  var EDITOR_NAME = BRAND ? (BRAND.name || BRANCH) + ' editor' : 'SparkNews editor';
+  if (BRAND && /^#[0-9a-f]{6}$/i.test(BRAND.accent || '')) document.documentElement.style.setProperty('--accent', BRAND.accent);
+  function brandImage() { return BRAND && /^https:\/\//i.test(BRAND.logo || '') ? BRAND.logo : ROOT + 'assets/logo.png'; }
   var app = document.getElementById('app');
   var LANGS = { ar: 'العربية', zh: '中文', fr: 'Français', ru: 'Русский', es: 'Español', de: 'Deutsch', it: 'Italiano',
     pt: 'Português', ja: '日本語', ko: '한국어', tr: 'Türkçe', pl: 'Polski', nl: 'Nederlands', uk: 'Українська', en: 'English' };
@@ -257,7 +263,7 @@
   function allowed(id) {
     var t = tool(id);
     if (!t) return false;
-    if (me.partner) return id === 'home' || id === 'articles' || (id === 'partners' && me.role === 'partner_manager');
+    if (me.partner) return id === 'home' || id === 'articles' || (id === 'partners' && (me.role === 'partner_manager' || me.role === 'admin'));
     return isTrainee() ? id === 'training' : t[3] <= level();
   }
   var ROLE_NAMES = { admin: 'Admin', editor: 'Editor', writer: 'Writer', admin_trainee: 'Admin Trainee', editor_trainee: 'Editor Trainee', writer_trainee: 'Writer Trainee', partner_manager: 'Website Manager', partner_editor: 'Website Editor', partner_writer: 'Website Writer' };
@@ -401,7 +407,7 @@
         }
       })));
     app.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'card' },
-      h('h1', { text: 'SparkNews editor' }), h('p', { text: 'Sign in to write and publish articles. New here? Ask an admin for your temporary password.' }),
+      h('h1', { text: EDITOR_NAME }), h('p', { text: BRAND ? 'Sign in to write for this website. New here? Ask your website manager or a SparkNews admin.' : 'Sign in to write and publish articles. New here? Ask an admin for your temporary password.' }),
       note ? h('div', { class: 'msg info', text: note }) : null, msg, formEl)));
   }
 
@@ -436,6 +442,7 @@
 
   function afterLogin(user) {
     me.id = user.id; me.email = user.email || '';
+    if (BRANCH) return partnerLogin();
     function row(cols) { return sb.from('editors').select(cols).eq('user_id', user.id).maybeSingle(); }
     row('role,name,must_change_password,training,training_done_at').then(function (r) {
       return r.error ? row('role,name') : r;          /* before supabase/training.sql has been run */
@@ -458,14 +465,32 @@
   function partnerLogin() {
     sb.rpc('partner_me').then(function (r) {
       var p = !r.error && r.data && r.data[0];
+      if (BRANCH && (!p || p.slug !== BRANCH)) return branchAdmin();   /* not staff here: only SparkNews admins may still enter */
       if (!p) return renderNoAccess();
+      if (!BRANCH) {                                                   /* send them to their own editor, once it has been built */
+        var own = ROOT + 'p/' + p.slug + '/editor/';
+        return fetch(own, { method: 'HEAD', cache: 'no-store' }).then(function (f) { if (f.ok) location.replace(own + location.hash); else enter(p); }, function () { enter(p); });
+      }
+      enter(p);
+    });
+  }
+  function branchAdmin() {
+    sb.from('editors').select('role,name').eq('user_id', me.id).maybeSingle().then(function (r) {
+      if (r.error || !r.data || r.data.role !== 'admin') return renderNoAccess();
+      me.role = 'admin'; me.name = r.data.name || ''; me.partner = BRANCH;
+      openBranch();
+    });
+  }
+  function enter(p) {
       me.partner = p.slug; me.role = 'partner_' + p.role; me.name = p.name || '';
       if (p.must_change) return renderPassword('temp');
-      try { localStorage.setItem('sn-team', '1'); } catch (e) {}
-      Promise.all([loadArticles(), sb.rpc('rebuild_configured'), loadEditorial()]).then(function (res) {
-        rebuildReady = !res[1].error && res[1].data === true;
-        renderWork();
-      });
+      openBranch();
+  }
+  function openBranch() {
+    try { localStorage.setItem('sn-team', '1'); } catch (e) {}
+    Promise.all([loadArticles(), sb.rpc('rebuild_configured'), loadEditorial()]).then(function (res) {
+      rebuildReady = !res[1].error && res[1].data === true;
+      renderWork();
     });
   }
 
@@ -570,15 +595,15 @@
     var menus = [menu('File', [
       isTrainee() ? null : entry('New article', function () { go('articles', '#/new'); }),
       canRebuild() ? entry('Update website', updateSite) : null,
-      h('a', { href: '../index.html', target: '_blank', text: 'View site' }),
+      h('a', { href: '../index.html', target: '_blank', text: BRANCH ? 'View our website' : 'View site' }),
       isTrainee() || me.partner ? null : h('a', { href: 'correspondent/', text: 'Correspondent Mode (phone)' }),
       entry('Change password', function () { guard(function () { renderPassword(false); }); }),
       entry('Sign out', function () { guard(signOut); })])];
     ['Write', 'Readers', 'Broadcast', 'Manage'].forEach(function (g) { var items = group(g); if (items.length) menus.push(menu(g, items)); });
-    menus.push(menu('Help', [me.partner ? null : link('training'), h('a', { href: '../research/index.html', target: '_blank', text: 'Research Lab' }), h('a', { href: '../policy-book/index.html', target: '_blank', text: 'Policy book' })]));
+    menus.push(menu('Help', [me.partner ? null : link('training'), h('a', { href: ROOT + 'research/index.html', target: '_blank', text: 'Research Lab' }), h('a', { href: ROOT + 'policy-book/index.html', target: '_blank', text: 'Policy book' })]));
 
     var bar = h('div', { class: 'menubar' },
-      h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: '../assets/logo.png', alt: 'SparkNews', width: '18', height: '18' })),
+      h('a', { class: 'brand', href: './', title: 'Home' }, h('img', { src: brandImage(), alt: EDITOR_NAME, height: '18', style: 'max-width:90px;object-fit:contain' })),
       menus, h('span', { class: 'sp' }),
       h('span', { class: 'who' }, me.name || me.email, h('b', { text: ROLE_NAMES[me.role] || me.role })));
     var here = tool(PAGE) || TOOLS[0];
@@ -594,14 +619,14 @@
       canRebuild() ? h('button', { type: 'button', text: 'Update website', onclick: updateSite }) : null,
       h('span', { text: ROLE_NAMES[me.role] || me.role }));
     app.replaceChildren(h('div', { class: 'ps' }, bar, docs, h('div', { class: 'ps-main' }, tabsEl, stage), status));
-    document.title = here[1] + ' | SparkNews\u2122';
+    document.title = here[1] + ' | ' + (BRAND ? EDITOR_NAME : 'SparkNews\u2122');
     view = '';
     route();
   }
 
   /* ---------- the tabs above the work area: which tools you have open, kept while this browser tab lives */
-  function readTabs() { try { var v = JSON.parse(sessionStorage.getItem('sn-tabs')); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  function saveTabs(v) { try { sessionStorage.setItem('sn-tabs', JSON.stringify(v)); } catch (e) { /* storage blocked: only the current tab shows */ } }
+  function readTabs() { try { var v = JSON.parse(sessionStorage.getItem('sn-tabs' + BRANCH)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function saveTabs(v) { try { sessionStorage.setItem('sn-tabs' + BRANCH, JSON.stringify(v)); } catch (e) { /* storage blocked: only the current tab shows */ } }
   function plainClick(e, fn) { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); fn(); }
   function openTab(id) {
     var tabs = readTabs(); if (tabs.indexOf(id) < 0) { tabs.push(id); saveTabs(tabs); }
@@ -654,7 +679,7 @@
   var extras = {};
   function showExtra(file, global, verKey) {
     stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' })));
-    if (!extras[file]) extras[file] = loadScript('../assets/' + file + '?v=' + ((cfg.ver || {})[verKey] || ''));
+    if (!extras[file]) extras[file] = loadScript(ROOT + 'assets/' + file + '?v=' + ((cfg.ver || {})[verKey] || ''));
     extras[file].then(function () {
       stage.replaceChildren(window[global].mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me, cfg: cfg, roles: ROLE_NAMES, call: callFunction, upload: upload, mark: function () { dirty = true; }, clearDirty: function () { dirty = false; } }));
     }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -789,6 +814,7 @@
 
   function route() {
     var hash = location.hash, want = toolOf(hash) || PAGE;
+    if (BRANCH && ['home', 'articles', 'partners'].indexOf(want) < 0) want = PAGE;   /* a partner editor has only these pages */
     if (want !== PAGE) {                    /* that tool lives on another page */
       if (anyAir()) { window.open(pageFile(want) + hash, '_blank'); history.replaceState(null, '', location.pathname); }
       else return location.replace(pageFile(want) + hash);
@@ -800,7 +826,7 @@
     if (PAGE === 'team') { view = 'team'; showExtra('team-editor.js', 'SparkTeam', 'team'); paintTabs(); return; }
     if (PAGE === 'partners') {                 /* team-editor.js makes the temporary passwords */
       view = 'partners'; paintTabs();
-      loadScript('../assets/team-editor.js?v=' + ((cfg.ver || {}).team || '')).then(function () { showExtra('partners-editor.js', 'SparkPartners', 'partners'); });
+      loadScript(ROOT + 'assets/team-editor.js?v=' + ((cfg.ver || {}).team || '')).then(function () { showExtra('partners-editor.js', 'SparkPartners', 'partners'); });
       return;
     }
     if (PAGE === 'training') { view = 'training'; showExtra('training-editor.js', 'SparkTraining', 'training'); paintTabs(); return; }
@@ -810,7 +836,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'doodles';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Opening Doodle studio…' }))); paintTabs();
-      loadScript('../assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
+      loadScript(ROOT + 'assets/doodles-editor.js?v=' + ((cfg.ver || {}).doodles || '')).then(function () {
         if (view !== 'doodles') return;
         return window.SparkDoodles.mount({ sb: sb, cfg: cfg, toast: toast, errText: errText, mark: function(){dirty=true;}, clearDirty:function(){dirty=false;} }).then(function(el){if(view==='doodles')stage.replaceChildren(el);});
       }).catch(function(e){stage.replaceChildren(h('div',{class:'dash'},h('div',{class:'msg err',text:errText(e)})));});
@@ -828,7 +854,7 @@
       current = null; dirty = false;
       view = hash === '#/pages' ? 'pages' : 'announcements';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
+      loadScript(ROOT + 'assets/content-workspaces.js?v=' + ((cfg.ver || {}).content || '')).then(function () {
         if (view !== 'pages' && view !== 'announcements') return;
         var mount = view === 'pages' ? window.SparkContent.pages : window.SparkContent.announcements;
         return mount({ h: h, field: field, check: check, sb: sb, toast: toast, errText: errText, cfg: cfg, mark: function () { dirty = true; }, clearDirty: function () { dirty = false; } }).then(function (el) {
@@ -842,7 +868,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'badges';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      Promise.all([loadScript('../assets/vendor/qrcode.js'), loadScript('../assets/badges-editor.js?v=' + ((cfg.ver || {}).badges || ''))]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/vendor/qrcode.js'), loadScript(ROOT + 'assets/badges-editor.js?v=' + ((cfg.ver || {}).badges || ''))]).then(function () {
         if (view !== 'badges') return;
         stage.replaceChildren(window.SparkBadges.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText, upload: upload, site: cfg.site }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -853,7 +879,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'policy';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/policy-editor.js?v=' + ((cfg.ver || {}).policy || '')).then(function () {
+      loadScript(ROOT + 'assets/policy-editor.js?v=' + ((cfg.ver || {}).policy || '')).then(function () {
         if (view !== 'policy') return;
         stage.replaceChildren(window.SparkPolicy.mount({ h: h, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -863,7 +889,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'archive';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/archive-editor.js?v=' + ((cfg.ver || {}).arch || '')).then(function () {
+      loadScript(ROOT + 'assets/archive-editor.js?v=' + ((cfg.ver || {}).arch || '')).then(function () {
         if (view !== 'archive') return;
         stage.replaceChildren(window.SparkArchive.mount({ h: h, field: field, toast: toast, sb: sb, errText: errText, me: me }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -874,7 +900,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'series';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/series-editor.js?v=' + ((cfg.ver || {}).series || '')).then(function () {
+      loadScript(ROOT + 'assets/series-editor.js?v=' + ((cfg.ver || {}).series || '')).then(function () {
         if (view !== 'series') return;
         stage.replaceChildren(window.SparkSeries.mount({ h: h, field: field, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -885,7 +911,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/moderation-editor.js?v=' + ((cfg.ver || {}).moderation || '')).then(function () {
+      loadScript(ROOT + 'assets/moderation-editor.js?v=' + ((cfg.ver || {}).moderation || '')).then(function () {
         if (view !== 'moderation') return;
         stage.replaceChildren(window.SparkModeration.mount({ h: h, toast: toast, sb: sb, errText: errText, role: me.role }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -896,7 +922,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'moderation';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/review-editor.js?v=' + ((cfg.ver || {}).review || '')).then(function () {
+      loadScript(ROOT + 'assets/review-editor.js?v=' + ((cfg.ver || {}).review || '')).then(function () {
         if (view === 'moderation' && location.hash === '#/review') stage.replaceChildren(window.SparkReview.mount({ h: h, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
       return;
@@ -907,7 +933,7 @@
       var win = hash === '#/social' ? 'social' : 'analytics';
       current = null; dirty = false; view = win;
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading\u2026' }))); paintTabs();
-      loadScript('../assets/' + (win === 'social' ? 'social' : 'stats') + '-editor.js?v=' + ((cfg.ver || {})[win === 'social' ? 'social' : 'stats'] || '')).then(function () {
+      loadScript(ROOT + 'assets/' + (win === 'social' ? 'social' : 'stats') + '-editor.js?v=' + ((cfg.ver || {})[win === 'social' ? 'social' : 'stats'] || '')).then(function () {
         if (view !== win) return;
         var ctx = { h: h, field: field, toast: toast, sb: sb, errText: errText, site: cfg.site || {} };
         stage.replaceChildren((win === 'social' ? window.SparkSocial : window.SparkStats).mount(ctx));
@@ -919,7 +945,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'polls';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      loadScript('../assets/polls-editor.js?v=' + ((cfg.ver || {}).polls || '')).then(function () {
+      loadScript(ROOT + 'assets/polls-editor.js?v=' + ((cfg.ver || {}).polls || '')).then(function () {
         if (view !== 'polls') return;
         stage.replaceChildren(window.SparkPolls.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText }));
       }).catch(function (e) { stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'msg err', text: errText(e) }))); });
@@ -949,7 +975,7 @@
       if (dashCleanup) { dashCleanup(); dashCleanup = null; }
       current = null; dirty = false; view = 'schedule';
       stage.replaceChildren(h('div', { class: 'dash' }, h('div', { class: 'empty', text: 'Loading…' }))); paintTabs();
-      Promise.all([loadScript('../assets/schedule-editor.js?v=' + ((cfg.ver || {}).schedule || '')), loadChannels()]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/schedule-editor.js?v=' + ((cfg.ver || {}).schedule || '')), loadChannels()]).then(function () {
         if (view !== 'schedule') return;
         var sc = window.SparkSchedule.mount({ h: h, field: field, check: check, toast: toast, sb: sb, errText: errText, me: me, channels: channels, getChannels: function () { return channels; }, reload: loadChannels, start: sm[1] || '', onAir: function () { return Object.keys(onAir).filter(function (k) { return onAir[k]; }); } });
         stage.replaceChildren(sc.el); dashCleanup = sc.stop;
@@ -1008,7 +1034,7 @@
   function loadLiveKit() {
     if (window.LivekitClient) return Promise.resolve();
     if (!lkLoading) lkLoading = new Promise(function (ok, no) {
-      var el = document.createElement('script'); el.src = '../assets/vendor/livekit-client.umd.js';
+      var el = document.createElement('script'); el.src = ROOT + 'assets/vendor/livekit-client.umd.js';
       el.onload = ok; el.onerror = function () { lkLoading = null; no(new Error('Could not load the live video library')); };
       document.head.appendChild(el);
     });
@@ -1750,7 +1776,7 @@
             h('div', { class: 'uprow' }, cap, capBtn), h('div', { class: 'btnrow' }, camBtn), camMsg),
           h('div', {}, h('h3', { text: 'Pictures and videos' }), mediaPanel(comp, stops, setScene))));
       var gHost = h('div', { class: 'guesthost' });
-      Promise.all([loadScript('../assets/vendor/qrcode.js'), loadScript('../assets/greenroom.js?v=' + ((cfg.ver || {}).green || ''))]).then(function () {
+      Promise.all([loadScript(ROOT + 'assets/vendor/qrcode.js'), loadScript(ROOT + 'assets/greenroom.js?v=' + ((cfg.ver || {}).green || ''))]).then(function () {
         gHost.replaceChildren(window.SparkGreen.mount({ h: h, sb: sb, comp: comp, kind: kind, toast: toast, errText: errText, site: cfg.site || {}, loadScript: loadScript, loadLiveKit: loadLiveKit, token: liveToken, micId: function () { return S.mic; }, getMixer: function () { return onAir[kind] && onAir[kind].mixer; }, showGuest: function (scene, id) { comp.guestSel = [id].concat(comp.guestSel.filter(function (x) { return x !== id; })); setScene(scene); } }).el);
         if (window.__studioNav) window.__studioNav();
       }).catch(function () { gHost.replaceChildren(h('p', { class: 'hint err', text: 'The guest tools could not load. Reload the page.' })); });
@@ -1843,7 +1869,7 @@
   }
   function showNewsletter() {
     var v = cfg.ver || {};
-    if (!nlLoading) nlLoading = loadScript('../assets/email-templates.js?v=' + (v.tpl || '')).then(function () { return loadScript('../assets/newsletter-editor.js?v=' + (v.nl || '')); }).catch(function (e) { nlLoading = null; throw e; });
+    if (!nlLoading) nlLoading = loadScript(ROOT + 'assets/email-templates.js?v=' + (v.tpl || '')).then(function () { return loadScript(ROOT + 'assets/newsletter-editor.js?v=' + (v.nl || '')); }).catch(function (e) { nlLoading = null; throw e; });
     return nlLoading.then(function () {
       if (nlRoot) return nlRoot;                      /* keep a half-written newsletter when you visit another window and come back */
       nlRoot = window.SparkNL.mount({ h: h, field: field, check: check, toast: toast, sb: sb, cfg: cfg, me: me, errText: errText, fmtDate: fmtDate,
@@ -1901,23 +1927,23 @@
         }).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
       }
       var pagesBox = h('div', { class: 'pagesbox' });
-      loadScript('../assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
+      loadScript(ROOT + 'assets/pages-editor.js?v=' + ((cfg.ver || {}).pages || '')).then(function () {
         pagesBox.replaceChildren.apply(pagesBox, window.SparkPages.panels({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { pagesBox.appendChild(h('div', { class: 'msg err', text: 'The About, languages and Portfolio panels could not load. Reload the page.' })); });
       var eggsBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/eggs-editor.js?v=' + ((cfg.ver || {}).eggs || '')).then(function () {
+      loadScript(ROOT + 'assets/eggs-editor.js?v=' + ((cfg.ver || {}).eggs || '')).then(function () {
         eggsBox.replaceChildren(window.SparkEggs.panel({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { eggsBox.appendChild(h('div', { class: 'msg err', text: 'The Easter eggs panel could not load. Reload the page.' })); });
       var adsBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/ads-editor.js?v=' + ((cfg.ver || {}).ads || '')).then(function () {
+      loadScript(ROOT + 'assets/ads-editor.js?v=' + ((cfg.ver || {}).ads || '')).then(function () {
         adsBox.replaceChildren(window.SparkAds.panel({ h: h, field: field, check: check, V: V, mark: mark, upload: upload }));
       }).catch(function () { adsBox.appendChild(h('div', { class: 'msg err', text: 'The Advertising panel could not load. Reload the page.' })); });
       var communityBox = h('div', { class: 'adsbox' });
-      loadScript('../assets/community-editor.js?v=' + ((cfg.ver || {}).community || '')).then(function () {
+      loadScript(ROOT + 'assets/community-editor.js?v=' + ((cfg.ver || {}).community || '')).then(function () {
         communityBox.replaceChildren(window.SparkCommunity.panel({ h: h, field: field, check: check, V: V, mark: mark }));
       }).catch(function () { communityBox.appendChild(h('div', { class: 'msg err', text: 'The Community promotion panel could not load. Reload the page.' })); });
       var transBox = h('div', { class: 'transbox' });
-      loadScript('../assets/translate-editor.js?v=' + ((cfg.ver || {}).trans || '')).then(function () {
+      loadScript(ROOT + 'assets/translate-editor.js?v=' + ((cfg.ver || {}).trans || '')).then(function () {
         transBox.replaceChildren(window.SparkTranslate.panel({
           h: h, V: V, mark: mark, sb: sb, toast: toast, cfg: cfg, mmText: mmText, mmHtml: mmHtml,
           setProtect: function (list) { protectTerms = list; },
@@ -1959,7 +1985,7 @@
             var slug = images[o[0]] || 'seasonal', active = S.theme === o[0];
             return h('button', { type: 'button', class: 'seasonal-admin-card' + (active ? ' selected' : ''), 'aria-pressed': active ? 'true' : 'false',
               onclick: function () { S.theme = o[0]; mark(); preview.replaceChildren(cards()); } },
-              h('img', { src: '../assets/seasonal/' + slug + '.svg', alt: '', loading: 'lazy' }),
+              h('img', { src: ROOT + 'assets/seasonal/' + slug + '.svg', alt: '', loading: 'lazy' }),
               h('span', { class: 'seasonal-admin-card-title', text: o[1] }),
               h('span', { class: 'seasonal-admin-card-mark', text: active ? 'Selected' : 'Select' }));
           }));
@@ -2504,7 +2530,7 @@
     var saveBtn = h('button', { class: 'btn dark', type: 'button', text: 'Save', onclick: function () { save(); } });
     var pubBtn = canPublish() ? h('button', { class: 'btn primary', type: 'button', text: a.status === 'published' ? 'Save & keep published' : 'Publish', onclick: function () { save('published'); } }) : null;
     var prevBtn = h('button', { class: 'btn', type: 'button', text: 'Preview', onclick: preview });
-    var viewBtn = a.id && a.status === 'published' && a.slug ? h('a', { class: 'btn', href: (me.partner ? '../p/' + me.partner + '/a/' : '../a/') + encodeURIComponent(a.slug) + '.html', target: '_blank', text: 'View live' }) : null;
+    var viewBtn = a.id && a.status === 'published' && a.slug ? h('a', { class: 'btn', href: (me.partner ? ROOT + 'p/' + me.partner + '/a/' : ROOT + 'a/') + encodeURIComponent(a.slug) + '.html', target: '_blank', text: 'View live' }) : null;
     var delBtn = me.role === 'admin' && a.id ? h('button', { class: 'btn danger', type: 'button', text: 'Delete', onclick: remove }) : null;
 
     mainEl.replaceChildren(
@@ -2657,7 +2683,7 @@
       else {
         var t = document.createElement('div'); t.textContent = d.title;
         var st = document.createElement('div'); st.textContent = d.subtitle || '';
-        doc = '<!doctype html><meta charset="utf-8"><base href="../"><link rel="stylesheet" href="assets/style.css">' +
+        doc = '<!doctype html><meta charset="utf-8"><base href="' + ROOT + '"><link rel="stylesheet" href="assets/style.css">' +
           '<body><article class="narrow"><p class="kicker"><a>' + esc(d.category) + '</a></p><header class="ah"><h1>' + t.innerHTML + '</h1>' +
           (d.subtitle ? '<p class="sub">' + st.innerHTML + '</p>' : '') + '</header>' +
           (d.image_url ? '<figure class="cover"><img src="' + esc(d.image_url) + '" style="object-position:' + d.cover_focus_x + '% ' + d.cover_focus_y + '%"></figure>' : '') +

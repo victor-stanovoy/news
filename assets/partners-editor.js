@@ -9,6 +9,8 @@ window.SparkPartners = (function () {
     var h = ctx.h, sb = ctx.sb, toast = ctx.toast, errText = ctx.errText, me = ctx.me, field = ctx.field;
     var admin = me.role === 'admin';
     var base = String((ctx.cfg.site && ctx.cfg.site.base_url) || '').replace(/\/+$/, '');
+    var ROOT = ctx.cfg.root || '../', only = me.partner || '';          /* inside a partner's own editor only that website shows */
+    function editorUrl(slug) { return new URL(ROOT + 'p/' + slug + '/editor/', location.href).href; }
     var box = h('div', { class: 'dash psites' }, h('div', { class: 'empty', text: 'Loading\u2026' }));
     var sites = [], cur = null, tab = 'design', dirty = false, secrets = {};
     var wanted = new URLSearchParams(location.search).get('site') || '';
@@ -23,7 +25,7 @@ window.SparkPartners = (function () {
     function load(select) {
       return sb.from('site_settings').select('data').eq('id', 1).maybeSingle().then(function (r) {
         if (r.error) return box.replaceChildren(h('div', { class: 'msg err', text: missingSql(errText(r.error)) }));
-        sites = ((r.data && r.data.data && r.data.data.partners) || []).filter(function (p) { return p && p.slug && (admin || p.slug === me.partner); });
+        sites = ((r.data && r.data.data && r.data.data.partners) || []).filter(function (p) { return p && p.slug && (only ? p.slug === only : admin); });
         var pick = select || (cur && cur.slug) || wanted;
         cur = copy(sites.filter(function (p) { return p.slug === pick; })[0] || sites[0] || null);
         draw();
@@ -188,7 +190,7 @@ window.SparkPartners = (function () {
       function roleSelect(v) { var s = h('select', { 'aria-label': 'Role' }, roles.map(function (r) { return h('option', { value: r, text: ROLE[r] }); })); s.value = v; return s; }
       function copyText(t) { navigator.clipboard.writeText(t).then(function () { toast('Copied'); }, function () { toast('Could not copy. Select the text and copy it yourself.', true); }); }
       function handOver(email, name, pw) {
-        var text = 'Hello' + (name ? ' ' + name : '') + ',\n\nYour account for ' + cur.name + ' is ready.\n\nSign in: ' + new URL('./', location.href).href + '\nEmail: ' + email + '\nTemporary password: ' + pw + '\n\nYou will be asked to choose your own password when you first sign in.';
+        var text = 'Hello' + (name ? ' ' + name : '') + ',\n\nYour account for ' + cur.name + ' is ready.\n\nSign in: ' + editorUrl(slug) + '\nEmail: ' + email + '\nTemporary password: ' + pw + '\n\nYou will be asked to choose your own password when you first sign in.';
         result.replaceChildren(h('div', { class: 'msg ok handover' }, h('b', { text: 'Temporary password for ' + email }), h('p', {}, h('code', { class: 'pw', text: pw })), h('p', { text: 'It is shown only now. Tell it to them, or send it.' }),
           h('div', { class: 'btnrow' }, h('button', { class: 'btn', type: 'button', text: 'Copy password', onclick: function () { copyText(pw); } }), h('button', { class: 'btn', type: 'button', text: 'Copy whole message', onclick: function () { copyText(text); } }),
             h('a', { class: 'btn', text: 'Write the email', href: 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('Your ' + cur.name + ' account') + '&body=' + encodeURIComponent(text) }))));
@@ -283,7 +285,7 @@ window.SparkPartners = (function () {
     function draw() {
       var rail = h('aside', { class: 'prail' },
         sites.map(function (p) { return h('button', { type: 'button', class: 'psite' + (cur && cur.slug === p.slug ? ' on' : ''), onclick: function () { open(p.slug); } }, h('i', { style: 'background:' + (/^#[0-9a-f]{6}$/i.test(p.accent || '') ? p.accent : '#d92c2c') }), h('span', { text: p.name || p.slug })); }),
-        admin ? h('button', { class: 'btn', type: 'button', text: '+ New website', onclick: addSite }) : null);
+        admin && !only ? h('button', { class: 'btn', type: 'button', text: '+ New website', onclick: addSite }) : null);
       if (!cur) return box.replaceChildren(h('div', { class: 'dashhead' }, h('h2', { text: 'Partner sites' })), h('div', { class: 'msg info', text: admin ? 'There are no partner websites yet.' : 'Your website was not found. Ask a SparkNews admin.' }), rail);
       var tabs = [['design', 'Design'], ['pages', 'Pages & menu'], ['stories', 'Stories'], ['staff', 'Staff']].concat(admin ? [['setup', 'Setup']] : []);
       var editable = tab === 'design' || tab === 'pages' || tab === 'setup';
@@ -291,7 +293,8 @@ window.SparkPartners = (function () {
       var saveBtn = h('button', { class: 'btn primary', type: 'button', text: 'Save', onclick: function () { save(saveBtn); } });
       box.replaceChildren(
         h('div', { class: 'dashhead' }, h('h2', { text: cur.name || cur.slug }), h('span', { class: 'dirty', text: dirty ? 'Unsaved changes' : '' }), h('span', { class: 'sp' }),
-          h('a', { class: 'btn', target: '_blank', rel: 'noopener', href: '../p/' + encodeURIComponent(cur.slug) + '/index.html', text: 'Visit website' }),
+          h('a', { class: 'btn', target: '_blank', rel: 'noopener', href: ROOT + 'p/' + encodeURIComponent(cur.slug) + '/index.html', text: 'Visit website' }),
+          only ? null : h('a', { class: 'btn', target: '_blank', rel: 'noopener', href: ROOT + 'p/' + encodeURIComponent(cur.slug) + '/editor/', text: 'Their editor' }),
           h('button', { class: 'btn', type: 'button', text: 'Open in own window', onclick: function () { window.open('partners.html?site=' + encodeURIComponent(cur.slug), 'sn-partner-' + cur.slug, 'popup,width=1280,height=820'); } }),
           editable ? saveBtn : null),
         h('div', { class: 'pgrid' }, rail,

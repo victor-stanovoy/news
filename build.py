@@ -3216,6 +3216,25 @@ def partner_target(p, a, base, viewer):
     return f"{base}/p/{p['slug']}/a/{a.slug}.html" if base else ("../" if not viewer else "../../../") + f"p/{p['slug']}/a/{a.slug}.html"
 
 
+def write_partner_editor(p, out_root):
+    """Each partner's own editor at p/<slug>/editor/: the same code as the main editor, limited to that website.
+    Made from the main editor's page, and written after the password lock (it holds no content; signing in protects it)."""
+    main = out_root / "editor" / "index.html"
+    if not main.exists():
+        return
+    page = main.read_text(encoding="utf-8")
+    m = re.search(r'(<script id="spark-editor-config" type="application/json">)(.*?)(</script>)', page, re.S)
+    conf = json.loads(m.group(2))
+    conf["partner"], conf["root"] = p["slug"], "../../../"
+    page = page[:m.start(2)] + json.dumps(conf, ensure_ascii=False).replace("</", "<\\/") + page[m.end(2):]
+    page = page.replace('"../assets/', '"../../../assets/').replace("<title>Editor | SparkNews™</title>", f"<title>{esc(p.get('name') or p['slug'])} editor</title>")
+    target = out_root / "p" / p["slug"] / "editor"
+    target.mkdir(parents=True, exist_ok=True)
+    for tool in ("home", "articles", "partners"):
+        name = "index" if tool == "home" else tool
+        (target / f"{name}.html").write_text(page.replace('data-page="home"', f'data-page="{tool}"'), encoding="utf-8")
+
+
 def partner_config(cfg, p, base):
     """The settings one partner's website is built with: its own words and design, not the main site's."""
     c = copy.deepcopy(cfg)
@@ -3509,6 +3528,7 @@ def main():
             print(f"Partner embed '{p['slug']}': {len(keep2)} articles, {nl} pages encrypted behind a password")
         else:
             print(f"Partner embed '{p['slug']}': {len(keep2)} articles -> {OUT / 'p' / p['slug']}")
+        write_partner_editor(p, OUT)
     print(f"Built {len(keep)} articles in {len(site.cats)} sections -> {OUT}")
     sk = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in skipped.items() if v)
     if sk:

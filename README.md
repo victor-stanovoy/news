@@ -583,3 +583,5 @@ Website staff (manager, editor, writer) see only their own website. Only SparkNe
 ## Research Lab
 
 `research/index.html` is a multi-window research desk (search, reader, sources, notes, evidence board, fact check, timeline, trends, writer) with a guided tour. Work is saved in the visitor's browser; Export makes a file.
+
+Every partner also has its own editor at `/p/<slug>/editor/`, limited to that website. Its staff are sent there when they sign in.
